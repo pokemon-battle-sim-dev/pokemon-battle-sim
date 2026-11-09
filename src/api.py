@@ -1,0 +1,200 @@
+"""
+AI-GENERATED FILE: api.py
+Purpose: Live data integration with PokéAPI.
+"""
+
+from __future__ import annotations
+
+import random
+from typing import Dict, List, Optional
+
+import requests
+
+from src.models import Move, PokemonBattleData, Stats
+
+BASE_URL = "https://pokeapi.co/api/v2"
+
+
+def _safe_get_json(url: str) -> Optional[Dict]:
+    """GET JSON with basic error handling."""
+    try:
+        resp = requests.get(url, timeout=12)
+        if resp.status_code == 200:
+            return resp.json()
+        return None
+    except requests.RequestException:
+        return None
+
+
+def get_pokemon_choices(limit: int = 151) -> List[str]:
+    """Return a list of Pokémon names for selection."""
+    data = _safe_get_json(f"{BASE_URL}/pokemon?limit={limit}")
+    if not data or "results" not in data:
+        return []
+    return sorted([p["name"] for p in data["results"]])
+
+
+def _parse_stats(stat_entries: List[Dict], randomize_ivs: bool, nature_style: str) -> Stats:
+    """Parse base stats and apply optional random variation + nature style."""
+    mapping = {s["stat"]["name"]: s["base_stat"] for s in stat_entries}
+
+    hp = int(mapping.get("hp", 50))
+    attack = int(mapping.get("attack", 50))
+    defense = int(mapping.get("defense", 50))
+    sp_attack = int(mapping.get("special-attack", 50))
+    sp_defense = int(mapping.get("special-defense", 50))
+    speed = int(mapping.get("speed", 50))
+
+    if randomize_ivs:
+        def jitter(v: int) -> int:
+            return max(1, int(v * random.uniform(0.9, 1.1)))
+
+        hp, attack, defense, sp_attack, sp_defense, speed = (
+            jitter(hp), jitter(attack), jitter(defense), jitter(sp_attack), jitter(sp_defense), jitter(speed)
+        )
+
+    if nature_style == "offense (+Atk, -Def)":
+        attack = int(attack * 1.1)
+        defense = int(defense * 0.9)
+    elif nature_style == "defense (+Def, -SpA)":
+        defense = int(defense * 1.1)
+        sp_attack = int(sp_attack * 0.9)
+    elif nature_style == "speed (+Spe, -SpD)":
+        speed = int(speed * 1.1)
+        sp_defense = int(sp_defense * 0.9)
+    elif nature_style == "special (+SpA, -Atk)":
+        sp_attack = int(sp_attack * 1.1)
+        attack = int(attack * 0.9)
+
+    return Stats(hp=hp, attack=attack, defense=defense, sp_attack=sp_attack, sp_defense=sp_defense, speed=speed)
+
+
+def _compute_max_hp(base_hp: int, level: int = 50) -> int:
+    """Simplified HP formula."""
+    return max(10, int((2 * base_hp * level) / 100) + level + 10)
+
+
+def _parse_move(move_name: str) -> Optional[Move]:
+    """Fetch and parse a move from PokéAPI."""
+    data = _safe_get_json(f"{BASE_URL}/move/{move_name}")
+    if not data:
+        return None
+
+    power = data.get("power") or 0
+    accuracy = data.get("accuracy") or 100
+    pp = data.get("pp") or 10
+    move_type = data.get("type", {}).get("name", "normal")
+    damage_class = data.get("damage_class", {}).get("name", "status")
+    effect_chance = data.get("effect_chance")
+
+    effect_entries = []
+    for e in data.get("effect_entries", []):
+        if e.get("language", {}).get("name") == "en":
+            effect_entries.append(e.get("short_effect", ""))
+
+    stat_changes = {}
+    for sc in data.get("stat_changes", []):
+        stat_name = sc.get("stat", {}).get("name", "")
+        change = sc.get("change", 0)
+        if stat_name in {"attack", "defense", "special-attack", "special-defense", "speed"}:
+            normalized = (
+                "sp_attack" if stat_name == "special-attack"
+                else "sp_defense" if stat_name == "special-defense"
+                else stat_name
+            )
+            stat_changes[normalized] = change
+
+    ailment = data.get("meta", {}).get("ailment", {}).get("name")
+    ailment_chance = data.get("meta", {}).get("ailment_chance")
+
+    return Move(
+        name=move_name,
+        power=power,
+        accuracy=accuracy,
+        pp=pp,
+        current_pp=pp,  # v2
+        move_type=move_type,
+        damage_class=damage_class,
+        effect_chance=effect_chance,
+        effect_entries=effect_entries,
+        stat_changes=stat_changes,
+        ailment=ailment,
+        ailment_chance=ailment_chance,
+    )
+
+
+def _select_reasonable_moves(pokemon_data: Dict, count: int = 4) -> List[str]:
+    """Select candidate moves from learned moves."""
+    moves_data = pokemon_data.get("moves", [])
+    if not moves_data:
+        return ["tackle"]
+
+    level_up = []
+    fallback = []
+    for m in moves_data:
+        name = m.get("move", {}).get("name")
+        details = m.get("version_group_details", [])
+        if not name:
+            continue
+        fallback.append(name)
+        for d in details:
+            if d.get("move_learn_method", {}).get("name") == "level-up":
+                level_up.append(name)
+                break
+
+    pool = list(dict.fromkeys(level_up if len(level_up) >= count else fallback))
+    random.shuffle(pool)
+
+    chosen = []
+    for mv in pool:
+        if len(chosen) >= count:
+            break
+        chosen.append(mv)
+
+    while len(chosen) < count:
+        chosen.append("tackle")
+
+    return chosen[:count]
+
+
+def get_pokemon_details(
+    name: str,
+    randomize_ivs: bool = True,
+    nature_style: str = "neutral",
+    level: int = 50,
+) -> Optional[PokemonBattleData]:
+    """Fetch full battle-ready Pokémon profile from PokéAPI."""
+    data = _safe_get_json(f"{BASE_URL}/pokemon/{name.lower()}")
+    if not data:
+        return None
+
+    stats = _parse_stats(data.get("stats", []), randomize_ivs=randomize_ivs, nature_style=nature_style)
+    max_hp = _compute_max_hp(stats.hp, level=level)
+
+    types = [t.get("type", {}).get("name", "normal") for t in data.get("types", [])]
+    abilities = [a.get("ability", {}).get("name", "unknown") for a in data.get("abilities", [])]
+    ability = random.choice(abilities) if abilities else "unknown"
+
+    move_names = _select_reasonable_moves(data, count=4)
+
+    parsed_moves: List[Move] = []
+    for mn in move_names:
+        mv = _parse_move(mn)
+        if mv:
+            parsed_moves.append(mv)
+
+    if not parsed_moves:
+        fallback = _parse_move("tackle")
+        if fallback:
+            parsed_moves = [fallback]
+
+    return PokemonBattleData(
+        name=name.lower(),
+        level=level,
+        types=types or ["normal"],
+        ability=ability,
+        stats=stats,
+        max_hp=max_hp,
+        moves=parsed_moves,
+        status=None,
+    )
