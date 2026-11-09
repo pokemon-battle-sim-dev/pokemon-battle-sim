@@ -14,6 +14,9 @@ from src.api import get_pokemon_choices, get_pokemon_details
 from src.battle import apply_end_of_turn_effects, execute_turn, is_battle_over
 from src.models import BattleState, Move, PokemonBattleData
 
+@st.cache_data(show_spinner=False, ttl=3600)
+def cached_pokemon_preview(name: str):
+    return get_pokemon_details(name, randomize_ivs=False, nature_style="neutral", level=50)
 
 def init_session() -> None:
     if "screen" not in st.session_state:
@@ -75,45 +78,97 @@ def render_move_details(move: Move) -> None:
 
 
 def render_init_screen() -> None:
-    st.title("🎮 Pokémon Battle Simulator (v2)")
+    """Render Pokémon building / initialization screen."""
+    st.title("🎮 Pokémon Battle Simulator (v3)")
     st.write("Build your Pokémon and battle a random opponent fetched live from PokéAPI.")
 
     with st.spinner("Fetching Pokémon list from PokéAPI..."):
-        choices = get_pokemon_choices(limit=151)
+        choices = get_pokemon_choices(limit=151)  # Kanto for speed/stability
 
     if not choices:
         st.error("Failed to load Pokémon data from PokéAPI. Please try again.")
         return
 
-    col1, col2 = st.columns(2)
+    col1, col2 = st.columns([1, 1])
+
     with col1:
         player_species = st.selectbox("Choose your Pokémon species", choices, index=24)
-    with col2:
         randomize_ivs = st.checkbox("Randomize IV-style stat variation (+/-10%)", value=True)
 
-    nature_style = st.selectbox(
-        "Nature-like preference",
-        options=[
-            "neutral",
-            "offense (+Atk, -Def)",
-            "defense (+Def, -SpA)",
-            "speed (+Spe, -SpD)",
-            "special (+SpA, -Atk)",
-        ],
-        index=0,
-    )
+        nature_style = st.selectbox(
+            "Nature-like preference",
+            options=[
+                "neutral",
+                "offense (+Atk, -Def)",
+                "defense (+Def, -SpA)",
+                "speed (+Spe, -SpD)",
+                "special (+SpA, -Atk)",
+            ],
+            index=0,
+        )
+
+    # 关键：预览当前选中的宝可梦（图片 + 招式）
+    with col2:
+        st.subheader("Preview")
+        with st.spinner("Loading selected Pokémon preview..."):
+            preview = get_pokemon_details(
+                player_species,
+                randomize_ivs=False,  # 预览用固定值更稳定
+                nature_style="neutral",
+                level=50,
+            )
+
+        if preview is None:
+            st.warning("Could not load preview.")
+        else:
+            # 图片
+            if preview.sprite_url:
+                st.image(preview.sprite_url, width=180, caption=preview.name.title())
+            else:
+                st.caption("No sprite available.")
+
+            # 基本信息
+            st.caption(
+                f"Types: {', '.join([t.title() for t in preview.types])} | "
+                f"Ability: {preview.ability.title()} | Lv.{preview.level}"
+            )
+
+            # 招式预览（你要的）
+            st.markdown("#### Moves Preview")
+            for mv in preview.moves:
+                st.markdown(
+                    f"**{mv.name.replace('-', ' ').title()}** "
+                    f"(Type: {mv.move_type.title()}, Class: {mv.damage_class.title()}, "
+                    f"Power: {mv.power}, Acc: {mv.accuracy}, PP: {mv.current_pp}/{mv.pp})"
+                )
+
+                # 效果文本（从 PokeAPI 来）
+                if mv.effect_entries:
+                    st.caption(f"Effect: {mv.effect_entries[0]}")
+                else:
+                    st.caption("Effect: No effect text available.")
+
+                if mv.stat_changes:
+                    change_text = ", ".join([f"{k} {v:+d}" for k, v in mv.stat_changes.items()])
+                    st.caption(f"Stat changes: {change_text}")
+
+                if mv.ailment and mv.ailment not in {"none", "unknown"}:
+                    chance = mv.ailment_chance if mv.ailment_chance is not None else 0
+                    st.caption(f"Ailment: {mv.ailment} ({chance}%)")
+
+                st.markdown("---")
 
     if st.button("Start Battle", type="primary"):
         with st.spinner("Loading battle data from PokéAPI..."):
             player = get_pokemon_details(player_species, randomize_ivs=randomize_ivs, nature_style=nature_style)
             if player is None:
-                st.error("Could not load your Pokémon.")
+                st.error("Could not load your Pokémon. Try another species.")
                 return
 
             opponent_species = choose_random_opponent(player_species, choices)
             opponent = get_pokemon_details(opponent_species, randomize_ivs=True, nature_style="neutral")
             if opponent is None:
-                st.error("Could not load opponent Pokémon.")
+                st.error("Could not load opponent Pokémon. Please try again.")
                 return
 
         st.session_state.player = player
@@ -138,10 +193,24 @@ def hp_bar(current: int, max_hp: int, label: str) -> None:
 
 def render_pokemon_card(pokemon: PokemonBattleData, current_hp: int, role: str) -> None:
     st.markdown(f"### {role}: {pokemon.name.title()} (Lv. {pokemon.level})")
+
+    if pokemon.sprite_url:
+        st.image(pokemon.sprite_url, width=180, caption=f"{pokemon.name.title()} sprite (PokéAPI)")
+    else:
+        st.caption("No sprite available.")
+
     st.caption(f"Types: {', '.join([t.title() for t in pokemon.types])} | Ability: {pokemon.ability.title()}")
     hp_bar(current_hp, pokemon.max_hp, label=pokemon.name.title())
     status_text = pokemon.status if pokemon.status else "healthy"
     st.write(f"Status: **{status_text.title()}**")
+    
+    def _stage_text(stages: dict) -> str:
+        return (
+            f"Atk {stages['attack']:+d} | Def {stages['defense']:+d} | "
+            f"SpA {stages['sp_attack']:+d} | SpD {stages['sp_defense']:+d} | Spe {stages['speed']:+d}"
+        )
+        
+    st.write(f"Stat Stages: {_stage_text(pokemon.stat_stages)}")
 
 
 def get_move_by_name(pokemon: PokemonBattleData, move_name: str) -> Optional[Move]:
@@ -240,6 +309,14 @@ def render_result_screen() -> None:
         st.error(f"{opponent.name.title()} wins!")
     else:
         st.info("It's a draw!")
+
+    col1, col2 = st.columns(2)
+    with col1:
+        if player.sprite_url:
+            st.image(player.sprite_url, width=180, caption=f"{player.name.title()}")
+    with col2:
+        if opponent.sprite_url:
+            st.image(opponent.sprite_url, width=180, caption=f"{opponent.name.title()}")
 
     st.write(f"Final HP — {player.name.title()}: {state.player_hp}, {opponent.name.title()}: {state.opponent_hp}")
 

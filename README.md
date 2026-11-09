@@ -1,4 +1,4 @@
-# Pokémon Battle Simulator (Project 2)
+# Pokémon Battle Simulator (Project ?)
 
 ## Project Team Info
 - **Member(s):** Yichen Wu  
@@ -45,6 +45,8 @@ The app includes an initialization screen, battle screen, and final result scree
   - Auto-Struggle when all moves have 0 PP
   - Ability interactions (Levitate immunity; Blaze/Torrent/Overgrow/Swarm low-HP boost)
   - Move detail panel showing exact move metadata and effect text from PokéAPI
+
+- v3 bonus: Pokémon sprite images rendered from PokéAPI official artwork/front_default on battle and result screens
 ---
 
 ## SetUp

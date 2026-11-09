@@ -34,7 +34,7 @@ class Move:
     stat_changes: Dict[str, int] = field(default_factory=dict)
     ailment: Optional[str] = None
     ailment_chance: Optional[int] = None
-    current_pp: int = 0  # v2: runtime PP
+    current_pp: int = 0
 
 
 @dataclass
@@ -47,6 +47,7 @@ class PokemonBattleData:
     stats: Stats
     max_hp: int
     moves: List[Move]
+    sprite_url: Optional[str] = None  # v3 bonus: sprite image URL
     status: Optional[str] = None
     stat_stages: Dict[str, int] = field(default_factory=lambda: {
         "attack": 0,

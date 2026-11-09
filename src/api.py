@@ -112,7 +112,7 @@ def _parse_move(move_name: str) -> Optional[Move]:
         power=power,
         accuracy=accuracy,
         pp=pp,
-        current_pp=pp,  # v2
+        current_pp=pp,
         move_type=move_type,
         damage_class=damage_class,
         effect_chance=effect_chance,
@@ -188,6 +188,16 @@ def get_pokemon_details(
         if fallback:
             parsed_moves = [fallback]
 
+    # v3 bonus sprite (prefer official artwork, fallback to default front sprite)
+    sprites = data.get("sprites", {})
+    official = (
+        sprites.get("other", {})
+        .get("official-artwork", {})
+        .get("front_default")
+    )
+    front_default = sprites.get("front_default")
+    sprite_url = official or front_default
+
     return PokemonBattleData(
         name=name.lower(),
         level=level,
@@ -196,5 +206,6 @@ def get_pokemon_details(
         stats=stats,
         max_hp=max_hp,
         moves=parsed_moves,
+        sprite_url=sprite_url,
         status=None,
     )

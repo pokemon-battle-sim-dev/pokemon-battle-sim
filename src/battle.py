@@ -81,7 +81,7 @@ def _perform_attack(
         return attacker_hp, defender_hp, logs
 
     if chosen_move.damage_class == "status":
-        stat_logs = apply_stat_changes(attacker, chosen_move)
+        stat_logs = apply_stat_changes(attacker, defender, chosen_move)
         logs.extend(stat_logs)
 
         ailment_log = maybe_apply_ailment(chosen_move, defender)

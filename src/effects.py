@@ -56,16 +56,38 @@ def maybe_apply_ailment(attacker_move: Move, defender: PokemonBattleData) -> str
     return ""
 
 
-def apply_stat_changes(user: PokemonBattleData, move: Move) -> List[str]:
-    """Apply move stat stage changes to user (simplified self-target handling)."""
+def apply_stat_changes(
+    attacker: PokemonBattleData,
+    defender: PokemonBattleData,
+    move: Move
+) -> List[str]:
+    """
+    Apply move stat stage changes.
+    Rule (simplified but better):
+    - Positive changes -> attacker
+    - Negative changes -> defender
+    """
     logs = []
     for stat, delta in move.stat_changes.items():
-        old = user.stat_stages.get(stat, 0)
-        user.stat_stages[stat] = max(-6, min(6, old + delta))
-        if delta > 0:
-            logs.append(f"{user.name.title()}'s {stat} rose!")
-        elif delta < 0:
-            logs.append(f"{user.name.title()}'s {stat} fell!")
+        if delta == 0:
+            continue
+
+        target = attacker if delta > 0 else defender
+        old = target.stat_stages.get(stat, 0)
+        target.stat_stages[stat] = max(-6, min(6, old + delta))
+
+        stat_name = stat.replace("_", " ")
+        if target is attacker:
+            if delta > 0:
+                logs.append(f"{attacker.name.title()}'s {stat_name} rose ({old} -> {target.stat_stages[stat]}).")
+            else:
+                logs.append(f"{attacker.name.title()}'s {stat_name} fell ({old} -> {target.stat_stages[stat]}).")
+        else:
+            if delta > 0:
+                logs.append(f"{defender.name.title()}'s {stat_name} rose ({old} -> {target.stat_stages[stat]}).")
+            else:
+                logs.append(f"{defender.name.title()}'s {stat_name} fell ({old} -> {target.stat_stages[stat]}).")
+
     return logs
 
 
