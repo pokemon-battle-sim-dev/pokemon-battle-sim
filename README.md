@@ -61,3 +61,12 @@ python -m venv .venv
 .venv\Scripts\activate
 # macOS/Linux:
 source .venv/bin/activate
+
+## How to Play
+
+```bash
+streamlit run app.py
+```
+
+http://localhost:18000/api/v2/
+http:localhost:18000/api/v2/pokemon/bulbasaur/
