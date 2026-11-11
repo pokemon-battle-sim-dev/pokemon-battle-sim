@@ -65,6 +65,7 @@ source .venv/bin/activate
 ## How to Play
 
 ```bash
+cd pokemon-battle-sim
 streamlit run app.py
 ```
 
