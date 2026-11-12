@@ -14,16 +14,16 @@ from src.api import get_pokemon_choices, get_pokemon_details
 from src.battle import apply_end_of_turn_effects, execute_turn, is_battle_over
 from src.models import BattleState, Move, PokemonBattleData
 
-import os
-from dotenv import load_dotenv
+# import os
+# from dotenv import load_dotenv
 
-load_dotenv()
+# load_dotenv()
 
-BASE_URL = os.getenv("POKEAPI_BASE_URL")
-if not BASE_URL:
-    raise RuntimeError("POKEAPI_BASE_URL is not set. Refusing to fallback to public API.")
-BASE_URL = BASE_URL.rstrip("/")
-print(f"[DEBUG] Using POKEAPI BASE_URL = {BASE_URL}")
+# BASE_URL = os.getenv("POKEAPI_BASE_URL")
+# if not BASE_URL:
+#     raise RuntimeError("POKEAPI_BASE_URL is not set. Refusing to fallback to public API.")
+# BASE_URL = BASE_URL.rstrip("/")
+# print(f"[DEBUG] Using POKEAPI BASE_URL = {BASE_URL}")
 
 @st.cache_data(show_spinner=False, ttl=3600)
 def cached_pokemon_preview(name: str):
@@ -122,12 +122,7 @@ def render_init_screen() -> None:
     with col2:
         st.subheader("Preview")
         with st.spinner("Loading selected Pokémon preview..."):
-            preview = get_pokemon_details(
-                player_species,
-                randomize_ivs=False,  # 预览用固定值更稳定
-                nature_style="neutral",
-                level=50,
-            )
+            preview = cached_pokemon_preview(player_species)
 
         if preview is None:
             st.warning("Could not load preview.")

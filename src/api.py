@@ -5,30 +5,79 @@ Purpose: Live data integration with PokéAPI.
 
 from __future__ import annotations
 
+import os
 import random
 from typing import Dict, List, Optional
 
 import requests
+from dotenv import load_dotenv
 
 from src.models import Move, PokemonBattleData, Stats
 
-BASE_URL = "https://pokeapi.co/api/v2"
+load_dotenv()
 
+# 游戏数据：使用本地 PokéAPI
+POKEAPI_BASE_URL = os.getenv(
+    "POKEAPI_BASE_URL",
+    "http://localhost/api/v2"
+).rstrip("/")
 
-def _safe_get_json(url: str) -> Optional[Dict]:
+# 图片信息：只使用在线 PokéAPI
+SPRITE_API_BASE_URL = "https://pokeapi.co/api/v2"
+
+def _safe_get_json(url: str, timeout: int = 12) -> Optional[Dict]:
     """GET JSON with basic error handling."""
     try:
-        resp = requests.get(url, timeout=12)
+        resp = requests.get(url, timeout=timeout)
         if resp.status_code == 200:
             return resp.json()
         return None
-    except requests.RequestException:
+    except (requests.RequestException, ValueError):
         return None
+
+def _get_sprite_url(name: str) -> Optional[str]:
+    """Fetch sprite URL from the public PokéAPI.
+
+    Return None if the public API or image server is unavailable.
+    """
+    data = _safe_get_json(
+        f"{SPRITE_API_BASE_URL}/pokemon/{name.lower()}",
+        timeout=5
+    )
+
+    if not data:
+        return None
+
+    sprites = data.get("sprites", {})
+
+    official = (
+        sprites.get("other", {})
+        .get("official-artwork", {})
+        .get("front_default")
+    )
+
+    sprite_url = official or sprites.get("front_default")
+
+    if not sprite_url:
+        return None
+
+    # 检查图片服务器是否真的可以访问
+    try:
+        with requests.get(sprite_url, timeout=5, stream=True) as resp:
+            if (
+                resp.status_code == 200
+                and resp.headers.get("Content-Type", "").startswith("image/")
+            ):
+                return sprite_url
+    except requests.RequestException:
+        pass
+
+    return None
 
 
 def get_pokemon_choices(limit: int = 151) -> List[str]:
     """Return a list of Pokémon names for selection."""
-    data = _safe_get_json(f"{BASE_URL}/pokemon?limit={limit}")
+    data = _safe_get_json(f"{POKEAPI_BASE_URL}/pokemon?limit={limit}")
     if not data or "results" not in data:
         return []
     return sorted([p["name"] for p in data["results"]])
@@ -76,7 +125,7 @@ def _compute_max_hp(base_hp: int, level: int = 50) -> int:
 
 def _parse_move(move_name: str) -> Optional[Move]:
     """Fetch and parse a move from PokéAPI."""
-    data = _safe_get_json(f"{BASE_URL}/move/{move_name}")
+    data = _safe_get_json(f"{POKEAPI_BASE_URL}/move/{move_name}")
     if not data:
         return None
 
@@ -164,7 +213,7 @@ def get_pokemon_details(
     level: int = 50,
 ) -> Optional[PokemonBattleData]:
     """Fetch full battle-ready Pokémon profile from PokéAPI."""
-    data = _safe_get_json(f"{BASE_URL}/pokemon/{name.lower()}")
+    data = _safe_get_json(f"{POKEAPI_BASE_URL}/pokemon/{name.lower()}")
     if not data:
         return None
 
@@ -188,15 +237,9 @@ def get_pokemon_details(
         if fallback:
             parsed_moves = [fallback]
 
-    # v3 bonus sprite (prefer official artwork, fallback to default front sprite)
-    sprites = data.get("sprites", {})
-    official = (
-        sprites.get("other", {})
-        .get("official-artwork", {})
-        .get("front_default")
-    )
-    front_default = sprites.get("front_default")
-    sprite_url = official or front_default
+    # 图片单独从在线 PokéAPI 获取。
+    # 在线 API 或图片服务器不可用时，sprite_url 为 None。
+    sprite_url = _get_sprite_url(name)
 
     return PokemonBattleData(
         name=name.lower(),
