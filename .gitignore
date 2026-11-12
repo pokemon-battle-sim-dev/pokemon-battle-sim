@@ -1,2 +1,18 @@
-# Downloaded Pokémon sprite assets
-pokemon_battle_sim/src/assets/pokemon/
+# Downloaded Pokémon sprites
+/src/assets/pokemon/
+
+# Python cache
+__pycache__/
+*.py[cod]
+
+# Virtual environments
+.venv/
+venv/
+
+# IDE
+.idea/
+.vscode/
+
+# OS
+.DS_Store
+Thumbs.db
