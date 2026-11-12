@@ -69,5 +69,17 @@ cd pokemon-battle-sim
 streamlit run app.py
 ```
 
-http://localhost:18000/api/v2/
-http:localhost:18000/api/v2/pokemon/bulbasaur/
+## test website
+http://localhost/api/v2/
+http:localhost/api/v2/pokemon/bulbasaur/
+
+## How to build PokeAPI
+```bash
+git clone https://github.com/PokeAPI/pokeapi.git
+cd pokeapi
+docker compose down -v
+docker compose up -d --build
+docker compose -f docker-compose.yml -f docker-compose-dev.yml up -d
+docker compose exec -T app python manage.py migrate
+docker compose exec -T app python manage.py shell --settings=config.docker_compose --command "from data.v2.build import build_all; print('IMPORT_OK'); build_all(); print('BUILD_ALL_DONE')"
+```
