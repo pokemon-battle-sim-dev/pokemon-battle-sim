@@ -14,6 +14,14 @@ from src.api import get_pokemon_choices, get_pokemon_details
 from src.battle import apply_end_of_turn_effects, execute_turn, is_battle_over
 from src.models import BattleState, Move, PokemonBattleData
 
+
+from concurrent.futures import ThreadPoolExecutor
+
+from src.api import (
+    get_pokemon_choices,
+    get_pokemon_details,
+    get_pokemon_sprite_image,
+)
 # import os
 # from dotenv import load_dotenv
 
@@ -29,6 +37,79 @@ from src.models import BattleState, Move, PokemonBattleData
 def cached_pokemon_preview(name: str):
     return get_pokemon_details(name, randomize_ivs=False, nature_style="neutral", level=50)
 
+# 图片线程池
+@st.cache_resource
+def get_sprite_executor():
+    return ThreadPoolExecutor(max_workers=4)
+
+
+# Future 保存后台图片任务
+def get_sprite_future(name: str):
+    """Get an independent image-loading task for each Pokémon."""
+
+    name = name.strip().lower()
+
+    # 每个 Session 单独维护图片任务
+    if "sprite_futures" not in st.session_state:
+        st.session_state["sprite_futures"] = {}
+
+    futures = st.session_state["sprite_futures"]
+
+    # 每个 Pokémon 使用自己的 Future
+    if name not in futures:
+        print(f"[SPRITE REQUEST] {name}")
+
+        futures[name] = get_sprite_executor().submit(
+            get_pokemon_sprite_image,
+            name
+        )
+
+    return futures[name]
+
+
+# 单独渲染图片区域
+@st.fragment(run_every="1s")
+def render_sprite_gallery():
+    """Render images using the latest Pokémon names in session state."""
+
+    # 每次 Fragment 刷新，都读取最新的选择
+    names = st.session_state.get("_sprite_gallery_names", ())
+
+    if not names:
+        return
+
+    columns = st.columns(len(names))
+
+    for col, name in zip(columns, names):
+
+        with col:
+            name = name.strip().lower()
+
+            future = get_sprite_future(name)
+
+            if not future.done():
+                st.caption(f"{name.title()}: Loading image...")
+                continue
+
+            try:
+                image_bytes = future.result()
+            except Exception as exc:
+                print(f"[SPRITE ERROR] {name}: {exc}")
+                image_bytes = None
+
+            if image_bytes:
+                st.image(
+                    image_bytes,
+                    width=180,
+                    caption=name.title()
+                )
+            else:
+                st.caption(
+                    f"{name.title()}: Image unavailable."
+                )
+                
+                
+                
 def init_session() -> None:
     if "screen" not in st.session_state:
         st.session_state.screen = "init"
@@ -90,7 +171,7 @@ def render_move_details(move: Move) -> None:
 
 def render_init_screen() -> None:
     """Render Pokémon building / initialization screen."""
-    st.title("🎮 Pokémon Battle Simulator (v3)")
+    st.title("🎮 Pokémon Battle Simulator (v4)")
     st.write("Build your Pokémon and battle a random opponent fetched live from PokéAPI.")
 
     with st.spinner("Fetching Pokémon list from PokéAPI..."):
@@ -127,11 +208,18 @@ def render_init_screen() -> None:
         if preview is None:
             st.warning("Could not load preview.")
         else:
-            # 图片
-            if preview.sprite_url:
-                st.image(preview.sprite_url, width=180, caption=preview.name.title())
-            else:
-                st.caption("No sprite available.")
+            # 调试信息：检查选择框和预览数据是否一致
+            # st.caption(
+            #     f"Selected: {player_species} | "
+            #     f"Preview: {preview.name}"
+            # )
+
+            # 异步加载图片
+            st.session_state["_sprite_gallery_names"] = (
+                player_species.lower(),
+            )
+
+            render_sprite_gallery()
 
             # 基本信息
             st.caption(
@@ -200,11 +288,6 @@ def hp_bar(current: int, max_hp: int, label: str) -> None:
 def render_pokemon_card(pokemon: PokemonBattleData, current_hp: int, role: str) -> None:
     st.markdown(f"### {role}: {pokemon.name.title()} (Lv. {pokemon.level})")
 
-    if pokemon.sprite_url:
-        st.image(pokemon.sprite_url, width=180, caption=f"{pokemon.name.title()} sprite (PokéAPI)")
-    else:
-        st.caption("No sprite available.")
-
     st.caption(f"Types: {', '.join([t.title() for t in pokemon.types])} | Ability: {pokemon.ability.title()}")
     hp_bar(current_hp, pokemon.max_hp, label=pokemon.name.title())
     status_text = pokemon.status if pokemon.status else "healthy"
@@ -240,6 +323,14 @@ def render_battle_screen() -> None:
     state: BattleState = st.session_state.battle_state
 
     st.title("⚔️ Battle Screen")
+
+    # Load both Pokémon images independently
+    st.session_state["_sprite_gallery_names"] = (
+        player.name.lower(),
+        opponent.name.lower(),
+    )
+
+    render_sprite_gallery()
 
     left, right = st.columns(2)
     with left:
@@ -316,13 +407,12 @@ def render_result_screen() -> None:
     else:
         st.info("It's a draw!")
 
-    col1, col2 = st.columns(2)
-    with col1:
-        if player.sprite_url:
-            st.image(player.sprite_url, width=180, caption=f"{player.name.title()}")
-    with col2:
-        if opponent.sprite_url:
-            st.image(opponent.sprite_url, width=180, caption=f"{opponent.name.title()}")
+    st.session_state["_sprite_gallery_names"] = (
+        player.name.lower(),
+        opponent.name.lower(),
+    )
+
+    render_sprite_gallery()
 
     st.write(f"Final HP — {player.name.title()}: {state.player_hp}, {opponent.name.title()}: {state.opponent_hp}")
 

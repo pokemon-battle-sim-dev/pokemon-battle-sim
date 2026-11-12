@@ -25,6 +25,54 @@ POKEAPI_BASE_URL = os.getenv(
 # 图片信息：只使用在线 PokéAPI
 SPRITE_API_BASE_URL = "https://pokeapi.co/api/v2"
 
+
+def get_pokemon_sprite_image(name: str) -> Optional[bytes]:
+    """Fetch Pokémon image independently.
+
+    Return image bytes or None if the online service is unavailable.
+    """
+
+    # 1. Fetch sprite URL from public PokéAPI
+    data = _safe_get_json(
+        f"{SPRITE_API_BASE_URL}/pokemon/{name.lower()}",
+        timeout=4
+    )
+
+    if not data:
+        return None
+
+    sprites = data.get("sprites") or {}
+
+    official = (
+        (sprites.get("other") or {})
+        .get("official-artwork", {})
+        .get("front_default")
+    )
+
+    sprite_url = official or sprites.get("front_default")
+
+    if not sprite_url:
+        return None
+
+    # 2. Download image independently
+    try:
+        with requests.get(
+            sprite_url,
+            timeout=(3, 5)
+        ) as response:
+
+            response.raise_for_status()
+
+            content_type = response.headers.get("Content-Type", "")
+
+            if not content_type.startswith("image/"):
+                return None
+
+            return response.content
+
+    except requests.RequestException:
+        return None
+
 def _safe_get_json(url: str, timeout: int = 12) -> Optional[Dict]:
     """GET JSON with basic error handling."""
     try:
@@ -132,17 +180,20 @@ def _parse_move(move_name: str) -> Optional[Move]:
     power = data.get("power") or 0
     accuracy = data.get("accuracy") or 100
     pp = data.get("pp") or 10
-    move_type = data.get("type", {}).get("name", "normal")
-    damage_class = data.get("damage_class", {}).get("name", "status")
+    move_type = (data.get("type") or {}).get("name", "normal")
+
+    damage_class = (
+        data.get("damage_class") or {}
+    ).get("name", "status")
     effect_chance = data.get("effect_chance")
 
     effect_entries = []
-    for e in data.get("effect_entries", []):
+    for e in data.get("effect_entries") or []:
         if e.get("language", {}).get("name") == "en":
             effect_entries.append(e.get("short_effect", ""))
 
     stat_changes = {}
-    for sc in data.get("stat_changes", []):
+    for sc in data.get("stat_changes") or []:
         stat_name = sc.get("stat", {}).get("name", "")
         change = sc.get("change", 0)
         if stat_name in {"attack", "defense", "special-attack", "special-defense", "speed"}:
@@ -153,8 +204,19 @@ def _parse_move(move_name: str) -> Optional[Move]:
             )
             stat_changes[normalized] = change
 
-    ailment = data.get("meta", {}).get("ailment", {}).get("name")
-    ailment_chance = data.get("meta", {}).get("ailment_chance")
+    # Meta information can be null in PokéAPI
+    meta = data.get("meta")
+
+    if not isinstance(meta, dict):
+        meta = {}
+
+    ailment_data = meta.get("ailment")
+
+    if not isinstance(ailment_data, dict):
+        ailment_data = {}
+
+    ailment = ailment_data.get("name")
+    ailment_chance = meta.get("ailment_chance")
 
     return Move(
         name=move_name,
@@ -239,7 +301,8 @@ def get_pokemon_details(
 
     # 图片单独从在线 PokéAPI 获取。
     # 在线 API 或图片服务器不可用时，sprite_url 为 None。
-    sprite_url = _get_sprite_url(name)
+    # sprite_url = _get_sprite_url(name)
+    sprite_url = None
 
     return PokemonBattleData(
         name=name.lower(),
