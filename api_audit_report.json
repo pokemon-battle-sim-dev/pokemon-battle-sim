@@ -1,0 +1,78 @@
+{
+  "base_url": "http://localhost/api/v2",
+  "reported_pokemon_count": 1351,
+  "pokemon": {
+    "total": 1351,
+    "passed": 1342,
+    "failed": [
+      {
+        "name": "zygarde-mega",
+        "errors": [
+          "Missing abilities"
+        ],
+        "moves": []
+      },
+      {
+        "name": "heatran-mega",
+        "errors": [
+          "Missing abilities"
+        ],
+        "moves": []
+      },
+      {
+        "name": "darkrai-mega",
+        "errors": [
+          "Missing abilities"
+        ],
+        "moves": []
+      },
+      {
+        "name": "magearna-mega",
+        "errors": [
+          "Missing abilities"
+        ],
+        "moves": []
+      },
+      {
+        "name": "zeraora-mega",
+        "errors": [
+          "Missing abilities"
+        ],
+        "moves": []
+      },
+      {
+        "name": "tatsugiri-curly-mega",
+        "errors": [
+          "Missing abilities"
+        ],
+        "moves": []
+      },
+      {
+        "name": "magearna-original-mega",
+        "errors": [
+          "Missing abilities"
+        ],
+        "moves": []
+      },
+      {
+        "name": "tatsugiri-droopy-mega",
+        "errors": [
+          "Missing abilities"
+        ],
+        "moves": []
+      },
+      {
+        "name": "tatsugiri-stretchy-mega",
+        "errors": [
+          "Missing abilities"
+        ],
+        "moves": []
+      }
+    ]
+  },
+  "moves": {
+    "total": 833,
+    "passed": 833,
+    "failed": []
+  }
+}
