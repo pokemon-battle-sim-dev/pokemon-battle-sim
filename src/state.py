@@ -12,6 +12,8 @@ _SESSION_DEFAULTS = {
     "battle_state": None,
     "battle_log": [],
     "last_turn_summary": [],
+    "init_view": "开始对战",
+    "_pokedex_page": 1,
     "_sprite_gallery_names": (),
     # Local mode is the default: no network is needed to display images.
     "sprite_source": "local",
@@ -35,4 +37,5 @@ def reset_game() -> None:
     st.session_state.battle_state = None
     st.session_state.battle_log = []
     st.session_state.last_turn_summary = []
+    st.session_state.init_view = "开始对战"
     st.session_state["_sprite_gallery_names"] = ()

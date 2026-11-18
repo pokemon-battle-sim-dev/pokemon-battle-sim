@@ -7,9 +7,13 @@ from __future__ import annotations
 
 import os
 import random
+from concurrent.futures import ThreadPoolExecutor, as_completed
+from copy import deepcopy
+from threading import local
 from typing import Dict, List, Optional
 
 import requests
+from requests.adapters import HTTPAdapter
 from dotenv import load_dotenv
 
 from src.models import Move, PokemonBattleData, Stats
@@ -24,6 +28,14 @@ POKEAPI_BASE_URL = os.getenv(
 
 # 图片信息：只使用在线 PokéAPI
 SPRITE_API_BASE_URL = "https://pokeapi.co/api/v2"
+
+try:
+    POKEAPI_FETCH_WORKERS = int(os.getenv("POKEAPI_FETCH_WORKERS", "24"))
+except ValueError:
+    POKEAPI_FETCH_WORKERS = 24
+POKEAPI_FETCH_WORKERS = max(1, min(32, POKEAPI_FETCH_WORKERS))
+
+_HTTP_LOCAL = local()
 
 
 
@@ -126,7 +138,14 @@ def get_pokemon_sprite_image(name: str) -> Optional[bytes]:
 def _safe_get_json(url: str, timeout: int = 12) -> Optional[Dict]:
     """GET JSON with basic error handling."""
     try:
-        resp = requests.get(url, timeout=timeout)
+        session = getattr(_HTTP_LOCAL, "session", None)
+        if session is None:
+            session = requests.Session()
+            session.mount("http://", HTTPAdapter(pool_connections=1, pool_maxsize=1))
+            session.mount("https://", HTTPAdapter(pool_connections=1, pool_maxsize=1))
+            _HTTP_LOCAL.session = session
+
+        resp = session.get(url, timeout=timeout)
         if resp.status_code == 200:
             return resp.json()
         return None
@@ -173,17 +192,124 @@ def _get_sprite_url(name: str) -> Optional[str]:
     return None
 
 
-def get_pokemon_choices(limit: int = 151) -> List[str]:
+def get_pokemon_choices(
+    limit: int = 151,
+    base_url: str = POKEAPI_BASE_URL,
+) -> List[str]:
     """Return a list of Pokémon names for selection."""
-    data = _safe_get_json(f"{POKEAPI_BASE_URL}/pokemon?limit={limit}")
+    data = _safe_get_json(f"{base_url.rstrip('/')}/pokemon?limit={limit}")
     if not data or "results" not in data:
         return []
     return sorted([p["name"] for p in data["results"]])
 
 
-def _parse_stats(stat_entries: List[Dict], randomize_ivs: bool, nature_style: str) -> Stats:
+def normalize_pokemon_profile(data: Dict) -> Dict:
+    """Keep only the stable Pokémon fields needed by the game and Pokédex."""
+    stats = {
+        item.get("stat", {}).get("name"): item.get("base_stat", 50)
+        for item in data.get("stats", [])
+        if item.get("stat", {}).get("name")
+    }
+    types = [
+        item.get("type", {}).get("name", "normal")
+        for item in data.get("types", [])
+    ]
+    ability_entries = data.get("abilities", [])
+    abilities = [
+        item.get("ability", {}).get("name", "unknown")
+        for item in ability_entries
+    ]
+    hidden_abilities = [
+        item.get("ability", {}).get("name", "unknown")
+        for item in ability_entries
+        if item.get("is_hidden")
+    ]
+
+    move_names = []
+    level_up_moves = []
+    for item in data.get("moves", []):
+        move_name = item.get("move", {}).get("name")
+        if not move_name:
+            continue
+        move_names.append(move_name)
+        if any(
+            detail.get("move_learn_method", {}).get("name") == "level-up"
+            for detail in item.get("version_group_details", [])
+        ):
+            level_up_moves.append(move_name)
+
+    return {
+        "id": data.get("id"),
+        "name": data.get("name", "unknown"),
+        "stats": stats,
+        "types": types or ["normal"],
+        "abilities": list(dict.fromkeys(abilities)) or ["unknown"],
+        "hidden_abilities": list(dict.fromkeys(hidden_abilities)),
+        "move_names": list(dict.fromkeys(move_names)),
+        "level_up_moves": list(dict.fromkeys(level_up_moves)),
+    }
+
+
+def load_pokedex_catalog(
+    limit: int = 151,
+    base_url: str = POKEAPI_BASE_URL,
+) -> Dict:
+    """Load compact Pokémon profiles and metadata for every referenced move."""
+    base_url = base_url.rstrip("/")
+    names = get_pokemon_choices(limit=limit, base_url=base_url)
+    if not names:
+        return {"names": [], "pokemon": {}, "moves": {}, "missing_pokemon": [], "missing_moves": []}
+
+    pokemon_data: Dict[str, Dict] = {}
+    with ThreadPoolExecutor(max_workers=POKEAPI_FETCH_WORKERS) as executor:
+        futures = {
+            executor.submit(_safe_get_json, f"{base_url}/pokemon/{name}"): name
+            for name in names
+        }
+        for future in as_completed(futures):
+            name = futures[future]
+            try:
+                data = future.result()
+            except Exception:
+                data = None
+            if data:
+                pokemon_data[name] = normalize_pokemon_profile(data)
+
+    move_names = sorted({
+        move_name
+        for profile in pokemon_data.values()
+        for move_name in profile["move_names"]
+    })
+    move_data: Dict[str, Move] = {}
+    with ThreadPoolExecutor(max_workers=POKEAPI_FETCH_WORKERS) as executor:
+        futures = {
+            executor.submit(_parse_move, name, base_url): name
+            for name in move_names
+        }
+        for future in as_completed(futures):
+            name = futures[future]
+            try:
+                move = future.result()
+            except Exception:
+                move = None
+            if move is not None:
+                move_data[name] = move
+
+    return {
+        "names": [name for name in names if name in pokemon_data],
+        "pokemon": pokemon_data,
+        "moves": move_data,
+        "missing_pokemon": [name for name in names if name not in pokemon_data],
+        "missing_moves": [name for name in move_names if name not in move_data],
+    }
+
+
+def _parse_stats(stat_entries, randomize_ivs: bool, nature_style: str) -> Stats:
     """Parse base stats and apply optional random variation + nature style."""
-    mapping = {s["stat"]["name"]: s["base_stat"] for s in stat_entries}
+    if isinstance(stat_entries, dict):
+        mapping = stat_entries
+    else:
+        mapping = {s["stat"]["name"]: s["base_stat"] for s in stat_entries}
 
     hp = int(mapping.get("hp", 50))
     attack = int(mapping.get("attack", 50))
@@ -221,11 +347,20 @@ def _compute_max_hp(base_hp: int, level: int = 50) -> int:
     return max(10, int((2 * base_hp * level) / 100) + level + 10)
 
 
-def _parse_move(move_name: str) -> Optional[Move]:
+def _parse_move(
+    move_name: str,
+    base_url: str = POKEAPI_BASE_URL,
+) -> Optional[Move]:
     """Fetch and parse a move from PokéAPI."""
-    data = _safe_get_json(f"{POKEAPI_BASE_URL}/move/{move_name}")
+    data = _safe_get_json(f"{base_url.rstrip('/')}/move/{move_name}")
     if not data:
         return None
+
+    return _parse_move_data(move_name, data)
+
+
+def _parse_move_data(move_name: str, data: Dict) -> Move:
+    """Convert a PokéAPI move response into the battle model."""
 
     power = data.get("power") or 0
     accuracy = data.get("accuracy") or 100
@@ -286,6 +421,16 @@ def _parse_move(move_name: str) -> Optional[Move]:
 
 def _select_reasonable_moves(pokemon_data: Dict, count: int = 4) -> List[str]:
     """Select candidate moves from learned moves."""
+    if "move_names" in pokemon_data:
+        fallback = list(pokemon_data.get("move_names", []))
+        level_up = list(pokemon_data.get("level_up_moves", []))
+        pool = list(dict.fromkeys(level_up if len(level_up) >= count else fallback))
+        random.shuffle(pool)
+        chosen = pool[:count]
+        while len(chosen) < count:
+            chosen.append("tackle")
+        return chosen[:count]
+
     moves_data = pokemon_data.get("moves", [])
     if not moves_data:
         return ["tackle"]
@@ -323,30 +468,50 @@ def get_pokemon_details(
     randomize_ivs: bool = True,
     nature_style: str = "neutral",
     level: int = 50,
+    pokemon_profile: Optional[Dict] = None,
+    move_catalog: Optional[Dict[str, Move]] = None,
 ) -> Optional[PokemonBattleData]:
-    """Fetch full battle-ready Pokémon profile from PokéAPI."""
-    data = _safe_get_json(f"{POKEAPI_BASE_URL}/pokemon/{name.lower()}")
-    if not data:
-        return None
+    """Build battle-ready Pokémon data from live or cached profile data."""
+    if pokemon_profile is None:
+        raw_data = _safe_get_json(f"{POKEAPI_BASE_URL}/pokemon/{name.lower()}")
+        if not raw_data:
+            return None
+        pokemon_profile = normalize_pokemon_profile(raw_data)
 
-    stats = _parse_stats(data.get("stats", []), randomize_ivs=randomize_ivs, nature_style=nature_style)
+    stats = _parse_stats(
+        pokemon_profile.get("stats", {}),
+        randomize_ivs=randomize_ivs,
+        nature_style=nature_style,
+    )
     max_hp = _compute_max_hp(stats.hp, level=level)
 
-    types = [t.get("type", {}).get("name", "normal") for t in data.get("types", [])]
-    abilities = [a.get("ability", {}).get("name", "unknown") for a in data.get("abilities", [])]
+    types = list(pokemon_profile.get("types", ["normal"]))
+    abilities = list(pokemon_profile.get("abilities", ["unknown"]))
     ability = random.choice(abilities) if abilities else "unknown"
 
-    move_names = _select_reasonable_moves(data, count=4)
+    move_names = _select_reasonable_moves(pokemon_profile, count=4)
 
     parsed_moves: List[Move] = []
     for mn in move_names:
-        mv = _parse_move(mn)
+        cached_move = (move_catalog or {}).get(mn)
+        if isinstance(cached_move, Move):
+            mv = deepcopy(cached_move)
+            mv.current_pp = mv.pp
+        elif move_catalog is not None:
+            mv = None
+        else:
+            mv = _parse_move(mn)
         if mv:
             parsed_moves.append(mv)
 
     if not parsed_moves:
-        fallback = _parse_move("tackle")
+        fallback = (
+            deepcopy(move_catalog["tackle"])
+            if move_catalog and isinstance(move_catalog.get("tackle"), Move)
+            else _parse_move("tackle") if move_catalog is None else None
+        )
         if fallback:
+            fallback.current_pp = fallback.pp
             parsed_moves = [fallback]
 
     # 图片单独从在线 PokéAPI 获取。
