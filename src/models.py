@@ -33,9 +33,15 @@ class Move:
     effect_entries: List[str] = field(default_factory=list)
     stat_changes: Dict[str, int] = field(default_factory=dict)
     stat_change_target: Optional[str] = None  # user/target when supplied by move effect data
+    ailment_target: Optional[str] = None  # user/target, inferred from effect text
     ailment: Optional[str] = None
     ailment_chance: Optional[int] = None
     current_pp: int = 0
+    min_hits: int = 1
+    max_hits: int = 1
+    is_charge_move: bool = False
+    accuracy_per_hit: bool = False
+    priority: int = 0
 
 
 @dataclass
@@ -48,16 +54,32 @@ class PokemonBattleData:
     stats: Stats
     max_hp: int
     moves: List[Move]
+    weight: int = 0  # PokéAPI hectograms; only ratios are used by weight-based moves.
+    friendship: int = 70
+    stockpile_count: int = 0
+    last_damage_taken: int = 0
+    last_damage_class: Optional[str] = None
+    bide_turns: int = 0
+    bide_damage: int = 0
+    battle_effects: Dict[str, object] = field(default_factory=dict)
     sprite_url: Optional[str] = None  # v3 bonus: sprite image URL
     status: Optional[str] = None
+    volatile_statuses: Dict[str, int] = field(default_factory=dict)
     stat_stages: Dict[str, int] = field(default_factory=lambda: {
         "attack": 0,
         "defense": 0,
         "sp_attack": 0,
         "sp_defense": 0,
         "speed": 0,
+        "accuracy": 0,
+        "evasion": 0,
     })
     transformed_into: Optional[str] = None
+    charging_move: Optional[str] = None
+    charged: bool = False
+    charged_turns: int = 0
+    consecutive_move: Optional[str] = None
+    consecutive_move_count: int = 0
 
 
 @dataclass

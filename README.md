@@ -86,3 +86,10 @@ docker compose -f docker-compose.yml -f docker-compose-dev.yml up -d
 docker compose exec -T app python manage.py migrate
 docker compose exec -T app python manage.py shell --settings=config.docker_compose --command "from data.v2.build import build_all; print('IMPORT_OK'); build_all(); print('BUILD_ALL_DONE')"
 ```
+
+## test files
+```
+python -m pytest -v tests/test_battle_mechanics.py
+cmd /c "set RUN_LOCAL_POKEAPI_TESTS=1&& python -m pytest -v -s tests\test_live_pokeapi_all_moves.py"
+cmd /c "set RUN_LOCAL_POKEAPI_TESTS=1&& python -m pytest -q -s tests\test_live_pokeapi_all_moves.py"
+```

@@ -46,8 +46,7 @@ def render_move_details(move: Move) -> None:
 def hp_bar(current: int, max_hp: int, label: str) -> None:
     """Render a Pokémon's current HP and progress bar."""
     percentage = max(0.0, min(1.0, current / max_hp if max_hp else 0))
-    st.write(f"**{label} HP:** {current}/{max_hp}")
-    st.progress(percentage)
+    st.progress(percentage, text=f"{label} HP · {current}/{max_hp}")
 
 
 def render_pokemon_card(
@@ -59,20 +58,18 @@ def render_pokemon_card(
     identity = pokemon.name.title()
     if pokemon.transformed_into:
         identity += f" → {pokemon.transformed_into.title()}"
-    st.markdown(f"### {role}: {identity} (Lv. {pokemon.level})")
+    st.markdown(f"#### {role}: {identity} (Lv. {pokemon.level})")
     st.caption(
-        f"Types: {', '.join(type_name.title() for type_name in pokemon.types)} | "
-        f"Ability: {pokemon.ability.title()}"
+        f"属性：{' / '.join(type_name.title() for type_name in pokemon.types)} · "
+        f"特性：{pokemon.ability.title()}"
     )
     hp_bar(current_hp, pokemon.max_hp, label=pokemon.name.title())
 
     status_text = pokemon.status if pokemon.status else "healthy"
-    st.write(f"Status: **{status_text.title()}**")
-
     stages = pokemon.stat_stages
     stage_text = (
         f"Atk {stages['attack']:+d} | Def {stages['defense']:+d} | "
         f"SpA {stages['sp_attack']:+d} | SpD {stages['sp_defense']:+d} | "
         f"Spe {stages['speed']:+d}"
     )
-    st.write(f"Stat Stages: {stage_text}")
+    st.caption(f"状态：{status_text.title()} · 能力等级：{stage_text}")

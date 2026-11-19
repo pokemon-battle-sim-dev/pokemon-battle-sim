@@ -48,7 +48,7 @@ def render_sprite_source_selector() -> None:
         st.session_state["sprite_source"] = "local"
 
     current = st.session_state["sprite_source"]
-    st.sidebar.markdown("### 图片来源（调试）")
+    st.sidebar.markdown("### 图片来源")
     local_col, online_col = st.sidebar.columns(2)
 
     with local_col:
@@ -129,14 +129,11 @@ def _render_local_gallery(names: tuple[str, ...]) -> None:
             if image_bytes:
                 st.image(
                     image_bytes,
-                    width=180,
+                    width=132,
                     caption=normalized_name.replace("-", " ").title(),
                 )
             else:
-                st.warning(f"{normalized_name.title()}: 本地图片未找到")
-                st.caption("已检查以下目录：")
-                for directory in SPRITE_DIRECTORIES:
-                    st.caption(str(directory))
+                st.caption(f"{normalized_name.title()} · 暂无本地图片")
 
 
 # ---------------------------------------------------------------------------
@@ -193,7 +190,7 @@ def _render_online_gallery() -> None:
             if image_bytes:
                 st.image(
                     image_bytes,
-                    width=180,
+                    width=132,
                     caption=normalized_name.replace("-", " ").title(),
                 )
             else:

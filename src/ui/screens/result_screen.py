@@ -4,6 +4,7 @@ import streamlit as st
 
 from src.models import BattleState, PokemonBattleData
 from src.state import reset_game
+from src.ui.layout import render_layout_selector
 from src.ui.sprites import render_sprite_gallery
 
 
@@ -13,7 +14,15 @@ def render_result_screen() -> None:
     player: PokemonBattleData = st.session_state.player
     opponent: PokemonBattleData = st.session_state.opponent
 
-    st.title("🏁 Battle Result")
+    heading_col, layout_col, restart_col = st.columns([2.8, 1.25, 1.15])
+    with heading_col:
+        st.title("🏁 Battle Result")
+    with layout_col:
+        render_layout_selector(compact=True)
+    with restart_col:
+        if st.button("再来一局", type="primary", use_container_width=True):
+            reset_game()
+            st.rerun()
 
     if state.winner == "player":
         st.success(f"{player.name.title()} wins!")
@@ -33,10 +42,6 @@ def render_result_screen() -> None:
         f"{opponent.name.title()}: {state.opponent_hp}"
     )
 
-    st.subheader("Full Battle Log")
-    for line in st.session_state.battle_log:
-        st.write(f"- {line}")
-
-    if st.button("Play Again"):
-        reset_game()
-        st.rerun()
+    with st.expander(f"完整战斗记录 · {len(st.session_state.battle_log)} 条", expanded=False):
+        for line in st.session_state.battle_log:
+            st.write(f"- {line}")

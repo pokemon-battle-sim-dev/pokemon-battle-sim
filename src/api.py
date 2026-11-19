@@ -38,6 +38,14 @@ POKEAPI_FETCH_WORKERS = max(1, min(32, POKEAPI_FETCH_WORKERS))
 
 _HTTP_LOCAL = local()
 
+CHARGE_MOVE_NAMES = {
+    "bounce", "dig", "dive", "electro-shot", "fly", "freeze-shock",
+    "geomancy", "ice-burn", "meteor-beam", "phantom-force", "razor-wind",
+    "shadow-force", "skull-bash", "sky-attack", "sky-drop", "solar-beam",
+    "solar-blade",
+}
+PER_HIT_ACCURACY_MOVES = {"population-bomb", "triple-axel", "triple-kick"}
+
 
 
 
@@ -204,6 +212,18 @@ def get_pokemon_choices(
     return sorted([p["name"] for p in data["results"]])
 
 
+def get_move_choices(base_url: str = POKEAPI_BASE_URL) -> List[str]:
+    """Return every move name available from the local PokéAPI index."""
+    data = _safe_get_json(f"{base_url.rstrip('/')}/move?limit=10000")
+    if not data or "results" not in data:
+        return []
+    return sorted({
+        entry["name"]
+        for entry in data["results"]
+        if entry.get("name")
+    })
+
+
 def normalize_pokemon_profile(data: Dict) -> Dict:
     """Keep only the stable Pokémon fields needed by the game and Pokédex."""
     stats = {
@@ -242,6 +262,7 @@ def normalize_pokemon_profile(data: Dict) -> Dict:
     return {
         "id": data.get("id"),
         "name": data.get("name", "unknown"),
+        "weight": data.get("weight", 0),
         "stats": stats,
         "types": types or ["normal"],
         "abilities": list(dict.fromkeys(abilities)) or ["unknown"],
@@ -255,7 +276,7 @@ def load_pokedex_catalog(
     limit: int = 151,
     base_url: str = POKEAPI_BASE_URL,
 ) -> Dict:
-    """Load compact Pokémon profiles and metadata for every referenced move."""
+    """Load compact Pokémon profiles and metadata for the local move index."""
     base_url = base_url.rstrip("/")
     names = get_pokemon_choices(limit=limit, base_url=base_url)
     if not names:
@@ -276,11 +297,17 @@ def load_pokedex_catalog(
             if data:
                 pokemon_data[name] = normalize_pokemon_profile(data)
 
-    move_names = sorted({
+    learnable_move_names = {
         move_name
         for profile in pokemon_data.values()
         for move_name in profile["move_names"]
-    })
+    }
+    # The Pokédex needs species-specific learnable moves. The developer lab
+    # also needs a complete move index so it can exercise moves outside the
+    # first 151 species' learnsets. Fall back to the learnset union if the
+    # local API doesn't expose its move index endpoint.
+    indexed_move_names = get_move_choices(base_url)
+    move_names = sorted(learnable_move_names | set(indexed_move_names))
     move_data: Dict[str, Move] = {}
     with ThreadPoolExecutor(max_workers=POKEAPI_FETCH_WORKERS) as executor:
         futures = {
@@ -300,13 +327,18 @@ def load_pokedex_catalog(
         "names": [name for name in names if name in pokemon_data],
         "pokemon": pokemon_data,
         "moves": move_data,
+        "move_index_complete": bool(indexed_move_names),
         "missing_pokemon": [name for name in names if name not in pokemon_data],
         "missing_moves": [name for name in move_names if name not in move_data],
     }
 
 
-def _parse_stats(stat_entries, randomize_ivs: bool, nature_style: str) -> Stats:
-    """Parse base stats and apply optional random variation + nature style."""
+def calculate_battle_stats(
+    stat_entries,
+    randomize_ivs: bool = False,
+    nature_style: str = "neutral",
+) -> Stats:
+    """Calculate the exact stat values used by the battle engine."""
     if isinstance(stat_entries, dict):
         mapping = stat_entries
     else:
@@ -327,20 +359,25 @@ def _parse_stats(stat_entries, randomize_ivs: bool, nature_style: str) -> Stats:
             jitter(hp), jitter(attack), jitter(defense), jitter(sp_attack), jitter(sp_defense), jitter(speed)
         )
 
+    def redistribute(boosted: int, reduced: int) -> tuple[int, int]:
+        """Apply a nature by moving points, keeping the stat total unchanged."""
+        amount = max(1, int(boosted * 0.1)) if boosted > 0 else 0
+        amount = min(amount, max(0, reduced - 1))
+        return boosted + amount, reduced - amount
+
     if nature_style == "offense (+Atk, -Def)":
-        attack = int(attack * 1.1)
-        defense = int(defense * 0.9)
+        attack, defense = redistribute(attack, defense)
     elif nature_style == "defense (+Def, -SpA)":
-        defense = int(defense * 1.1)
-        sp_attack = int(sp_attack * 0.9)
+        defense, sp_attack = redistribute(defense, sp_attack)
     elif nature_style == "speed (+Spe, -SpD)":
-        speed = int(speed * 1.1)
-        sp_defense = int(sp_defense * 0.9)
+        speed, sp_defense = redistribute(speed, sp_defense)
     elif nature_style == "special (+SpA, -Atk)":
-        sp_attack = int(sp_attack * 1.1)
-        attack = int(attack * 0.9)
+        sp_attack, attack = redistribute(sp_attack, attack)
 
     return Stats(hp=hp, attack=attack, defense=defense, sp_attack=sp_attack, sp_defense=sp_defense, speed=speed)
+
+
+_parse_stats = calculate_battle_stats
 
 
 def _compute_max_hp(base_hp: int, level: int = 50) -> int:
@@ -378,9 +415,12 @@ def _parse_move(
 def _parse_move_data(move_name: str, data: Dict) -> Move:
     """Convert a PokéAPI move response into the battle model."""
 
-    power = data.get("power") or 0
-    accuracy = data.get("accuracy") or 100
-    pp = data.get("pp") or 10
+    power = data.get("power")
+    power = 0 if power is None else power
+    accuracy = data.get("accuracy")
+    accuracy = 100 if accuracy is None else accuracy
+    pp = data.get("pp")
+    pp = 10 if pp is None else pp
     move_type = (data.get("type") or {}).get("name", "normal")
 
     damage_class = (
@@ -394,6 +434,13 @@ def _parse_move_data(move_name: str, data: Dict) -> Move:
             effect_entries.append(e.get("short_effect", ""))
 
     effect_text = " ".join(effect_entries).lower()
+    is_charge_move = move_name in CHARGE_MOVE_NAMES or bool(
+        re.search(
+            r"\b(?:charge|charges|charging)\b.{0,60}\b(?:first|one|1st)\s+turn\b"
+            r"|\b(?:first|one|1st)\s+turn\b.{0,60}\b(?:charge|charges|charging)\b",
+            effect_text,
+        )
+    )
     user_effect = re.search(r"\buser(?:'s|’s)\b", effect_text) is not None
     target_effect = any(
         word in effect_text
@@ -422,7 +469,10 @@ def _parse_move_data(move_name: str, data: Dict) -> Move:
     for sc in data.get("stat_changes") or []:
         stat_name = sc.get("stat", {}).get("name", "")
         change = sc.get("change", 0)
-        if stat_name in {"attack", "defense", "special-attack", "special-defense", "speed"}:
+        if stat_name in {
+            "attack", "defense", "special-attack", "special-defense", "speed",
+            "accuracy", "evasion",
+        }:
             normalized = (
                 "sp_attack" if stat_name == "special-attack"
                 else "sp_defense" if stat_name == "special-defense"
@@ -443,6 +493,26 @@ def _parse_move_data(move_name: str, data: Dict) -> Move:
 
     ailment = ailment_data.get("name")
     ailment_chance = meta.get("ailment_chance")
+    min_hits = meta.get("min_hits")
+    max_hits = meta.get("max_hits")
+    if min_hits is None and max_hits is None:
+        min_hits = max_hits = 1
+    elif min_hits is None:
+        min_hits = max_hits
+    elif max_hits is None:
+        max_hits = min_hits
+    min_hits = max(1, int(min_hits))
+    max_hits = max(min_hits, int(max_hits))
+    if move_name == "population-bomb" and max_hits <= 1:
+        min_hits, max_hits = 1, 10
+    if move_name == "rest":
+        ailment = "sleep"
+        ailment_chance = 0
+        ailment_target = "user"
+    elif ailment:
+        ailment_target = "target"
+    else:
+        ailment_target = None
 
     return Move(
         name=move_name,
@@ -456,8 +526,14 @@ def _parse_move_data(move_name: str, data: Dict) -> Move:
         effect_entries=effect_entries,
         stat_changes=stat_changes,
         stat_change_target=stat_change_target,
+        ailment_target=ailment_target,
         ailment=ailment,
         ailment_chance=ailment_chance,
+        min_hits=min_hits,
+        max_hits=max_hits,
+        is_charge_move=is_charge_move,
+        accuracy_per_hit=move_name in PER_HIT_ACCURACY_MOVES,
+        priority=int(data.get("priority", 0) or 0),
     )
 
 
@@ -511,6 +587,7 @@ def get_pokemon_details(
     move_catalog: Optional[Dict[str, Move]] = None,
     ability_choice: Optional[str] = None,
     selected_moves: Optional[List[str]] = None,
+    stats_override: Optional[Dict[str, int]] = None,
 ) -> Optional[PokemonBattleData]:
     """Build battle-ready Pokémon data from live or cached profile data."""
     if pokemon_profile is None:
@@ -519,10 +596,18 @@ def get_pokemon_details(
             return None
         pokemon_profile = normalize_pokemon_profile(raw_data)
 
-    stats = _parse_stats(
-        pokemon_profile.get("stats", {}),
-        randomize_ivs=randomize_ivs,
-        nature_style=nature_style,
+    stats = (
+        calculate_battle_stats(
+            stats_override,
+            randomize_ivs=False,
+            nature_style="neutral",
+        )
+        if stats_override is not None
+        else calculate_battle_stats(
+            pokemon_profile.get("stats", {}),
+            randomize_ivs=randomize_ivs,
+            nature_style=nature_style,
+        )
     )
     max_hp = _compute_max_hp(stats.hp, level=level)
 
@@ -585,6 +670,7 @@ def get_pokemon_details(
         stats=stats,
         max_hp=max_hp,
         moves=parsed_moves,
+        weight=int(pokemon_profile.get("weight", 0) or 0),
         sprite_url=sprite_url,
         status=None,
     )

@@ -11,12 +11,42 @@ from typing import List, Tuple
 from src.models import Move, PokemonBattleData
 
 
-SUPPORTED_AILMENTS = {"burn", "poison", "paralysis", "sleep", "freeze"}
+SUPPORTED_AILMENTS = {
+    "burn", "poison", "paralysis", "sleep", "freeze", "confusion", "flinch",
+    "trap", "nightmare", "yawn", "leech-seed", "perish-song", "infatuation",
+}
+AILMENT_TYPE_IMMUNITIES = {
+    "burn": {"fire"},
+    "poison": {"poison", "steel"},
+    "paralysis": {"electric"},
+    "freeze": {"ice"},
+}
 
 
-def accuracy_check(move: Move) -> bool:
+def accuracy_check(
+    move: Move,
+    attacker: PokemonBattleData | None = None,
+    defender: PokemonBattleData | None = None,
+) -> bool:
     """Return whether a move hits based on accuracy."""
+    effects = attacker.battle_effects if attacker is not None else {}
+    weather = effects.get("weather")
+    weather_name = weather.get("name") if isinstance(weather, dict) else None
+    if (
+        move.name in {"thunder", "hurricane"} and weather_name == "rain"
+        or move.name == "blizzard" and weather_name in {"hail", "snow"}
+        or defender is not None and defender.volatile_statuses.get("lock-on", 0) > 0
+        or defender is not None and defender.volatile_statuses.get("telekinesis", 0) > 0
+    ):
+        return True
     acc = move.accuracy if move.accuracy is not None else 100
+    if attacker is not None or defender is not None:
+        accuracy_stage = (attacker.stat_stages.get("accuracy", 0) if attacker else 0)
+        evasion_stage = (defender.stat_stages.get("evasion", 0) if defender else 0)
+        stage = max(-6, min(6, accuracy_stage - evasion_stage))
+        modifier = (3 + stage) / 3 if stage >= 0 else 3 / (3 - stage)
+        acc = int(acc * modifier)
+    acc = max(0, min(100, int(acc)))
     return random.randint(1, 100) <= acc
 
 
@@ -38,8 +68,25 @@ def ailment_application_chance(move: Move) -> int:
     return 100 if move.damage_class == "status" else 0
 
 
-def can_act(pokemon: PokemonBattleData) -> Tuple[bool, str]:
+def can_act(
+    pokemon: PokemonBattleData,
+    ignore_status_restrictions: bool = False,
+) -> Tuple[bool, str]:
     """Determine if a Pokémon can act this turn due to status."""
+    if ignore_status_restrictions:
+        if pokemon.status is None:
+            return True, ""
+        return True, f"Developer mode ignored {pokemon.status} action restrictions."
+    if pokemon.volatile_statuses.get("flinch", 0) > 0:
+        pokemon.volatile_statuses.pop("flinch", None)
+        return False, f"{pokemon.name.title()} flinched and couldn't move!"
+    confusion_turns = pokemon.volatile_statuses.get("confusion", 0)
+    if confusion_turns > 0:
+        pokemon.volatile_statuses["confusion"] = confusion_turns - 1
+        if random.random() < (1 / 3):
+            return False, f"{pokemon.name.title()} hurt itself in confusion and couldn't move!"
+        if confusion_turns == 1:
+            pokemon.volatile_statuses.pop("confusion", None)
     if pokemon.status == "sleep":
         # 50% chance to wake and act
         if random.random() < 0.5:
@@ -59,31 +106,86 @@ def can_act(pokemon: PokemonBattleData) -> Tuple[bool, str]:
     return True, ""
 
 
-def maybe_apply_ailment(attacker_move: Move, defender: PokemonBattleData) -> str:
-    """Apply ailment if move supports it and chance triggers."""
+def maybe_apply_ailment(
+    attacker_move: Move,
+    defender: PokemonBattleData,
+    attacker: PokemonBattleData | None = None,
+    force_effect: bool = False,
+) -> str:
+    """Apply an ailment to its intended target when chance and immunity allow."""
     ailment = attacker_move.ailment
     if ailment not in SUPPORTED_AILMENTS:
         return ""
-    if defender.status is not None:
+    target = (
+        attacker
+        if getattr(attacker_move, "ailment_target", None) == "user" and attacker is not None
+        else defender
+    )
+    if target.status is not None:
         return ""
+    if ailment in target.volatile_statuses:
+        return ""
+
+    effects = target.battle_effects
+    if effects.get("safeguard", 0) > 0 and ailment in {
+        "burn", "poison", "paralysis", "sleep", "freeze", "confusion", "infatuation"
+    }:
+        return f"{target.name.title()} is protected by Safeguard."
+    terrain = effects.get("terrain")
+    terrain_name = terrain.get("name") if isinstance(terrain, dict) else None
+    if (
+        ailment == "sleep"
+        and terrain_name in {"electric", "misty"}
+        and not (
+            "flying" in target.types
+            or target.ability.lower() == "levitate"
+            or "magnet-rise" in target.volatile_statuses
+            or "telekinesis" in target.volatile_statuses
+        )
+    ):
+        return f"{target.name.title()} is protected from sleep by the terrain."
+
+    if attacker_move.name == "yawn":
+        if "yawn" in target.volatile_statuses:
+            return ""
+        target.volatile_statuses["yawn"] = 2
+        return f"{target.name.title()} grew drowsy!"
+
+    immune_types = AILMENT_TYPE_IMMUNITIES.get(ailment, set())
+    if any(type_name.lower() in immune_types for type_name in target.types):
+        return f"{target.name.title()} is immune to {ailment}."
 
     chance = ailment_application_chance(attacker_move)
-    if chance <= 0 or (chance < 100 and random.randint(1, 100) > chance):
+    if not force_effect and (
+        chance <= 0 or (chance < 100 and random.randint(1, 100) > chance)
+    ):
         return ""
 
-    defender.status = ailment
-    return f"{defender.name.title()} is now {ailment}!"
+    if ailment in {"burn", "poison", "paralysis", "sleep", "freeze"}:
+        target.status = ailment
+        return f"{target.name.title()} is now {ailment}!"
+
+    if ailment == "confusion":
+        target.volatile_statuses[ailment] = random.randint(2, 5)
+    elif ailment == "flinch":
+        target.volatile_statuses[ailment] = 1
+    elif ailment == "trap":
+        target.volatile_statuses[ailment] = random.randint(4, 5)
+    else:
+        target.volatile_statuses[ailment] = 1
+    return f"{target.name.title()} was afflicted with {ailment}!"
 
 
 def apply_stat_changes(
     attacker: PokemonBattleData,
     defender: PokemonBattleData,
-    move: Move
+    move: Move,
+    force_effect: bool = False,
 ) -> List[str]:
     """Apply a move's stat stages to its documented user or target."""
     logs = []
     chance = move.effect_chance
-    if chance is not None and 0 < chance < 100:
+    if not force_effect and chance is not None and 0 < chance < 100:
         if random.randint(1, 100) > chance:
             return logs
 
@@ -98,6 +200,13 @@ def apply_stat_changes(
             else attacker if delta > 0
             else defender
         )
+        if (
+            target is defender
+            and delta < 0
+            and defender.battle_effects.get("mist", 0) > 0
+        ):
+            logs.append(f"{defender.name.title()} is protected from stat drops by Mist.")
+            continue
         old = target.stat_stages.get(stat, 0)
         new = max(-6, min(6, old + delta))
         target.stat_stages[stat] = new
