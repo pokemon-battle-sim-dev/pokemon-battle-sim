@@ -52,6 +52,16 @@ The app includes an initialization screen, battle screen, and final result scree
 - v3 bonus: Pokémon sprite images rendered from PokéAPI official artwork/front_default on battle and result screens
 ---
 
+## Battle System References
+
+The battle system of this project is developed with reference to the mechanics and battle simulation behavior of the following open-source projects maintained by the Smogon community:
+
+- **[Pokémon Showdown](https://github.com/smogon/pokemon-showdown)** – Used as the primary reference for Pokémon battle mechanics, including turn resolution, move execution, abilities, status conditions, stat changes, and battle state transitions.
+- **[Pokémon Damage Calculator](https://github.com/smogon/damage-calc)** – Used as a reference for Pokémon damage formulas, damage calculations, and generation-specific battle mechanics.
+- **[Smogon](https://github.com/smogon)** – Provides competitive Pokémon resources and open-source projects that help inform the design and implementation of the battle system.
+
+This project implements its own battle system for a single-player Pokémon Battle Simulator. These projects serve as references for understanding and reproducing Pokémon battle mechanics; this project is not affiliated with or endorsed by Smogon or Pokémon Showdown.
+
 ## SetUp
 
 ### 1) Clone/download project
