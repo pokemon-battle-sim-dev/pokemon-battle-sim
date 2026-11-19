@@ -5,6 +5,7 @@ Purpose: Core turn resolution and battle flow.
 
 from __future__ import annotations
 
+from copy import deepcopy
 from typing import List, Tuple
 
 from src.damage import calculate_damage, stage_multiplier, type_effectiveness
@@ -44,6 +45,27 @@ def _struggle_move() -> Move:
     )
 
 
+def _transform(attacker: PokemonBattleData, defender: PokemonBattleData) -> List[str]:
+    """Apply the battle-relevant parts of Transform once per battle."""
+    if attacker.transformed_into:
+        return [f"{attacker.name.title()} is already transformed!"]
+
+    original_hp_stat = attacker.stats.hp
+    copied_stats = deepcopy(defender.stats)
+    copied_stats.hp = original_hp_stat
+    attacker.stats = copied_stats
+    attacker.types = list(defender.types)
+    attacker.ability = defender.ability
+
+    attacker.moves = deepcopy(defender.moves)
+    for move in attacker.moves:
+        move.pp = 5
+        move.current_pp = 5
+
+    attacker.transformed_into = defender.transformed_into or defender.name
+    return [f"{attacker.name.title()} transformed into {attacker.transformed_into.title()}!"]
+
+
 def _perform_attack(
     attacker: PokemonBattleData,
     defender: PokemonBattleData,
@@ -80,6 +102,10 @@ def _perform_attack(
         logs.append("But it missed!")
         return attacker_hp, defender_hp, logs
 
+    if chosen_move.name == "transform":
+        logs.extend(_transform(attacker, defender))
+        return attacker_hp, defender_hp, logs
+
     if chosen_move.damage_class == "status":
         stat_logs = apply_stat_changes(attacker, defender, chosen_move)
         logs.extend(stat_logs)
@@ -103,6 +129,11 @@ def _perform_attack(
         logs.append("It's super effective!")
     elif eff < 1:
         logs.append("It's not very effective...")
+
+    # Secondary stat effects and guaranteed self-debuffs on attacking moves
+    # happen only after the move hits.
+    if eff > 0:
+        logs.extend(apply_stat_changes(attacker, defender, chosen_move))
 
     ailment_log = maybe_apply_ailment(chosen_move, defender)
     if ailment_log:

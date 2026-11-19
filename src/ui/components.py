@@ -2,6 +2,7 @@
 
 import streamlit as st
 
+from src.effects import ailment_application_chance
 from src.models import Move, PokemonBattleData
 
 
@@ -23,13 +24,17 @@ def render_move_details(move: Move) -> None:
     )
 
     if move.stat_changes:
+        target = getattr(move, "stat_change_target", None)
+        target_label = {"user": "user", "target": "target"}.get(
+            target, "by change direction"
+        )
         change_text = ", ".join(
             f"{key} {value:+d}" for key, value in move.stat_changes.items()
         )
-        st.write(f"- **Stat Changes**: {change_text}")
+        st.write(f"- **Stat Changes** ({target_label}): {change_text}")
 
     if move.ailment and move.ailment not in {"none", "unknown"}:
-        ailment_chance = move.ailment_chance or 0
+        ailment_chance = ailment_application_chance(move)
         st.write(f"- **Ailment**: {move.ailment} ({ailment_chance}%)")
 
     if move.effect_entries:
@@ -51,7 +56,10 @@ def render_pokemon_card(
     role: str,
 ) -> None:
     """Render the non-image battle information for one Pokémon."""
-    st.markdown(f"### {role}: {pokemon.name.title()} (Lv. {pokemon.level})")
+    identity = pokemon.name.title()
+    if pokemon.transformed_into:
+        identity += f" → {pokemon.transformed_into.title()}"
+    st.markdown(f"### {role}: {identity} (Lv. {pokemon.level})")
     st.caption(
         f"Types: {', '.join(type_name.title() for type_name in pokemon.types)} | "
         f"Ability: {pokemon.ability.title()}"

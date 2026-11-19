@@ -13,6 +13,7 @@ _SESSION_DEFAULTS = {
     "battle_log": [],
     "last_turn_summary": [],
     "init_view": "开始对战",
+    "selected_species": None,
     "_pokedex_page": 1,
     "_sprite_gallery_names": (),
     # Local mode is the default: no network is needed to display images.

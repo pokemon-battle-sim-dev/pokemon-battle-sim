@@ -32,6 +32,7 @@ class Move:
     effect_chance: Optional[int]
     effect_entries: List[str] = field(default_factory=list)
     stat_changes: Dict[str, int] = field(default_factory=dict)
+    stat_change_target: Optional[str] = None  # user/target when supplied by move effect data
     ailment: Optional[str] = None
     ailment_chance: Optional[int] = None
     current_pp: int = 0
@@ -56,6 +57,7 @@ class PokemonBattleData:
         "sp_defense": 0,
         "speed": 0,
     })
+    transformed_into: Optional[str] = None
 
 
 @dataclass

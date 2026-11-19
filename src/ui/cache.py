@@ -9,7 +9,7 @@ from src.api import POKEAPI_BASE_URL, load_pokedex_catalog
 def cached_pokedex_catalog(
     limit: int = 151,
     base_url: str = POKEAPI_BASE_URL,
-    cache_version: int = 1,
+    cache_version: int = 2,
 ) -> dict:
     """Load Pokédex profiles and all their move details once, then persist them.
 
@@ -27,7 +27,7 @@ def cached_pokedex_catalog(
 def get_pokedex_catalog(
     limit: int = 151,
     base_url: str = POKEAPI_BASE_URL,
-    cache_version: int = 1,
+    cache_version: int = 2,
 ) -> dict:
     """Keep one shared in-memory copy after the persistent cache is read."""
     catalog = cached_pokedex_catalog(

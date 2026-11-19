@@ -35,8 +35,8 @@ def render_battle_screen() -> None:
     st.title("⚔️ Battle Screen")
 
     st.session_state["_sprite_gallery_names"] = (
-        player.name.lower(),
-        opponent.name.lower(),
+        (player.transformed_into or player.name).lower(),
+        (opponent.transformed_into or opponent.name).lower(),
     )
     render_sprite_gallery()
 

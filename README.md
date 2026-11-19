@@ -9,7 +9,7 @@
 
 ## Description
 This project is a single-player Pokémon Battle Simulator built with Python and Streamlit.  
-The player creates a Pokémon by choosing a species and basic build preferences, then battles a randomly generated opponent Pokémon.
+The player composes a Pokémon by choosing its species, ability, characteristic, and up to four moves, then battles a randomly generated opponent Pokémon.
 
 On the first visit, Pokémon and move data for the first 151 species is loaded concurrently from the local PokéAPI and cached on disk and in memory. The start screen includes a searchable Pokédex with local images, base stats, abilities, types, type matchups, and the full learnable-move list with power, accuracy, PP, and effect metadata. Battles reuse the cached snapshot instead of fetching Pokémon and move details again. The fetch pool defaults to 24 workers and can be adjusted with `POKEAPI_FETCH_WORKERS` (1–32).
 
@@ -21,6 +21,7 @@ The app includes an initialization screen, battle screen, and final result scree
 - Pokémon and move data loaded from the configured **PokéAPI** on first visit
 - Searchable first-generation Pokédex with locally cached images and battle data
 - Persistent cache for Pokémon profiles and all referenced move metadata
+- Pokémon builder with guided recommendations, advanced manual selection, and one-click random builds
 - Pokémon creation/init flow:
   - choose species
   - random IV-like stat variation

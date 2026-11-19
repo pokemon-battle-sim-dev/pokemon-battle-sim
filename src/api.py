@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import os
 import random
+import re
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from copy import deepcopy
 from threading import local
@@ -347,6 +348,21 @@ def _compute_max_hp(base_hp: int, level: int = 50) -> int:
     return max(10, int((2 * base_hp * level) / 100) + level + 10)
 
 
+def _struggle_fallback() -> Move:
+    """Build a usable emergency move if a Pokémon's move data cannot load."""
+    return Move(
+        name="struggle",
+        power=50,
+        accuracy=100,
+        pp=999,
+        current_pp=999,
+        move_type="normal",
+        damage_class="physical",
+        effect_chance=None,
+        effect_entries=["Fallback move used when no move data could be loaded."],
+    )
+
+
 def _parse_move(
     move_name: str,
     base_url: str = POKEAPI_BASE_URL,
@@ -376,6 +392,31 @@ def _parse_move_data(move_name: str, data: Dict) -> Move:
     for e in data.get("effect_entries") or []:
         if e.get("language", {}).get("name") == "en":
             effect_entries.append(e.get("short_effect", ""))
+
+    effect_text = " ".join(effect_entries).lower()
+    user_effect = re.search(r"\buser(?:'s|’s)\b", effect_text) is not None
+    target_effect = any(
+        word in effect_text
+        for word in ("target", "opponent", "opposing", "foe")
+    )
+    if user_effect and not target_effect:
+        stat_change_target = "user"
+    elif target_effect:
+        stat_change_target = "target"
+    elif user_effect:
+        stat_change_target = "user"
+    else:
+        # Some local PokéAPI datasets omit the effect text for these moves.
+        stat_change_target = (
+            "user"
+            if move_name in {
+                "close-combat", "overheat", "leaf-storm", "draco-meteor",
+                "psycho-boost", "superpower", "hammer-arm", "v-create",
+                "make-it-rain", "spin-out", "fleur-cannon", "headlong-rush",
+                "scale-shot",
+            }
+            else None
+        )
 
     stat_changes = {}
     for sc in data.get("stat_changes") or []:
@@ -414,6 +455,7 @@ def _parse_move_data(move_name: str, data: Dict) -> Move:
         effect_chance=effect_chance,
         effect_entries=effect_entries,
         stat_changes=stat_changes,
+        stat_change_target=stat_change_target,
         ailment=ailment,
         ailment_chance=ailment_chance,
     )
@@ -426,10 +468,7 @@ def _select_reasonable_moves(pokemon_data: Dict, count: int = 4) -> List[str]:
         level_up = list(pokemon_data.get("level_up_moves", []))
         pool = list(dict.fromkeys(level_up if len(level_up) >= count else fallback))
         random.shuffle(pool)
-        chosen = pool[:count]
-        while len(chosen) < count:
-            chosen.append("tackle")
-        return chosen[:count]
+        return pool[:count]
 
     moves_data = pokemon_data.get("moves", [])
     if not moves_data:
@@ -470,6 +509,8 @@ def get_pokemon_details(
     level: int = 50,
     pokemon_profile: Optional[Dict] = None,
     move_catalog: Optional[Dict[str, Move]] = None,
+    ability_choice: Optional[str] = None,
+    selected_moves: Optional[List[str]] = None,
 ) -> Optional[PokemonBattleData]:
     """Build battle-ready Pokémon data from live or cached profile data."""
     if pokemon_profile is None:
@@ -487,9 +528,17 @@ def get_pokemon_details(
 
     types = list(pokemon_profile.get("types", ["normal"]))
     abilities = list(pokemon_profile.get("abilities", ["unknown"]))
-    ability = random.choice(abilities) if abilities else "unknown"
+    ability = (
+        ability_choice
+        if ability_choice in abilities
+        else random.choice(abilities) if abilities else "unknown"
+    )
 
-    move_names = _select_reasonable_moves(pokemon_profile, count=4)
+    if selected_moves is None:
+        move_names = _select_reasonable_moves(pokemon_profile, count=4)
+    else:
+        available_moves = set(pokemon_profile.get("move_names", []))
+        move_names = [move_name for move_name in selected_moves if move_name in available_moves][:4]
 
     parsed_moves: List[Move] = []
     for mn in move_names:
@@ -497,22 +546,31 @@ def get_pokemon_details(
         if isinstance(cached_move, Move):
             mv = deepcopy(cached_move)
             mv.current_pp = mv.pp
-        elif move_catalog is not None:
-            mv = None
         else:
+            # The persistent catalog can be stale or incomplete. Recover a
+            # selected move from the local PokéAPI instead of silently
+            # dropping it and starting with an empty move list.
             mv = _parse_move(mn)
         if mv:
             parsed_moves.append(mv)
 
+    if not parsed_moves and not move_names:
+        # If the current selection is stale, recover the first move this
+        # species actually learns (Ditto's only move is Transform).
+        for fallback_name in pokemon_profile.get("move_names", []):
+            cached_move = (move_catalog or {}).get(fallback_name)
+            fallback = (
+                deepcopy(cached_move)
+                if isinstance(cached_move, Move)
+                else _parse_move(fallback_name)
+            )
+            if fallback:
+                fallback.current_pp = fallback.pp
+                parsed_moves = [fallback]
+                break
+
     if not parsed_moves:
-        fallback = (
-            deepcopy(move_catalog["tackle"])
-            if move_catalog and isinstance(move_catalog.get("tackle"), Move)
-            else _parse_move("tackle") if move_catalog is None else None
-        )
-        if fallback:
-            fallback.current_pp = fallback.pp
-            parsed_moves = [fallback]
+        parsed_moves = [_struggle_fallback()]
 
     # 图片单独从在线 PokéAPI 获取。
     # 在线 API 或图片服务器不可用时，sprite_url 为 None。

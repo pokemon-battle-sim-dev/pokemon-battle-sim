@@ -11,10 +11,31 @@ from typing import List, Tuple
 from src.models import Move, PokemonBattleData
 
 
+SUPPORTED_AILMENTS = {"burn", "poison", "paralysis", "sleep", "freeze"}
+
+
 def accuracy_check(move: Move) -> bool:
     """Return whether a move hits based on accuracy."""
     acc = move.accuracy if move.accuracy is not None else 100
     return random.randint(1, 100) <= acc
+
+
+def ailment_application_chance(move: Move) -> int:
+    """Return the ailment chance after a move has passed its accuracy check.
+
+    PokéAPI reports ``meta.ailment_chance == 0`` for direct status moves such
+    as Thunder Wave and Will-O-Wisp. For those moves, zero means there is no
+    secondary-effect roll: the ailment is applied whenever the move hits.
+    Damaging moves use their positive metadata chance instead.
+    """
+    if move.ailment not in SUPPORTED_AILMENTS:
+        return 0
+
+    for chance in (move.ailment_chance, move.effect_chance):
+        if chance is not None and chance > 0:
+            return min(100, int(chance))
+
+    return 100 if move.damage_class == "status" else 0
 
 
 def can_act(pokemon: PokemonBattleData) -> Tuple[bool, str]:
@@ -41,19 +62,17 @@ def can_act(pokemon: PokemonBattleData) -> Tuple[bool, str]:
 def maybe_apply_ailment(attacker_move: Move, defender: PokemonBattleData) -> str:
     """Apply ailment if move supports it and chance triggers."""
     ailment = attacker_move.ailment
-    if not ailment or ailment in {"none", "unknown"}:
+    if ailment not in SUPPORTED_AILMENTS:
         return ""
     if defender.status is not None:
         return ""
 
-    chance = attacker_move.ailment_chance if attacker_move.ailment_chance is not None else 0
-    if random.randint(1, 100) > chance:
+    chance = ailment_application_chance(attacker_move)
+    if chance <= 0 or (chance < 100 and random.randint(1, 100) > chance):
         return ""
 
-    if ailment in {"burn", "poison", "paralysis", "sleep", "freeze"}:
-        defender.status = ailment
-        return f"{defender.name.title()} is now {ailment}!"
-    return ""
+    defender.status = ailment
+    return f"{defender.name.title()} is now {ailment}!"
 
 
 def apply_stat_changes(
@@ -61,32 +80,44 @@ def apply_stat_changes(
     defender: PokemonBattleData,
     move: Move
 ) -> List[str]:
-    """
-    Apply move stat stage changes.
-    Rule (simplified but better):
-    - Positive changes -> attacker
-    - Negative changes -> defender
-    """
+    """Apply a move's stat stages to its documented user or target."""
     logs = []
+    chance = move.effect_chance
+    if chance is not None and 0 < chance < 100:
+        if random.randint(1, 100) > chance:
+            return logs
+
     for stat, delta in move.stat_changes.items():
         if delta == 0:
             continue
 
-        target = attacker if delta > 0 else defender
+        change_target = getattr(move, "stat_change_target", None)
+        target = (
+            attacker if change_target == "user"
+            else defender if change_target == "target"
+            else attacker if delta > 0
+            else defender
+        )
         old = target.stat_stages.get(stat, 0)
-        target.stat_stages[stat] = max(-6, min(6, old + delta))
+        new = max(-6, min(6, old + delta))
+        target.stat_stages[stat] = new
 
         stat_name = stat.replace("_", " ")
+        if new == old:
+            direction = "rise" if delta > 0 else "fall"
+            logs.append(f"{target.name.title()}'s {stat_name} cannot {direction} any further.")
+            continue
+
         if target is attacker:
             if delta > 0:
-                logs.append(f"{attacker.name.title()}'s {stat_name} rose ({old} -> {target.stat_stages[stat]}).")
+                logs.append(f"{attacker.name.title()}'s {stat_name} rose ({old} -> {new}).")
             else:
-                logs.append(f"{attacker.name.title()}'s {stat_name} fell ({old} -> {target.stat_stages[stat]}).")
+                logs.append(f"{attacker.name.title()}'s {stat_name} fell ({old} -> {new}).")
         else:
             if delta > 0:
-                logs.append(f"{defender.name.title()}'s {stat_name} rose ({old} -> {target.stat_stages[stat]}).")
+                logs.append(f"{defender.name.title()}'s {stat_name} rose ({old} -> {new}).")
             else:
-                logs.append(f"{defender.name.title()}'s {stat_name} fell ({old} -> {target.stat_stages[stat]}).")
+                logs.append(f"{defender.name.title()}'s {stat_name} fell ({old} -> {new}).")
 
     return logs
 
