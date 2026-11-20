@@ -1,17 +1,34 @@
 # Downloaded Pokémon sprites
 /src/assets/pokemon/
 
-# Python cache
+# Python
 __pycache__/
 *.py[cod]
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
 
 # Virtual environments
 .venv/
 venv/
+env/
+
+# Environment / secrets
+.env
+.env.*
+!.env.example
+
+# Generated diagnostic artifacts
+api_audit_report.json
+
+# Project workspace data (agent memory, session state)
+.workbuddy/
 
 # IDE
 .idea/
 .vscode/
+*.swp
 
 # OS
 .DS_Store

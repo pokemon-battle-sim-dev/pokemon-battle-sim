@@ -80,6 +80,26 @@ class PokemonBattleData:
     charged_turns: int = 0
     consecutive_move: Optional[str] = None
     consecutive_move_count: int = 0
+    held_item: Optional[str] = None
+    consumed_item: Optional[str] = None
+    last_used_move: Optional[Move] = None
+    last_move_received_type: Optional[str] = None
+    selected_move: Optional[Move] = None
+    substitute_hp: int = 0
+    disabled_moves: Dict[str, int] = field(default_factory=dict)
+    encored_move: Optional[str] = None
+    encore_turns: int = 0
+    original_ability: Optional[str] = None
+    turns_active: int = 0
+    side_conditions: Dict[str, object] = field(default_factory=dict)
+    reserves: List["ReservePokemon"] = field(default_factory=list)
+
+
+@dataclass
+class ReservePokemon:
+    """A benched Pokémon and its current HP, for optional switching mechanics."""
+    pokemon: PokemonBattleData
+    current_hp: int
 
 
 @dataclass

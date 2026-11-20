@@ -42,7 +42,14 @@ def accuracy_check(
     acc = move.accuracy if move.accuracy is not None else 100
     if attacker is not None or defender is not None:
         accuracy_stage = (attacker.stat_stages.get("accuracy", 0) if attacker else 0)
-        evasion_stage = (defender.stat_stages.get("evasion", 0) if defender else 0)
+        evasion_stage = (
+            0
+            if defender is not None and (
+                defender.volatile_statuses.get("identified", 0) > 0
+                or defender.volatile_statuses.get("miracle-eye", 0) > 0
+            )
+            else defender.stat_stages.get("evasion", 0) if defender else 0
+        )
         stage = max(-6, min(6, accuracy_stage - evasion_stage))
         modifier = (3 + stage) / 3 if stage >= 0 else 3 / (3 - stage)
         acc = int(acc * modifier)
@@ -207,6 +214,8 @@ def apply_stat_changes(
         ):
             logs.append(f"{defender.name.title()} is protected from stat drops by Mist.")
             continue
+        if target.ability.lower() == "simple":
+            delta *= 2
         old = target.stat_stages.get(stat, 0)
         new = max(-6, min(6, old + delta))
         target.stat_stages[stat] = new

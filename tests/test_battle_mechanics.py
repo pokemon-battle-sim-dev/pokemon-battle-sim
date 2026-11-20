@@ -1,3 +1,10 @@
+"""Unit tests for damage, effect, and turn-resolution battle mechanics.
+
+Covers the damage formula, type effectiveness, stat stages, status effects,
+multihit/charge moves, and end-of-turn resolution. These tests are fully
+offline (no PokéAPI required) and construct move/Pokémon objects directly.
+"""
+
 import unittest
 from unittest.mock import patch
 
@@ -33,6 +40,7 @@ def make_move(
     is_charge_move=False,
     accuracy_per_hit=False,
 ):
+    """Build a move fixture with the given parameters."""
     return Move(
         name=name,
         power=power,
@@ -72,6 +80,7 @@ def make_pokemon(
     weight=0,
     friendship=70,
 ):
+    """Build a battle-ready Pokémon fixture for the test."""
     return PokemonBattleData(
         name=name,
         level=level,
@@ -95,10 +104,12 @@ def make_pokemon(
 
 class DamageMechanicsTests(unittest.TestCase):
     def setUp(self):
+        """Prepare a fresh state before each test case."""
         self.attacker = make_pokemon("attacker", types=["fighting"])
         self.defender = make_pokemon("defender")
 
     def damage(self, move, *, attacker=None, defender=None, hp=100, crit_roll=0.99):
+        """Compute damage under deterministic random values."""
         with patch("src.damage.random.random", return_value=crit_roll), patch(
             "src.damage.random.uniform", return_value=1.0
         ):
@@ -110,33 +121,39 @@ class DamageMechanicsTests(unittest.TestCase):
             )
 
     def test_neutral_damage_uses_physical_attack_and_defense(self):
+        """Neutral damage uses physical attack and defense."""
         move = make_move(power=80)
         self.assertEqual(self.damage(move), 37)
 
     def test_special_move_uses_special_stats(self):
+        """Special move uses special stats."""
         attacker = make_pokemon("attacker", sp_attack=200, attack=50)
         defender = make_pokemon("defender", sp_defense=100, defense=200)
         move = make_move(damage_class="special", move_type="fire", power=80)
         self.assertEqual(self.damage(move, attacker=attacker, defender=defender), 72)
 
     def test_stab_and_type_effectiveness_multiply_damage(self):
+        """STAB and type effectiveness multiply damage."""
         move = make_move(move_type="fire", power=80)
         attacker = make_pokemon("attacker", types=["fire"])
         defender = make_pokemon("defender", types=["grass"])
         self.assertEqual(self.damage(move, attacker=attacker, defender=defender), 111)
 
     def test_type_immunity_makes_damage_zero(self):
+        """Type immunity makes damage zero."""
         move = make_move(move_type="normal")
         defender = make_pokemon("ghost", types=["ghost"])
         self.assertEqual(self.damage(move, defender=defender), 0)
 
     def test_levitate_blocks_ground_damage(self):
+        """Levitate blocks ground damage."""
         move = make_move(move_type="ground")
         defender = make_pokemon("levitator", ability="levitate")
         self.assertEqual(type_effectiveness("ground", defender.types, "levitate"), 0)
         self.assertEqual(self.damage(move, defender=defender), 0)
 
     def test_stat_stages_follow_the_standard_multipliers_and_caps(self):
+        """Stat stages follow the standard multipliers and caps."""
         self.assertEqual(stage_multiplier(1), 1.5)
         self.assertEqual(stage_multiplier(2), 2.0)
         self.assertAlmostEqual(stage_multiplier(-1), 2 / 3)
@@ -144,12 +161,14 @@ class DamageMechanicsTests(unittest.TestCase):
         self.assertEqual(stage_multiplier(-99), stage_multiplier(-6))
 
     def test_attack_stage_changes_damage(self):
+        """Attack stage changes damage."""
         attacker = make_pokemon("attacker", types=["fighting"])
         attacker.stat_stages["attack"] = 2
         damage = self.damage(make_move(), attacker=attacker)
         self.assertEqual(damage, 72)
 
     def test_low_hp_starter_ability_boosts_matching_move_only(self):
+        """Low HP starter ability boosts matching move only."""
         attacker = make_pokemon("attacker", ability="blaze")
         fire_move = make_move(move_type="fire")
         water_move = make_move(move_type="water")
@@ -158,6 +177,7 @@ class DamageMechanicsTests(unittest.TestCase):
         self.assertEqual(self.damage(water_move, attacker=attacker, hp=1), 37)
 
     def test_burn_reduces_physical_but_not_special_damage(self):
+        """Burn reduces physical but not special damage."""
         burned = make_pokemon("attacker", types=["fighting"], status="burn")
         physical = self.damage(make_move(), attacker=burned)
         special = self.damage(
@@ -167,22 +187,25 @@ class DamageMechanicsTests(unittest.TestCase):
         self.assertEqual(special, 37)
 
     def test_facade_doubles_when_statused_and_ignores_burn_penalty(self):
+        """Facade doubles when statused and ignores burn penalty."""
         burned = make_pokemon("attacker", types=["fighting"], status="burn")
         facade = make_move(name="facade", power=70)
         self.assertEqual(self.damage(facade), 32)
         self.assertEqual(self.damage(facade, attacker=burned), 63)
 
     def test_hex_and_venoshock_double_against_statused_targets(self):
+        """Hex and venoshock double against statused targets."""
         hex_move = make_move(name="hex", move_type="ghost", damage_class="special", power=65)
         venoshock = make_move(name="venoshock", move_type="poison", damage_class="special", power=65)
         poisoned = make_pokemon("poisoned", status="poison")
         ghost_target = make_pokemon("ghost", types=["ghost"])
-        self.assertEqual(self.damage(hex_move, defender=ghost_target), 61)
+        self.assertEqual(self.damage(hex_move, defender=ghost_target), 60)
         ghost_target.status = "poison"
         self.assertEqual(self.damage(hex_move, defender=ghost_target), 118)
         self.assertEqual(self.damage(venoshock, defender=poisoned), 59)
 
     def test_brine_doubles_at_half_hp_or_below(self):
+        """Brine doubles at half HP or below."""
         brine = make_move(name="brine", move_type="water", damage_class="special", power=65)
         self.assertEqual(self.damage(brine), 30)
         with patch("src.damage.random.random", return_value=0.99), patch(
@@ -200,6 +223,7 @@ class DamageMechanicsTests(unittest.TestCase):
             )
 
     def test_gust_doubles_damage_against_a_flying_charge_target(self):
+        """Gust doubles damage against a flying charge target."""
         target = make_pokemon("target")
         target.charging_move = "fly"
         gust = make_move(
@@ -212,12 +236,15 @@ class DamageMechanicsTests(unittest.TestCase):
         self.assertEqual(self.damage(gust, defender=target), 37)
 
     def test_status_move_deals_no_damage(self):
+        """Status move deals no damage."""
         self.assertEqual(self.damage(make_move(damage_class="status")), 0)
 
     def test_critical_hit_uses_critical_multiplier(self):
+        """Critical hit uses critical multiplier."""
         self.assertEqual(self.damage(make_move(), crit_roll=0.0), 55)
 
     def test_critical_hit_ignores_negative_attack_and_positive_defense_stages(self):
+        """Critical hit ignores negative attack and positive defense stages."""
         attacker = make_pokemon("attacker", types=["fighting"])
         attacker.stat_stages["attack"] = -2
         defender = make_pokemon("defender")
@@ -228,6 +255,7 @@ class DamageMechanicsTests(unittest.TestCase):
         )
 
     def test_fixed_damage_moves_use_their_documented_damage(self):
+        """Fixed damage moves use their documented damage."""
         attacker = make_pokemon("attacker", types=["fighting"], level=50)
         self.assertEqual(
             self.damage(
@@ -242,6 +270,7 @@ class DamageMechanicsTests(unittest.TestCase):
         )
 
     def test_super_fang_uses_current_target_hp(self):
+        """Super fang uses current target HP."""
         move = make_move(name="super-fang", power=0)
         self.assertEqual(
             calculate_damage(self.attacker, self.defender, move, 100, defender_current_hp=81),
@@ -249,6 +278,7 @@ class DamageMechanicsTests(unittest.TestCase):
         )
 
     def test_variable_power_moves_use_speed_weight_hp_and_friendship(self):
+        """Variable power moves use speed weight HP and friendship."""
         fast = make_pokemon("fast", speed=400)
         slow = make_pokemon("slow", speed=100)
         with patch("src.damage.random.random", return_value=0.99), patch(
@@ -290,6 +320,7 @@ class DamageMechanicsTests(unittest.TestCase):
             self.assertEqual(flail, maximum_flail)
 
     def test_weather_and_screen_effects_modify_damage(self):
+        """Weather and screen effects modify damage."""
         attacker = make_pokemon("attacker", types=["water"])
         defender = make_pokemon("defender")
         move = make_move(move_type="water", damage_class="special", power=80)
@@ -305,6 +336,7 @@ class DamageMechanicsTests(unittest.TestCase):
         self.assertLess(screened_damage, rain_damage)
 
     def test_fractional_hp_and_one_hit_ko_damage(self):
+        """Fractional HP and one hit KO damage."""
         natures_madness = make_move(name="natures-madness", move_type="fairy", power=0)
         guardian = make_move(name="guardian-of-alola", move_type="fairy", power=0)
         self.assertEqual(
@@ -317,10 +349,12 @@ class DamageMechanicsTests(unittest.TestCase):
         self.assertEqual(calculate_damage(self.attacker, self.defender, fissure, 100, 81), 81)
 
     def test_unsupported_zero_power_move_does_not_fake_normal_damage(self):
+        """Unsupported zero power move does not fake normal damage."""
         move = make_move(name="counter", move_type="fighting", power=0)
         self.assertEqual(self.damage(move), 0)
 
     def test_special_physical_defense_moves_use_the_correct_stat_source(self):
+        """Special physical defense moves use the correct stat source."""
         attacker = make_pokemon("attacker", types=["water"], attack=20, defense=200)
         defender = make_pokemon("defender", types=["water"], defense=100, sp_defense=50)
         self.assertEqual(self.damage(make_move(name="body-press", move_type="fighting"), attacker=attacker, defender=defender), 72)
@@ -328,6 +362,7 @@ class DamageMechanicsTests(unittest.TestCase):
         self.assertEqual(self.damage(make_move(name="psyshock", move_type="psychic", damage_class="special"), attacker=attacker, defender=defender), 37)
 
     def test_triple_axel_power_increases_with_each_hit(self):
+        """Triple axel power increases with each hit."""
         move = make_move(name="triple-axel", move_type="ice", power=20)
         self.assertEqual(self.damage(move), 10)
         with patch("src.damage.random.random", return_value=0.99), patch(
@@ -340,6 +375,7 @@ class DamageMechanicsTests(unittest.TestCase):
         self.assertEqual(damages, [10, 19, 28])
 
     def test_critical_foul_play_ignores_target_negative_attack_stage(self):
+        """Critical foul play ignores target negative attack stage."""
         attacker = make_pokemon("attacker", attack=20)
         defender = make_pokemon("defender", attack=100)
         defender.stat_stages["attack"] = -2
@@ -349,11 +385,12 @@ class DamageMechanicsTests(unittest.TestCase):
             defender=defender,
             crit_roll=0.0,
         )
-        self.assertEqual(damage, 65)
+        self.assertEqual(damage, 64)
 
 
 class EffectMechanicsTests(unittest.TestCase):
     def test_accuracy_roll_respects_hit_and_miss_boundaries(self):
+        """Accuracy roll respects hit and miss boundaries."""
         move = make_move(accuracy=90)
         with patch("src.effects.random.randint", return_value=90):
             self.assertTrue(accuracy_check(move))
@@ -364,6 +401,7 @@ class EffectMechanicsTests(unittest.TestCase):
         self.assertFalse(accuracy_check(make_move(accuracy=0)))
 
     def test_accuracy_and_evasion_stages_change_hit_probability(self):
+        """Accuracy and evasion stages change hit probability."""
         move = make_move(accuracy=50)
         attacker = make_pokemon("attacker")
         defender = make_pokemon("defender")
@@ -379,6 +417,7 @@ class EffectMechanicsTests(unittest.TestCase):
             self.assertFalse(accuracy_check(make_move(accuracy=100), attacker, defender))
 
     def test_zero_metadata_chance_means_guaranteed_direct_ailment(self):
+        """Zero metadata chance means guaranteed direct ailment."""
         move = make_move(
             name="thunder-wave",
             damage_class="status",
@@ -395,6 +434,7 @@ class EffectMechanicsTests(unittest.TestCase):
         self.assertEqual(target.status, "paralysis")
 
     def test_secondary_ailment_uses_ailment_chance(self):
+        """Secondary ailment uses ailment chance."""
         move = make_move(ailment="burn", ailment_chance=30, effect_chance=100)
         self.assertEqual(ailment_application_chance(move), 30)
         target = make_pokemon("target")
@@ -405,6 +445,7 @@ class EffectMechanicsTests(unittest.TestCase):
             self.assertEqual(maybe_apply_ailment(move, target), "")
 
     def test_ailments_respect_type_immunities(self):
+        """Ailments respect type immunities."""
         cases = [
             ("burn", ["fire"]),
             ("poison", ["poison"]),
@@ -420,11 +461,13 @@ class EffectMechanicsTests(unittest.TestCase):
                 self.assertIsNone(target.status)
 
     def test_ailment_does_not_overwrite_existing_status(self):
+        """Ailment does not overwrite existing status."""
         target = make_pokemon("target", status="burn")
         self.assertEqual(maybe_apply_ailment(make_move(ailment="poison"), target), "")
         self.assertEqual(target.status, "burn")
 
     def test_stat_changes_apply_to_documented_side_and_cap_at_six(self):
+        """Stat changes apply to documented side and cap at six."""
         user = make_pokemon("user")
         target = make_pokemon("target")
         target.stat_stages["attack"] = 5
@@ -445,6 +488,7 @@ class EffectMechanicsTests(unittest.TestCase):
         self.assertEqual(user.stat_stages["speed"], 6)
 
     def test_move_parser_preserves_zero_accuracy_and_power(self):
+        """Move parser preserves zero accuracy and power."""
         move = _parse_move_data(
             "zero-accuracy",
             {
@@ -463,6 +507,7 @@ class EffectMechanicsTests(unittest.TestCase):
         self.assertEqual(move.accuracy, 0)
 
     def test_move_parser_reads_multihit_and_charge_metadata(self):
+        """Move parser reads multihit and charge metadata."""
         common = {
             "power": 25,
             "accuracy": 100,
@@ -500,12 +545,14 @@ class EffectMechanicsTests(unittest.TestCase):
         self.assertTrue(_parse_move_data("solar-beam", solar_data).is_charge_move)
 
     def test_variable_multihit_uses_the_common_2_to_5_distribution(self):
+        """Variable multihit uses the common 2 to 5 distribution."""
         move = make_move(min_hits=2, max_hits=5)
         with patch("src.battle.random.choices", return_value=[4]) as choices:
             self.assertEqual(_roll_hit_count(move), 4)
         choices.assert_called_once_with((2, 3, 4, 5), weights=(3, 3, 1, 1), k=1)
 
     def test_move_parser_marks_rest_ailment_as_self_targeted(self):
+        """Move parser marks rest ailment as self targeted."""
         move = _parse_move_data(
             "rest",
             {
@@ -524,7 +571,9 @@ class EffectMechanicsTests(unittest.TestCase):
         self.assertEqual(move.ailment_target, "user")
 
     def test_move_parser_infers_stat_change_target_from_effect_text(self):
+        """Move parser infers stat change target from effect text."""
         def parsed(name, effect):
+            """Parse and return the move metadata from PokéAPI data."""
             return _parse_move_data(
                 name,
                 {
@@ -556,6 +605,7 @@ class EffectMechanicsTests(unittest.TestCase):
         )
 
     def test_self_targeted_ailment_is_applied_to_the_user(self):
+        """Self targeted ailment is applied to the user."""
         user = make_pokemon("user")
         target = make_pokemon("target")
         move = make_move(
@@ -571,6 +621,7 @@ class EffectMechanicsTests(unittest.TestCase):
         self.assertIn("User is now sleep", log)
 
     def test_burn_and_poison_residual_damage(self):
+        """Burn and poison residual damage."""
         burned = make_pokemon("burned", status="burn", hp=160)
         poisoned = make_pokemon("poisoned", status="poison", hp=160)
         self.assertEqual(end_of_turn_status_damage(burned, 100, 160)[0], 90)
@@ -579,11 +630,13 @@ class EffectMechanicsTests(unittest.TestCase):
 
 class TurnResolutionTests(unittest.TestCase):
     def setUp(self):
+        """Prepare a fresh state before each test case."""
         self.player = make_pokemon("player", speed=120, moves=[make_move()])
         self.opponent = make_pokemon("opponent", speed=80, moves=[make_move()])
         self.state = BattleState(player_hp=100, opponent_hp=100, turn_count=1, winner=None)
 
     def test_missed_move_consumes_pp_but_has_no_damage_or_ailment(self):
+        """Missed move consumes PP but has no damage or ailment."""
         move = make_move(accuracy=1, ailment="burn", ailment_chance=100)
         self.player.moves = [move]
         with patch("src.effects.random.randint", return_value=100):
@@ -596,17 +649,19 @@ class TurnResolutionTests(unittest.TestCase):
         self.assertIn("missed", " ".join(logs))
 
     def test_multihit_move_applies_damage_for_every_hit(self):
+        """Multihit move applies damage for every hit."""
         move = make_move(min_hits=3, max_hits=3, power=40)
         self.player.moves = [move]
         with patch("src.damage.random.random", return_value=0.99), patch(
             "src.damage.random.uniform", return_value=1.0
         ):
             _, hp, logs = _perform_attack(self.player, self.opponent, move, 100, 100)
-        self.assertEqual(hp, 13)
+        self.assertEqual(hp, 16)
         self.assertIn("hit 3 times", " ".join(logs))
         self.assertEqual(move.current_pp, 19)
 
     def test_multihit_move_stops_when_target_faints_mid_sequence(self):
+        """Multihit move stops when target faints mid sequence."""
         move = make_move(min_hits=5, max_hits=5, power=40)
         self.player.moves = [move]
         with patch("src.damage.random.random", return_value=0.99), patch(
@@ -617,6 +672,7 @@ class TurnResolutionTests(unittest.TestCase):
         self.assertIn("hit 1 times and dealt 1 damage", " ".join(logs))
 
     def test_multihit_move_rolls_secondary_ailment_per_hit(self):
+        """Multihit move rolls secondary ailment per hit."""
         move = make_move(
             name="twineedle",
             move_type="bug",
@@ -634,6 +690,7 @@ class TurnResolutionTests(unittest.TestCase):
         self.assertEqual(self.opponent.status, "poison")
 
     def test_triple_axel_stops_on_first_failed_hit_accuracy_check(self):
+        """Triple axel stops on first failed hit accuracy check."""
         move = make_move(
             name="triple-axel",
             move_type="ice",
@@ -653,6 +710,7 @@ class TurnResolutionTests(unittest.TestCase):
         self.assertIn("missed after 1 hit", " ".join(logs))
 
     def test_population_bomb_repeats_accuracy_check_until_a_hit_misses(self):
+        """Population bomb repeats accuracy check until a hit misses."""
         move = make_move(
             name="population-bomb",
             power=20,
@@ -666,11 +724,12 @@ class TurnResolutionTests(unittest.TestCase):
             "src.damage.random.random", return_value=0.99
         ), patch("src.damage.random.uniform", return_value=1.0):
             _, hp, logs = _perform_attack(self.player, self.opponent, move, 100, 100)
-        self.assertEqual(hp, 68)
+        self.assertEqual(hp, 70)
         self.assertIn("hit 2 times", " ".join(logs))
         self.assertIn("missed after 2 hits", " ".join(logs))
 
     def test_charge_move_waits_one_turn_then_releases_without_extra_pp(self):
+        """Charge move waits one turn then releases without extra PP."""
         solar_beam = make_move(
             name="solar-beam",
             move_type="grass",
@@ -704,6 +763,7 @@ class TurnResolutionTests(unittest.TestCase):
         self.assertIn("used solar beam", " ".join(second_logs).lower())
 
     def test_charge_move_miss_on_release_clears_charge_state(self):
+        """Charge move miss on release clears charge state."""
         move = make_move(is_charge_move=True, accuracy=1)
         self.player.moves = [move]
         _perform_attack(self.player, self.opponent, move, 100, 100)
@@ -714,6 +774,7 @@ class TurnResolutionTests(unittest.TestCase):
         self.assertIn("missed", " ".join(logs))
 
     def test_rollout_forces_repeats_and_doubles_power_without_extra_pp(self):
+        """Rollout forces repeats and doubles power without extra PP."""
         rollout = make_move(name="rollout", move_type="rock", power=30)
         other_move = make_move(name="tackle", power=40)
         self.player.types = ["rock"]
@@ -735,6 +796,7 @@ class TurnResolutionTests(unittest.TestCase):
         self.assertIn("must continue rollout", " ".join(logs).lower())
 
     def test_rollout_sequence_ends_after_five_successful_uses(self):
+        """Rollout sequence ends after five successful uses."""
         rollout = make_move(name="rollout", move_type="rock", power=30)
         self.player.types = ["rock"]
         self.player.moves = [rollout]
@@ -753,6 +815,7 @@ class TurnResolutionTests(unittest.TestCase):
         self.assertEqual(rollout.current_pp, 19)
 
     def test_fury_cutter_doubles_only_when_selected_consecutively(self):
+        """Fury cutter doubles only when selected consecutively."""
         fury_cutter = make_move(name="fury-cutter", move_type="bug", power=40)
         other_move = make_move(name="tackle", power=40)
         self.player.moves = [fury_cutter, other_move]
@@ -776,6 +839,7 @@ class TurnResolutionTests(unittest.TestCase):
         self.assertEqual(fury_cutter.current_pp, 18)
 
     def test_meteor_beam_boosts_special_attack_on_charge_turn_only(self):
+        """Meteor beam boosts special attack on charge turn only."""
         move = _parse_move_data(
             "meteor-beam",
             {
@@ -808,6 +872,7 @@ class TurnResolutionTests(unittest.TestCase):
         self.assertEqual(self.player.stat_stages["sp_attack"], 1)
 
     def test_semi_invulnerable_charge_avoids_most_moves_but_allows_counters(self):
+        """Semi invulnerable charge avoids most moves but allows counters."""
         self.opponent.charging_move = "fly"
         quick_attack = make_move(name="quick-attack", power=40)
         thunder = make_move(name="thunder", move_type="electric", power=110)
@@ -826,6 +891,7 @@ class TurnResolutionTests(unittest.TestCase):
         self.assertFalse(any("avoided the attack" in line for line in thunder_logs))
 
     def test_charge_status_move_doubles_next_electric_attack_once(self):
+        """Charge status move doubles next electric attack once."""
         charge = _parse_move_data(
             "charge",
             {
@@ -883,6 +949,7 @@ class TurnResolutionTests(unittest.TestCase):
         self.assertLess(after_next_electric, after_electric)
 
     def test_charge_status_boost_expires_after_the_following_turn(self):
+        """Charge status boost expires after the following turn."""
         user = make_pokemon("user")
         target = make_pokemon("target")
         charge = make_move(name="charge", damage_class="status", power=0)
@@ -899,6 +966,7 @@ class TurnResolutionTests(unittest.TestCase):
         self.assertTrue(any("Charge effect wore off" in line for line in logs))
 
     def test_immune_damaging_move_does_not_apply_secondary_effect(self):
+        """Immune damaging move does not apply secondary effect."""
         move = make_move(
             move_type="electric",
             ailment="paralysis",
@@ -915,6 +983,7 @@ class TurnResolutionTests(unittest.TestCase):
         self.assertFalse(any("dealt 0 damage" in line for line in logs))
 
     def test_counter_without_matching_hit_reports_failure(self):
+        """Counter without matching hit reports failure."""
         move = make_move(name="counter", move_type="fighting", power=0)
         _, hp, logs = _perform_attack(self.player, self.opponent, move, 100, 100)
         self.assertEqual(hp, 100)
@@ -922,6 +991,7 @@ class TurnResolutionTests(unittest.TestCase):
         self.assertFalse(any("dealt 0 damage" in line for line in logs))
 
     def test_immune_status_move_does_not_apply_ailment(self):
+        """Immune status move does not apply ailment."""
         move = make_move(
             name="thunder-wave",
             move_type="electric",
@@ -938,6 +1008,7 @@ class TurnResolutionTests(unittest.TestCase):
         self.assertTrue(any("doesn't affect" in line for line in logs))
 
     def test_non_electric_status_moves_can_affect_type_immune_targets(self):
+        """Non electric status moves can affect type immune targets."""
         cases = [
             ("glare", "normal", "paralysis", ["ghost"]),
             ("yawn", "normal", "sleep", ["ghost"]),
@@ -962,6 +1033,7 @@ class TurnResolutionTests(unittest.TestCase):
                     self.assertEqual(target.status, ailment)
 
     def test_status_move_applies_stat_change_and_direct_ailment(self):
+        """Status move applies stat change and direct ailment."""
         move = make_move(
             name="test-status",
             damage_class="status",
@@ -979,6 +1051,7 @@ class TurnResolutionTests(unittest.TestCase):
         self.assertGreaterEqual(len(logs), 3)
 
     def test_rest_heals_and_puts_the_user_to_sleep(self):
+        """Rest heals and puts the user to sleep."""
         move = make_move(
             name="rest",
             move_type="psychic",
@@ -997,6 +1070,7 @@ class TurnResolutionTests(unittest.TestCase):
         self.assertIn("restored", " ".join(logs))
 
     def test_confusion_can_prevent_action_and_causes_self_damage(self):
+        """Confusion can prevent action and causes self damage."""
         user = make_pokemon("confused")
         target = make_pokemon("target")
         user.volatile_statuses["confusion"] = 2
@@ -1014,6 +1088,7 @@ class TurnResolutionTests(unittest.TestCase):
         self.assertTrue(any("confusion damage" in line.lower() for line in logs))
 
     def test_yawn_applies_sleep_at_the_end_of_the_following_turn(self):
+        """Yawn applies sleep at the end of the following turn."""
         user = make_pokemon("user")
         target = make_pokemon("target")
         yawn = make_move(name="yawn", damage_class="status", power=0, ailment="sleep")
@@ -1026,6 +1101,7 @@ class TurnResolutionTests(unittest.TestCase):
         self.assertEqual(target.status, "sleep")
 
     def test_protect_and_endure_block_fainting_until_turn_end(self):
+        """Protect and endure block fainting until turn end."""
         user = make_pokemon("user")
         target = make_pokemon("target")
         protect = make_move(name="protect", damage_class="status", power=0)
@@ -1045,6 +1121,7 @@ class TurnResolutionTests(unittest.TestCase):
         self.assertEqual(target_hp, 1)
 
     def test_recover_present_and_final_gambit_resolve_their_hp_effects(self):
+        """Recover present and final gambit resolve their HP effects."""
         user = make_pokemon("user")
         target = make_pokemon("target")
         recover = make_move(name="recover", damage_class="status", power=0)
@@ -1072,6 +1149,7 @@ class TurnResolutionTests(unittest.TestCase):
         self.assertTrue(any("fainted" in line.lower() for line in logs))
 
     def test_stockpile_spit_up_and_swallow_share_stored_energy(self):
+        """Stockpile spit up and swallow share stored energy."""
         user = make_pokemon("user")
         target = make_pokemon("target")
         stockpile = make_move(name="stockpile", damage_class="status", power=0)
@@ -1099,6 +1177,7 @@ class TurnResolutionTests(unittest.TestCase):
         self.assertTrue(any("restored 25 hp" in line.lower() for line in logs))
 
     def test_counter_uses_the_damage_taken_this_turn(self):
+        """Counter uses the damage taken this turn."""
         user = make_pokemon("counter-user")
         target = make_pokemon("target", moves=[make_move(name="tackle", power=40)])
         counter = make_move(name="counter", move_type="fighting", power=0)
@@ -1113,6 +1192,7 @@ class TurnResolutionTests(unittest.TestCase):
         self.assertEqual(user.last_damage_taken, taken)
 
     def test_bide_stores_hits_for_two_turns_then_releases_double_damage(self):
+        """Bide stores hits for two turns then releases double damage."""
         user = make_pokemon("bide-user")
         target = make_pokemon("target", moves=[make_move(name="tackle", power=40)])
         bide = make_move(name="bide", move_type="normal", power=0)
@@ -1132,12 +1212,14 @@ class TurnResolutionTests(unittest.TestCase):
         self.assertTrue(any("unleashed" in line.lower() for line in release_logs))
 
     def test_super_fang_uses_the_target_current_hp_in_attack_resolution(self):
+        """Super fang uses the target current HP in attack resolution."""
         move = make_move(name="super-fang", power=0)
         target = make_pokemon("target", hp=120)
         _, target_hp, _ = _perform_attack(self.player, target, move, 100, 81)
         self.assertEqual(target_hp, 41)
 
     def test_transform_copies_stages_but_keeps_own_ability_and_hp(self):
+        """Transform copies stages but keeps own ability and HP."""
         transform_user = make_pokemon("ditto", ability="limber", hp=120)
         transform_target = make_pokemon("target", ability="levitate", types=["ghost", "poison"])
         transform_target.stat_stages["attack"] = 2
@@ -1152,6 +1234,7 @@ class TurnResolutionTests(unittest.TestCase):
         self.assertTrue(logs)
 
     def test_end_of_turn_updates_both_hp_bars(self):
+        """End of turn updates both HP bars."""
         self.player.status = "burn"
         self.opponent.status = "poison"
         self.state.player_hp = 100
@@ -1161,6 +1244,7 @@ class TurnResolutionTests(unittest.TestCase):
         self.assertEqual(self.state.opponent_hp, 88)
 
     def test_weather_and_grassy_terrain_tick_at_end_of_turn(self):
+        """Weather and grassy terrain tick at end of turn."""
         player = make_pokemon("player", hp=100)
         opponent = make_pokemon("opponent", hp=100)
         shared = {

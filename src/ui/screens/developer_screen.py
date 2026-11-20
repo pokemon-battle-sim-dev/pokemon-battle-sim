@@ -20,6 +20,36 @@ STATUS_OPTIONS = {
     "睡眠": "sleep",
     "冰冻": "freeze",
 }
+
+# Non-real "test dummy" species injected into the species selector so that a
+# developer can exercise moves against an arbitrary, neutral target instead of
+# a real Pokédex entry. Each entry defines a label and a factory profile whose
+# stats/typing can be tuned on the fly without touching the live catalog.
+TEST_DUMMY_LABEL = "🧪 测试木桩 (Test Dummy)"
+TEST_DUMMY_PROFILE = {
+    "name": "test-dummy",
+    "weight": 0,
+    "stats": {
+        "hp": 100,
+        "attack": 100,
+        "defense": 100,
+        "special-attack": 100,
+        "special-defense": 100,
+        "speed": 100,
+    },
+    "types": ["normal"],
+    "abilities": ["none"],
+    "hidden_abilities": [],
+    "move_names": [],
+    "level_up_moves": [],
+}
+
+# All type names the engine understands, for the dummy's type selector.
+DUMMY_TYPE_CHOICES = [
+    "normal", "fire", "water", "electric", "grass", "ice",
+    "fighting", "poison", "ground", "flying", "psychic", "bug",
+    "rock", "ghost", "dragon", "dark", "steel", "fairy",
+]
 STAGE_FIELDS = [
     ("attack", "攻击"),
     ("defense", "防御"),
@@ -45,8 +75,11 @@ def _build_sandbox_pokemon(
         nature_style="neutral",
     )
     max_hp = max(10, int((2 * stats.hp * 50) / 100) + 50 + 10)
+    # Prefer the profile's normalized name so the test dummy renders as
+    # "test-dummy" instead of the selector label that carries emoji text.
+    display_name = profile.get("name") or species
     return PokemonBattleData(
-        name=species,
+        name=display_name,
         level=50,
         types=list(profile.get("types", ["normal"])),
         ability=ability,
@@ -77,26 +110,46 @@ def _stage_configuration(side: str) -> Dict[str, int]:
 
 def _side_configuration(side: str, title: str, species_names: List[str], catalog: Dict):
     st.markdown(f"#### {title}")
+    # Species choices: real Pokédex entries plus the non-real test dummy.
+    choices = [TEST_DUMMY_LABEL, *species_names]
     species = st.selectbox(
         "物种",
-        species_names,
+        choices,
         key=f"developer_{side}_species",
-        format_func=lambda name: name.replace("-", " ").title(),
+        format_func=lambda name: name if name == TEST_DUMMY_LABEL else name.replace("-", " ").title(),
     )
-    profile = catalog["pokemon"][species]
-    abilities = profile.get("abilities") or ["unknown"]
-    ability = st.selectbox(
-        "特性",
-        abilities,
-        key=f"developer_{side}_ability_{species}",
-        format_func=lambda name: name.replace("-", " ").title(),
-    )
+
+    is_dummy = species == TEST_DUMMY_LABEL
+    if is_dummy:
+        # The dummy lets a developer pick its typing and base stats freely so
+        # moves can be tested against a controlled, neutral target.
+        profile = dict(TEST_DUMMY_PROFILE)
+        dummy_types = st.multiselect(
+            "属性（1 或 2 种）",
+            DUMMY_TYPE_CHOICES,
+            default=["normal"],
+            key=f"developer_{side}_dummy_types",
+            max_selections=2,
+        )
+        profile["types"] = dummy_types or ["normal"]
+        ability = "none"
+    else:
+        profile = catalog["pokemon"][species]
+        abilities = profile.get("abilities") or ["unknown"]
+        ability = st.selectbox(
+            "特性",
+            abilities,
+            key=f"developer_{side}_ability_{species}",
+            format_func=lambda name: name.replace("-", " ").title(),
+        )
+
     status_label = st.selectbox(
         "异常状态",
         list(STATUS_OPTIONS),
         key=f"developer_{side}_status",
     )
-    max_hp = max(10, int((2 * int(profile.get("stats", {}).get("hp", 50)) * 50) / 100) + 60)
+    base_hp = int(profile.get("stats", {}).get("hp", 50))
+    max_hp = max(10, int((2 * base_hp * 50) / 100) + 60)
     hp = st.slider(
         "初始 HP",
         min_value=1,

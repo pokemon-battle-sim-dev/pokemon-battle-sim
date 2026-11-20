@@ -453,17 +453,19 @@ def _parse_move_data(move_name: str, data: Dict) -> Move:
     elif user_effect:
         stat_change_target = "user"
     else:
-        # Some local PokéAPI datasets omit the effect text for these moves.
-        stat_change_target = (
-            "user"
-            if move_name in {
-                "close-combat", "overheat", "leaf-storm", "draco-meteor",
-                "psycho-boost", "superpower", "hammer-arm", "v-create",
-                "make-it-rain", "spin-out", "fleur-cannon", "headlong-rush",
-                "scale-shot",
-            }
-            else None
-        )
+        stat_change_target = None
+
+    # A handful of moves describe both a target (for damage) and the user (for
+    # their self-stat-change) in the same effect text, or omit effect text
+    # entirely. Force their known user-directed stat change here.
+    if move_name in {
+        "close-combat", "overheat", "leaf-storm", "draco-meteor",
+        "psycho-boost", "superpower", "hammer-arm", "v-create",
+        "make-it-rain", "spin-out", "fleur-cannon", "headlong-rush",
+        "scale-shot", "spicy-extract", "clangorous-soulblaze",
+        "extreme-evoboost", "hyperspace-fury",
+    }:
+        stat_change_target = "user"
 
     stat_changes = {}
     for sc in data.get("stat_changes") or []:

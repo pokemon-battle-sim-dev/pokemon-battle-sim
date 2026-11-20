@@ -1,8 +1,18 @@
+"""Diagnose the local PokéAPI by auditing every Pokémon and referenced move.
+
+Fetches the full Pokémon index, then checks each Pokémon for the required base
+stats, types, abilities, and move references, and each referenced move for its
+type and damage class. Results are written to ``api_audit_report.json`` in the
+project root and summarized on stdout.
+
+Run from the project root: ``python scripts/check_pokemon_api.py``.
+"""
 
 import os
 import json
 from pathlib import Path
 from concurrent.futures import ThreadPoolExecutor, as_completed
+from typing import Any, Dict, List, Optional, Tuple
 
 import requests
 from dotenv import load_dotenv
@@ -38,7 +48,12 @@ REQUIRED_STATS = {
 # HTTP helper
 # ==========================================
 
-def get_json(path):
+def get_json(path: str) -> Tuple[Optional[Any], Optional[str]]:
+    """Fetch ``path`` from the PokéAPI and return ``(data, error)``.
+
+    Returns ``(None, error_message)`` on any HTTP or JSON-decoding failure so
+    callers can report the problem without raising.
+    """
     url = f"{BASE_URL}/{path.lstrip('/')}"
 
     try:
@@ -54,8 +69,8 @@ def get_json(path):
 # Fetch all Pokémon names
 # ==========================================
 
-def fetch_all_pokemon():
-
+def fetch_all_pokemon() -> Tuple[List[str], Optional[int]]:
+    """Paginate the PokéAPI index and return ``(unique_names, reported_count)``."""
     print(f"API Base URL: {BASE_URL}")
     print("Fetching Pokémon index...")
 
@@ -105,8 +120,8 @@ def fetch_all_pokemon():
 # Check individual Pokémon
 # ==========================================
 
-def check_pokemon(name):
-
+def check_pokemon(name: str) -> Dict[str, Any]:
+    """Audit a single Pokémon's record and return ``{name, errors, moves}``."""
     data, error = get_json(f"pokemon/{name}")
 
     if error:
@@ -186,8 +201,8 @@ def check_pokemon(name):
 # Check individual Move
 # ==========================================
 
-def check_move(name):
-
+def check_move(name: str) -> Dict[str, Any]:
+    """Audit a single move's record and return ``{name, errors}``."""
     data, error = get_json(f"move/{name}")
 
     if error:
@@ -227,8 +242,8 @@ def check_move(name):
 # Parallel audit
 # ==========================================
 
-def run_checks(items, check_function, label):
-
+def run_checks(items: List[str], check_function, label: str) -> List[Dict[str, Any]]:
+    """Run ``check_function`` over ``items`` in parallel and collect results."""
     results = []
 
     print(f"\nChecking {label}: {len(items)} items")
@@ -268,8 +283,8 @@ def run_checks(items, check_function, label):
 # Main
 # ==========================================
 
-def main():
-
+def main() -> None:
+    """Run the full Pokémon and move audit and write the JSON report."""
     pokemon_names, reported_count = fetch_all_pokemon()
 
     if not pokemon_names:

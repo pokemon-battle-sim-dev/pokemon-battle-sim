@@ -1,0 +1,20 @@
+{
+  "category": "heal",
+  "count": 14,
+  "moves": [
+    "floral-healing",
+    "heal-order",
+    "heal-pulse",
+    "life-dew",
+    "milk-drink",
+    "moonlight",
+    "morning-sun",
+    "recover",
+    "roost",
+    "shore-up",
+    "slack-off",
+    "soft-boiled",
+    "swallow",
+    "synthesis"
+  ]
+}

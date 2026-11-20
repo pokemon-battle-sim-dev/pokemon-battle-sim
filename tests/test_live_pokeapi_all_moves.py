@@ -22,6 +22,7 @@ from src.models import PokemonBattleData, Stats
 class LocalPokeAPIAllMovesTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
+        """Load shared fixtures once for the entire test class."""
         index = _safe_get_json(f"{POKEAPI_BASE_URL}/move?limit=10000", timeout=30)
         if not index or not index.get("results"):
             raise RuntimeError(f"Could not load the move index from {POKEAPI_BASE_URL}.")
@@ -49,6 +50,7 @@ class LocalPokeAPIAllMovesTests(unittest.TestCase):
         }
 
     def test_every_indexed_move_parses_and_executes(self):
+        """Ensure every indexed move parses and executes without error."""
         errors = []
         unimplemented = []
         unsupported_status = []

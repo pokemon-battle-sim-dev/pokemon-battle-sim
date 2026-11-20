@@ -17,6 +17,7 @@ from src.models import BattleState, PokemonBattleData, Stats
 
 
 def make_pokemon(name: str, *, hp: int = 1000, types: list[str] | None = None):
+    """Build a battle-ready Pokémon fixture for the test."""
     return PokemonBattleData(
         name=name,
         level=50,
@@ -35,6 +36,7 @@ def make_pokemon(name: str, *, hp: int = 1000, types: list[str] | None = None):
 class LocalPokeAPIMoveIntegrationTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
+        """Load shared fixtures once for the entire test class."""
         names = (
             "bullet-seed",
             "triple-axel",
@@ -60,6 +62,7 @@ class LocalPokeAPIMoveIntegrationTests(unittest.TestCase):
         }
 
     def test_live_move_metadata_has_combo_and_charge_values(self):
+        """Live move metadata has combo and charge values."""
         self.assertEqual((self.moves["bullet-seed"].min_hits, self.moves["bullet-seed"].max_hits), (2, 5))
         self.assertEqual((self.moves["population-bomb"].min_hits, self.moves["population-bomb"].max_hits), (1, 10))
         self.assertTrue(self.moves["population-bomb"].accuracy_per_hit)
@@ -69,6 +72,7 @@ class LocalPokeAPIMoveIntegrationTests(unittest.TestCase):
         self.assertFalse(self.moves["charge"].is_charge_move)
 
     def test_live_meteor_beam_boosts_on_charge_turn_and_releases_next_turn(self):
+        """Live meteor beam boosts on charge turn and releases next turn."""
         user = make_pokemon("user")
         target = make_pokemon("target")
         meteor_beam = self.moves["meteor-beam"]
@@ -96,6 +100,7 @@ class LocalPokeAPIMoveIntegrationTests(unittest.TestCase):
         self.assertTrue(any("must finish charging meteor beam" in line.lower() for line in second_logs))
 
     def test_live_population_bomb_checks_accuracy_for_each_strike(self):
+        """Live population bomb checks accuracy for each strike."""
         user = make_pokemon("user")
         target = make_pokemon("target")
         population_bomb = self.moves["population-bomb"]
@@ -113,6 +118,7 @@ class LocalPokeAPIMoveIntegrationTests(unittest.TestCase):
         self.assertIn("missed after 1 hit", " ".join(logs))
 
     def test_live_charge_buff_expires_after_its_next_turn(self):
+        """Live charge buff expires after its next turn."""
         user = make_pokemon("user")
         target = make_pokemon("target")
         charge = self.moves["charge"]

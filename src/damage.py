@@ -39,12 +39,52 @@ LEVEL_DAMAGE_MOVES = {"seismic-toss", "night-shade"}
 HALF_CURRENT_HP_MOVES = {"super-fang"}
 OHKO_MOVES = {"fissure", "guillotine", "horn-drill", "sheer-cold"}
 VARIABLE_POWER_MOVES = {
-    "beat-up", "crush-grip", "electro-ball", "final-gambit", "flail",
+    "beat-up", "crush-grip", "electro-ball", "final-gambit", "flail", "fling",
     "frustration", "pika-papow", "veevee-volley", "grass-knot", "gyro-ball", "hard-press", "heat-crash",
-    "heavy-slam", "low-kick", "magnitude", "guardian-of-alola", "natures-madness", "present",
+    "heavy-slam", "low-kick", "magnitude", "guardian-of-alola", "natural-gift", "natures-madness", "present",
     "psywave", "punishment", "return", "reversal", "shadow-half", "counter",
     "mirror-coat", "metal-burst", "bide",
     "spit-up", "trump-card", "wring-out",
+}
+Z_MOVE_NAMES = {
+    f"{prefix}--{damage_class}"
+    for prefix in (
+        "acid-downpour", "all-out-pummeling", "black-hole-eclipse", "bloom-doom",
+        "breakneck-blitz", "continental-crush", "corkscrew-crash", "devastating-drake",
+        "gigavolt-havoc", "hydro-vortex", "inferno-overdrive", "never-ending-nightmare",
+        "savage-spin-out", "shattered-psyche", "subzero-slammer",
+        "supersonic-skystrike", "tectonic-rage", "twinkle-tackle",
+    )
+    for damage_class in ("physical", "special")
+}
+VARIABLE_POWER_MOVES |= Z_MOVE_NAMES
+FLING_ITEM_POWER = {
+    "iron-ball": 130,
+    "light-ball": 40,
+    "choice-band": 10,
+    "choice-scarf": 10,
+    "choice-specs": 10,
+    "leftovers": 10,
+    "toxic-orb": 30,
+    "flame-orb": 30,
+    "kings-rock": 30,
+}
+NATURAL_GIFT_BERRIES = {
+    "cheri-berry": ("fire", 60),
+    "chesto-berry": ("water", 60),
+    "pecha-berry": ("electric", 60),
+    "rawst-berry": ("grass", 60),
+    "aspear-berry": ("ice", 60),
+    "leppa-berry": ("fighting", 60),
+    "oran-berry": ("poison", 60),
+    "persim-berry": ("ground", 60),
+    "lum-berry": ("flying", 60),
+    "sitrus-berry": ("psychic", 60),
+    "figy-berry": ("bug", 60),
+    "wiki-berry": ("rock", 60),
+    "mago-berry": ("ghost", 60),
+    "aguav-berry": ("dragon", 60),
+    "iapapa-berry": ("dark", 60),
 }
 SUPPORTED_POWERLESS_DAMAGE_MOVES = (
     set(FIXED_DAMAGE_MOVES)
@@ -93,6 +133,36 @@ def _is_grounded(pokemon: PokemonBattleData) -> bool:
         or "magnet-rise" in pokemon.volatile_statuses
         or "telekinesis" in pokemon.volatile_statuses
     )
+
+
+def battle_type_effectiveness(move_type: str, defender: PokemonBattleData) -> float:
+    """Apply identification and airborne-state interactions to type effectiveness."""
+    if move_type == "ground" and not _is_grounded(defender):
+        return 0.0
+
+    ignored_type = None
+    if (
+        defender.volatile_statuses.get("identified", 0) > 0
+        and move_type in {"normal", "fighting"}
+        and "ghost" in defender.types
+    ):
+        ignored_type = "ghost"
+    elif (
+        defender.volatile_statuses.get("miracle-eye", 0) > 0
+        and move_type == "psychic"
+        and "dark" in defender.types
+    ):
+        ignored_type = "dark"
+
+    defender_types = [name for name in defender.types if name != ignored_type]
+    multiplier = type_effectiveness(move_type, defender_types, defender.ability.lower())
+
+    # Tar Shot coats the target in tar, doubling the effectiveness of Fire moves
+    # against it until it switches out.
+    if defender.volatile_statuses.get("tar-shot", 0) > 0 and move_type == "fire":
+        multiplier *= 2
+
+    return multiplier
 
 
 def _low_hp_move_power(current_hp: int, max_hp: int) -> int:
@@ -170,7 +240,14 @@ def calculate_damage(
     if move.damage_class == "status":
         return 0
 
-    type_mult = type_effectiveness(move.move_type, defender.types, defender.ability.lower())
+    effective_move_type = move.move_type
+    if move.name == "natural-gift":
+        berry = NATURAL_GIFT_BERRIES.get((attacker.held_item or "").lower())
+        if berry is None:
+            return 0
+        effective_move_type = berry[0]
+
+    type_mult = battle_type_effectiveness(effective_move_type, defender)
     if type_mult == 0:
         return 0
 
@@ -205,7 +282,18 @@ def calculate_damage(
     if move.name == "shadow-half":
         return max(1, current_defender_hp // 2) if current_defender_hp > 0 else 0
 
-    if move.name in {"crush-grip", "wring-out"}:
+    if move.name in Z_MOVE_NAMES:
+        # Standalone Z-move records do not expose their base move, so use their
+        # common 180-power form rather than treating them as zero-power moves.
+        power = 180
+    elif move.name == "fling":
+        item_name = (attacker.held_item or "").lower()
+        if not item_name:
+            return 0
+        power = FLING_ITEM_POWER.get(item_name, 80 if item_name.endswith("-berry") else 30)
+    elif move.name == "natural-gift":
+        power = NATURAL_GIFT_BERRIES[(attacker.held_item or "").lower()][1]
+    elif move.name in {"crush-grip", "wring-out"}:
         power = 1 + (120 * current_defender_hp // max(1, defender.max_hp))
     elif move.name == "hard-press":
         power = max(1, 100 * current_defender_hp // max(1, defender.max_hp))
@@ -251,6 +339,8 @@ def calculate_damage(
         return 0
 
     power *= max(1, power_multiplier)
+    if attacker.volatile_statuses.get("helping-hand", 0) > 0:
+        power *= 1.5
 
     if move.name == "triple-kick":
         power *= max(1, min(3, hit_number))
@@ -284,9 +374,9 @@ def calculate_damage(
     weather = effects.get("weather")
     weather_name = weather.get("name") if isinstance(weather, dict) else None
     if weather_name == "rain":
-        power *= 1.5 if move.move_type == "water" else 0.5 if move.move_type == "fire" else 1
+        power *= 1.5 if effective_move_type == "water" else 0.5 if effective_move_type == "fire" else 1
     elif weather_name == "sun":
-        power *= 1.5 if move.move_type == "fire" else 0.5 if move.move_type == "water" else 1
+        power *= 1.5 if effective_move_type == "fire" else 0.5 if effective_move_type == "water" else 1
 
     terrain = effects.get("terrain")
     terrain_name = terrain.get("name") if isinstance(terrain, dict) else None
@@ -307,8 +397,11 @@ def calculate_damage(
     critical_stage = min(3, max(0, int(attacker.volatile_statuses.get("critical-stage", 0))))
     critical_chances = (0.0625, 0.125, 0.5, 1.0)
     critical = (
-        "laser-focus" in attacker.volatile_statuses
-        or random.random() < critical_chances[critical_stage]
+        effects.get("lucky-chant", 0) <= 0
+        and (
+            "laser-focus" in attacker.volatile_statuses
+            or random.random() < critical_chances[critical_stage]
+        )
     )
     if move.damage_class == "physical":
         if move.name == "body-press":
@@ -370,9 +463,17 @@ def calculate_damage(
             def_stat = defense_value * stage_multiplier(defense_stage)
     
     level = attacker.level
-    base_damage = (((2 * level / 5 + 2) * power * max(1, atk_stat) / max(1, def_stat)) / 50) + 2
+    # Official Gen 5+ damage formula (Bulbapedia) floors every intermediate
+    # step, and the "+2" is added BEFORE the modifier chain is applied:
+    #   damage = floor( ( floor( floor( floor(2*L/5)+2 ) * Power * A/D ) / 50 + 2 ) * Modifier )
+    # Concretely: level_term = floor(2*L/5) + 2; then floor(level_term*P*A/D);
+    # then floor(/50); then +2; then multiply the modifier and floor once more.
+    level_term = int(2 * level / 5) + 2
+    base = int(level_term * power * max(1, atk_stat) / max(1, def_stat))
+    base = base // 50
+    base = base + 2
 
-    stab = 1.5 if move.move_type in attacker.types else 1.0
+    stab = 1.5 if effective_move_type in attacker.types else 1.0
     crit = 1.5 if critical else 1.0
     rand = random.uniform(0.85, 1.0)
     ability_mult = ability_attack_boost(attacker, move, attacker_current_hp)
@@ -384,5 +485,6 @@ def calculate_damage(
         or move.damage_class == "special" and screen_effects.get("light-screen", 0) > 0
     )
     screen_mult = 0.5 if screen_is_active and not critical else 1.0
-    damage = int(base_damage * stab * type_mult * crit * rand * ability_mult * screen_mult)
+    modifier = stab * type_mult * crit * rand * ability_mult * screen_mult
+    damage = int(base * modifier)
     return max(1, damage)
