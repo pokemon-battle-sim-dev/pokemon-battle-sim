@@ -127,6 +127,10 @@ def _effective_speed(pokemon: PokemonBattleData) -> float:
 
 
 def _is_grounded(pokemon: PokemonBattleData) -> bool:
+    # Smack Down / Thousand Arrows ground the target, overriding Flying-type
+    # and Levitate immunity until it switches out.
+    if pokemon.volatile_statuses.get("smacked-down", 0) > 0:
+        return True
     return not (
         "flying" in pokemon.types
         or pokemon.ability.lower() == "levitate"
@@ -248,7 +252,7 @@ def calculate_damage(
         effective_move_type = berry[0]
 
     type_mult = battle_type_effectiveness(effective_move_type, defender)
-    if type_mult == 0:
+    if type_mult == 0 and move.name != "thousand-arrows":
         return 0
 
     current_defender_hp = (
@@ -347,6 +351,12 @@ def calculate_damage(
     elif move.name == "triple-axel":
         power *= max(1, min(3, hit_number))
 
+    # Terrain/weather are needed by several conditional power boosts below, so
+    # resolve them once before the conditional block.
+    effects = attacker.battle_effects
+    terrain = effects.get("terrain")
+    terrain_name = terrain.get("name") if isinstance(terrain, dict) else None
+
     if move.name == "facade" and attacker.status is not None:
         power *= 2
     elif move.name == "hex" and defender.status is not None:
@@ -354,6 +364,45 @@ def calculate_damage(
     elif move.name == "venoshock" and defender.status == "poison":
         power *= 2
     elif move.name == "brine" and current_defender_hp <= defender.max_hp // 2:
+        power *= 2
+    elif move.name == "acrobatics" and not attacker.held_item:
+        # Acrobatics doubles in power when the user holds no item.
+        power *= 2
+    elif move.name in {"bolt-beak", "fishious-rend"} and _effective_speed(attacker) >= _effective_speed(defender):
+        # These moves double in power when the user moves first.
+        power *= 2
+    elif move.name == "knock-off" and defender.held_item:
+        # Knock Off deals 50% more damage when the target holds an item.
+        power = int(power * 1.5)
+    elif move.name == "lash-out" and getattr(attacker, "stat_lowered_this_turn", False):
+        # Lash Out doubles in power if a stat was lowered this turn.
+        power *= 2
+    elif move.name == "rising-voltage" and terrain_name == "electric":
+        # Rising Voltage doubles in power under Electric Terrain.
+        power *= 2
+    elif move.name == "smelling-salts" and defender.status == "paralysis":
+        power *= 2
+    elif move.name == "wake-up-slap" and defender.status == "sleep":
+        power *= 2
+    elif move.name == "assurance" and getattr(defender, "last_damage_taken", 0) > 0:
+        # Assurance doubles in power if the target already took damage this turn.
+        power *= 2
+    elif move.name in {"avalanche", "revenge"} and getattr(attacker, "last_damage_taken", 0) > 0:
+        # Avalanche/Revenge double in power if the user already took damage.
+        power *= 2
+    elif move.name == "payback" and getattr(defender, "acted_this_turn", False):
+        # Payback doubles in power if the target has already acted this turn.
+        power *= 2
+    elif move.name == "stored-power":
+        # Stored Power gains 20 power per positive stat stage (capped at 860).
+        raised = sum(max(0, stage) for stage in attacker.stat_stages.values())
+        power = 20 + 20 * raised
+    elif move.name == "power-trip":
+        # Power Trip is the Dark-type analogue of Stored Power.
+        raised = sum(max(0, stage) for stage in attacker.stat_stages.values())
+        power = 20 + 20 * raised
+    elif move.name == "stomping-tantrum" and getattr(attacker, "last_move_failed", False):
+        # Stomping Tantrum doubles in power if the previous move failed.
         power *= 2
     defender_charge = getattr(defender, "charging_move", None)
     if defender_charge in {"bounce", "fly", "sky-drop"} and move.name in {
@@ -370,7 +419,6 @@ def calculate_damage(
     ):
         power *= 2
 
-    effects = attacker.battle_effects
     weather = effects.get("weather")
     weather_name = weather.get("name") if isinstance(weather, dict) else None
     if weather_name == "rain":
@@ -378,8 +426,6 @@ def calculate_damage(
     elif weather_name == "sun":
         power *= 1.5 if effective_move_type == "fire" else 0.5 if effective_move_type == "water" else 1
 
-    terrain = effects.get("terrain")
-    terrain_name = terrain.get("name") if isinstance(terrain, dict) else None
     if _is_grounded(attacker):
         if terrain_name == "electric" and move.move_type == "electric":
             power *= 1.3

@@ -28,6 +28,8 @@ CONDITIONAL_DAMAGE_MOVES = {
     "beat-up", "bide", "counter", "endeavor", "final-gambit", "fling",
     "me-first", "metal-burst", "mirror-coat", "natural-gift", "spit-up",
     "present",
+    # Need a selected opposing attacking move / first-turn / prior damage.
+    "sucker-punch", "focus-punch", "fake-out", "first-impression",
 }
 
 # Moves that sacrifice or otherwise act specially and may KO the user or deal

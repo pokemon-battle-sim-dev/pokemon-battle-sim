@@ -1176,6 +1176,78 @@ class TurnResolutionTests(unittest.TestCase):
         self.assertEqual(user.stockpile_count, 0)
         self.assertTrue(any("restored 25 hp" in line.lower() for line in logs))
 
+    def test_stockpile_removes_only_boosts_that_actually_took_effect(self):
+        """Stockpile removes only the defensive boosts that actually took effect."""
+        stockpile = make_move(name="stockpile", damage_class="status", power=0)
+        spit_up = make_move(name="spit-up", damage_class="special", power=0)
+        user = make_pokemon("user", moves=[stockpile, spit_up])
+        target = make_pokemon("target")
+        # Defense is already maxed (+6): the Stockpile boost does not change it
+        # and must not be removed later. Special Defense is at 0 and should be
+        # boosted then removed normally.
+        user.stat_stages["defense"] = 6
+        user.stat_stages["sp_defense"] = 0
+
+        _perform_attack(user, target, stockpile, 100, 100)
+        self.assertEqual(user.stat_stages["defense"], 6)
+        self.assertEqual(user.stat_stages["sp_defense"], 1)
+        self.assertEqual(user.stockpile_stat_boosts, {"sp_defense": 1})
+
+        with patch("src.damage.random.random", return_value=0.99), patch(
+            "src.damage.random.uniform", return_value=1.0
+        ):
+            _perform_attack(user, target, spit_up, 100, 100, force_hit=True)
+
+        # Only the Special Defense boost is removed; the capped Defense stays +6.
+        self.assertEqual(user.stat_stages["defense"], 6)
+        self.assertEqual(user.stat_stages["sp_defense"], 0)
+        self.assertEqual(user.stockpile_count, 0)
+
+    def test_stockpile_restores_external_stat_drop_after_release(self):
+        """Spit Up restores a pre-existing stat drop after removing the Stockpile boost."""
+        stockpile = make_move(name="stockpile", damage_class="status", power=0)
+        spit_up = make_move(name="spit-up", damage_class="special", power=0)
+        user = make_pokemon("user", moves=[stockpile, spit_up])
+        target = make_pokemon("target")
+        # An external -1 drop on both defenses, then a +1 Stockpile boost.
+        user.stat_stages["defense"] = -1
+        user.stat_stages["sp_defense"] = -1
+
+        _perform_attack(user, target, stockpile, 100, 100)
+        self.assertEqual(user.stat_stages["defense"], 0)
+        self.assertEqual(user.stat_stages["sp_defense"], 0)
+
+        with patch("src.damage.random.random", return_value=0.99), patch(
+            "src.damage.random.uniform", return_value=1.0
+        ):
+            _perform_attack(user, target, spit_up, 100, 100, force_hit=True)
+
+        # Removing the +1 boost leaves the original external -1 drop in place.
+        self.assertEqual(user.stat_stages["defense"], -1)
+        self.assertEqual(user.stat_stages["sp_defense"], -1)
+
+    def test_stockpile_multiple_layers_remove_correctly(self):
+        """Stacking three Stockpiles then Spit Up returns both defenses to baseline."""
+        stockpile = make_move(name="stockpile", damage_class="status", power=0)
+        spit_up = make_move(name="spit-up", damage_class="special", power=0)
+        user = make_pokemon("user", moves=[stockpile, spit_up])
+        target = make_pokemon("target")
+
+        for _ in range(3):
+            _perform_attack(user, target, stockpile, 100, 100)
+        self.assertEqual(user.stockpile_count, 3)
+        self.assertEqual(user.stat_stages["defense"], 3)
+        self.assertEqual(user.stat_stages["sp_defense"], 3)
+
+        with patch("src.damage.random.random", return_value=0.99), patch(
+            "src.damage.random.uniform", return_value=1.0
+        ):
+            _perform_attack(user, target, spit_up, 100, 100, force_hit=True)
+
+        self.assertEqual(user.stockpile_count, 0)
+        self.assertEqual(user.stat_stages["defense"], 0)
+        self.assertEqual(user.stat_stages["sp_defense"], 0)
+
     def test_counter_uses_the_damage_taken_this_turn(self):
         """Counter uses the damage taken this turn."""
         user = make_pokemon("counter-user")

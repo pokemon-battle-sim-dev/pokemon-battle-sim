@@ -11,9 +11,9 @@ from __future__ import annotations
 import unittest
 from unittest.mock import patch
 
-from src.battle import _perform_attack
+from src.battle import _perform_attack, apply_end_of_turn_effects
 from src.damage import type_effectiveness
-from src.models import Move, PokemonBattleData, ReservePokemon, Stats
+from src.models import BattleState, Move, PokemonBattleData, ReservePokemon, Stats
 
 
 def make_move(
@@ -745,6 +745,45 @@ class RedirectionAndMiscMoveTests(unittest.TestCase):
         attack(user, target, move)
         self.assertGreater(target.volatile_statuses.get("octolock", 0), 0)
         self.assertGreater(target.volatile_statuses.get("escape-prevention", 0), 0)
+
+    def test_octolock_lowers_defense_and_sp_defense_each_turn(self):
+        """Octolock lowers the target's Defense and Sp. Def by one stage every turn."""
+        move = make_move("octolock")
+        user = make_pokemon("user", moves=[move])
+        target = make_pokemon("target")
+        attack(user, target, move)
+        # Before any end-of-turn tick the stats are unchanged.
+        self.assertEqual(target.stat_stages["defense"], 0)
+        self.assertEqual(target.stat_stages["sp_defense"], 0)
+        # Each end-of-turn tick lowers both stats by one stage, and the effect
+        # persists (it is a permanent trap, not a one-turn timer).
+        for expected in (-1, -2, -3):
+            state = BattleState(player_hp=1000, opponent_hp=1000, turn_count=1, winner=None)
+            apply_end_of_turn_effects(state, user, target)
+            self.assertEqual(target.stat_stages["defense"], expected)
+            self.assertEqual(target.stat_stages["sp_defense"], expected)
+            self.assertGreater(
+                target.volatile_statuses.get("octolock", 0), 0,
+                "Octolock must persist across turns instead of expiring after one turn",
+            )
+
+    def test_trap_moves_persist_across_multiple_turns(self):
+        """Block/Mean Look style traps must persist instead of expiring after one turn."""
+        for trap_name in ("block", "mean-look", "spider-web", "shadow-hold"):
+            with self.subTest(move_name=trap_name):
+                move = make_move(trap_name)
+                user = make_pokemon("user", moves=[move])
+                target = make_pokemon("target")
+                attack(user, target, move)
+                self.assertGreater(target.volatile_statuses.get("escape-prevention", 0), 0)
+                # The trap must still be active after several end-of-turn ticks.
+                for _ in range(3):
+                    state = BattleState(player_hp=1000, opponent_hp=1000, turn_count=1, winner=None)
+                    apply_end_of_turn_effects(state, user, target)
+                self.assertGreater(
+                    target.volatile_statuses.get("escape-prevention", 0), 0,
+                    f"{trap_name} trap must persist across turns instead of expiring after one turn",
+                )
 
     def test_powder_flags_target(self):
         """Powder flags target."""

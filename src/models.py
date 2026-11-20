@@ -57,6 +57,10 @@ class PokemonBattleData:
     weight: int = 0  # PokéAPI hectograms; only ratios are used by weight-based moves.
     friendship: int = 70
     stockpile_count: int = 0
+    # How many Stockpile uses actually raised each defensive stat. Stockpiles
+    # that hit the +6 cap (and therefore did not change the stat) are excluded,
+    # so Spit Up / Swallow can remove exactly the boosts that took effect.
+    stockpile_stat_boosts: Dict[str, int] = field(default_factory=dict)
     last_damage_taken: int = 0
     last_damage_class: Optional[str] = None
     bide_turns: int = 0
@@ -93,6 +97,15 @@ class PokemonBattleData:
     turns_active: int = 0
     side_conditions: Dict[str, object] = field(default_factory=dict)
     reserves: List["ReservePokemon"] = field(default_factory=list)
+    # Whether the Pokémon has already acted this turn (used by Payback, which
+    # doubles in power if the target has already moved).
+    acted_this_turn: bool = False
+    # Whether the Pokémon's last move attempt failed (used by Stomping Tantrum,
+    # which doubles in power if the previous move failed).
+    last_move_failed: bool = False
+    # Whether any of the Pokémon's stats were lowered this turn (used by Lash
+    # Out, which doubles in power if a stat was lowered this turn).
+    stat_lowered_this_turn: bool = False
 
 
 @dataclass

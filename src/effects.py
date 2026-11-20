@@ -220,6 +220,10 @@ def apply_stat_changes(
         new = max(-6, min(6, old + delta))
         target.stat_stages[stat] = new
 
+        # Track whether a stat was lowered this turn (used by Lash Out).
+        if delta < 0 and new < old:
+            target.stat_lowered_this_turn = True
+
         stat_name = stat.replace("_", " ")
         if new == old:
             direction = "rise" if delta > 0 else "fall"

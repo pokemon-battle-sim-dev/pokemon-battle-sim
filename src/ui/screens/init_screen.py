@@ -820,10 +820,14 @@ def _render_battle_setup(catalog: Dict) -> None:
     previous_mode = st.session_state.get("_builder_mode")
     previous_style = st.session_state.get("_builder_style", BUILD_STYLES[0])
     with top_row[0]:
+        # The widget's value is owned entirely by ``player_species_widget`` in
+        # session state (synced above), so no ``index`` default is supplied.
+        # Passing ``index`` together with a session-state-backed ``key`` raises
+        # Streamlit's "created with a default value but also had its value set
+        # via the Session State API" warning.
         player_species = st.selectbox(
             "出战宝可梦",
             choices,
-            index=default_index,
             format_func=_display_name,
             key="player_species_widget",
         )

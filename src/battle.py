@@ -74,6 +74,17 @@ TARGETED_SELF_STATUS_MOVES = USER_HEALING_MOVES | {
     "power-shift", "power-trick", "protect", "stockpile", "substitute",
 }
 
+# Sound-based moves. A Pokémon affected by Throat Chop's "silence" effect
+# cannot use any of these until the effect wears off.
+SOUND_MOVES = {
+    "boomburst", "bug-buzz", "chatter", "clanging-scales", "clangorous-soul",
+    "clangorous-soulblaze", "confide", "disarming-voice", "echoed-voice",
+    "eerie-spell", "grass-whistle", "growl", "heal-bell", "howl",
+    "hyper-voice", "metal-sound", "noble-roar", "overdrive", "parting-shot",
+    "perish-song", "relic-song", "roar", "round", "screech", "sing",
+    "snarl", "snore", "sparkling-aria", "supersonic", "uproar",
+}
+
 
 def _item_is_active(pokemon: PokemonBattleData) -> bool:
     return bool(
@@ -981,6 +992,15 @@ def _perform_attack(
         logs.append("Sleep Talk failed because the user is not asleep.")
         return attacker_hp, defender_hp, logs
 
+    if (
+        chosen_move.name in SOUND_MOVES
+        and attacker.volatile_statuses.get("silence", 0) > 0
+    ):
+        logs.append(
+            f"{attacker.name.title()} can't use sound-based moves because of Throat Chop!"
+        )
+        return attacker_hp, defender_hp, logs
+
     can_move, reason = can_act(
         attacker,
         ignore_status_restrictions=(
@@ -1097,10 +1117,32 @@ def _perform_attack(
         return attacker_hp, defender_hp, logs
 
     if defender.volatile_statuses.get("protected", 0) > 0 and chosen_move.damage_class != "status":
-        if chosen_move.name == "bide":
-            attacker.bide_turns = 0
-            attacker.bide_damage = 0
-        logs.append(f"{defender.name.title()} protected itself from the move!")
+        if chosen_move.name == "feint":
+            # Feint pierces protection (and breaks it) rather than being blocked.
+            defender.volatile_statuses.pop("protected", None)
+            logs.append("Feint pierced the target's protection!")
+        else:
+            if chosen_move.name == "bide":
+                attacker.bide_turns = 0
+                attacker.bide_damage = 0
+            logs.append(f"{defender.name.title()} protected itself from the move!")
+            return attacker_hp, defender_hp, logs
+
+    # Fake Out and First Impression only work on the user's first turn in battle.
+    if chosen_move.name in {"fake-out", "first-impression"} and attacker.turns_active > 0:
+        logs.append(f"{chosen_move.name.replace('-', ' ').title()} failed because it is not the user's first turn!")
+        return attacker_hp, defender_hp, logs
+
+    # Sucker Punch fails if the target is not using a damaging move.
+    if chosen_move.name == "sucker-punch":
+        target_move = getattr(defender, "selected_move", None)
+        if target_move is None or target_move.damage_class == "status":
+            logs.append("Sucker Punch failed because the target is not attacking!")
+            return attacker_hp, defender_hp, logs
+
+    # Focus Punch fails if the user was hit this turn (before it finished).
+    if chosen_move.name == "focus-punch" and getattr(attacker, "last_damage_taken", 0) > 0:
+        logs.append(f"{attacker.name.title()} lost focus and Focus Punch failed!")
         return attacker_hp, defender_hp, logs
 
     accuracy_per_hit = getattr(chosen_move, "accuracy_per_hit", False)
@@ -1113,6 +1155,7 @@ def _perform_attack(
             attacker.consecutive_move = None
             attacker.consecutive_move_count = 0
         _consume_electric_charge(attacker, chosen_move)
+        attacker.last_move_failed = True
         logs.append("But it missed!")
         return attacker_hp, defender_hp, logs
 
@@ -1228,6 +1271,14 @@ def _perform_attack(
                 logs.append("But it failed; the user cannot stockpile any more power.")
             else:
                 attacker.stockpile_count += 1
+                # Track only the boosts that actually take effect: a Stockpile
+                # that hits the +6 cap does not change the stat and must not be
+                # counted later when Spit Up / Swallow removes the boost.
+                for stat in ("defense", "sp_defense"):
+                    if attacker.stat_stages.get(stat, 0) < 6:
+                        attacker.stockpile_stat_boosts[stat] = (
+                            attacker.stockpile_stat_boosts.get(stat, 0) + 1
+                        )
                 logs.extend(_custom_stat_changes(
                     attacker,
                     defender,
@@ -1249,10 +1300,11 @@ def _perform_attack(
                     attacker.max_hp - attacker_hp,
                 )
                 attacker_hp += restored
-                stored = attacker.stockpile_count
                 attacker.stockpile_count = 0
                 for stat in ("defense", "sp_defense"):
-                    attacker.stat_stages[stat] = max(-6, attacker.stat_stages[stat] - stored)
+                    boost = attacker.stockpile_stat_boosts.get(stat, 0)
+                    attacker.stat_stages[stat] = max(-6, attacker.stat_stages[stat] - boost)
+                    attacker.stockpile_stat_boosts[stat] = 0
                 logs.append(f"{attacker.name.title()} swallowed its stockpile and restored {restored} HP!")
             return attacker_hp, defender_hp, logs
 
@@ -1620,8 +1672,11 @@ def _perform_attack(
         )
         return attacker_hp, defender_hp, logs
 
+    # Thousand Arrows ignores Ground immunity (it can hit Flying/levitating
+    # targets and grounds them), so treat it as always effective.
     eff = (
-        1.0 if chosen_move.name == "bide"
+        1.0
+        if chosen_move.name in {"bide", "thousand-arrows"}
         else battle_type_effectiveness(chosen_move.move_type, defender)
     )
     if eff == 0:
@@ -1629,6 +1684,7 @@ def _perform_attack(
             attacker.consecutive_move = None
             attacker.consecutive_move_count = 0
         _consume_electric_charge(attacker, chosen_move)
+        attacker.last_move_failed = True
         logs.append("It doesn't affect the target...")
         return attacker_hp, defender_hp, logs
 
@@ -1816,10 +1872,11 @@ def _perform_attack(
         logs.append(f"{attacker.name.title()} lost half its remaining HP ({recoil}).")
 
     if chosen_move.name in {"spit-up", "swallow"} and attacker.stockpile_count > 0:
-        stored = attacker.stockpile_count
         attacker.stockpile_count = 0
         for stat in ("defense", "sp_defense"):
-            attacker.stat_stages[stat] = max(-6, attacker.stat_stages[stat] - stored)
+            boost = attacker.stockpile_stat_boosts.get(stat, 0)
+            attacker.stat_stages[stat] = max(-6, attacker.stat_stages[stat] - boost)
+            attacker.stockpile_stat_boosts[stat] = 0
         logs.append(f"{attacker.name.title()} released its stockpiled energy.")
 
     if chosen_move.name in {"fling", "natural-gift"} and total_damage > 0:
@@ -1829,6 +1886,44 @@ def _perform_attack(
         if flung_item:
             logs.append(f"{attacker.name.title()} flung away its {flung_item.replace('-', ' ')}!")
 
+    # Knock Off removes the target's held item after dealing damage (unless the
+    # target holds a Z-Crystal, Mega Stone, etc., which this simulator does not
+    # model — every held item is knockable-off).
+    if chosen_move.name == "knock-off" and total_damage > 0 and defender.held_item:
+        knocked = defender.held_item
+        defender.consumed_item = knocked
+        defender.held_item = None
+        logs.append(f"{defender.name.title()}'s {knocked.replace('-', ' ')} was knocked off!")
+
+    # Smelling Salts and Wake-Up Slap cure the condition that boosted their
+    # power, but only if the target still has that condition after the hit.
+    if chosen_move.name == "smelling-salts" and defender.status == "paralysis" and total_damage > 0:
+        defender.status = None
+        logs.append(f"{defender.name.title()} was cured of paralysis!")
+    elif chosen_move.name == "wake-up-slap" and defender.status == "sleep" and total_damage > 0:
+        defender.status = None
+        logs.append(f"{defender.name.title()} woke up!")
+
+    # Throat Chop prevents the target from using sound-based moves for 2 turns.
+    if chosen_move.name == "throat-chop" and total_damage > 0:
+        defender.volatile_statuses["silence"] = 2
+        logs.append(f"{defender.name.title()} can't use sound-based moves for two turns!")
+
+    # Smack Down and Thousand Arrows ground the target (removing its immunity
+    # to Ground moves) until it switches out.
+    if chosen_move.name in {"smack-down", "thousand-arrows"} and total_damage > 0:
+        defender.volatile_statuses["smacked-down"] = 1
+        logs.append(f"{defender.name.title()} was knocked down!")
+
+    # Tri Attack has a 20% chance to inflict burn, paralysis, or freeze.
+    if chosen_move.name == "tri-attack" and total_damage > 0 and defender.status is None:
+        if force_effect or random.randint(1, 100) <= 20:
+            defender.status = random.choice(["burn", "paralysis", "freeze"])
+            logs.append(f"{defender.name.title()} was {defender.status}ed by Tri Attack!")
+
+    # A damaging move that reached this point dealt damage (or a supported
+    # fixed-damage effect), so it did not "fail" for Stomping Tantrum purposes.
+    attacker.last_move_failed = False
     return attacker_hp, defender_hp, logs
 
 
@@ -1849,24 +1944,32 @@ def execute_turn(
             player_first = _effective_speed(player) <= _effective_speed(opponent)
 
     if player_first:
+        player.acted_this_turn = False
         state.player_hp, state.opponent_hp, l1 = _perform_attack(
             player, opponent, player_move, state.player_hp, state.opponent_hp
         )
+        player.acted_this_turn = True
         logs.extend(l1)
         if state.opponent_hp > 0 and state.player_hp > 0:
+            opponent.acted_this_turn = False
             state.opponent_hp, state.player_hp, l2 = _perform_attack(
                 opponent, player, opponent_move, state.opponent_hp, state.player_hp
             )
+            opponent.acted_this_turn = True
             logs.extend(l2)
     else:
+        opponent.acted_this_turn = False
         state.opponent_hp, state.player_hp, l1 = _perform_attack(
             opponent, player, opponent_move, state.opponent_hp, state.player_hp
         )
+        opponent.acted_this_turn = True
         logs.extend(l1)
         if state.player_hp > 0 and state.opponent_hp > 0:
+            player.acted_this_turn = False
             state.player_hp, state.opponent_hp, l2 = _perform_attack(
                 player, opponent, player_move, state.player_hp, state.opponent_hp
             )
+            player.acted_this_turn = True
             logs.extend(l2)
 
     return logs
@@ -1953,6 +2056,7 @@ def apply_end_of_turn_effects(state: BattleState, player: PokemonBattleData, opp
         volatile.pop("endure", None)
         pokemon.last_damage_taken = 0
         pokemon.last_damage_class = None
+        pokemon.stat_lowered_this_turn = False
         setattr(state, hp_key, hp)
         setattr(state, other_hp_key, other_hp)
 
@@ -2063,11 +2167,16 @@ def apply_end_of_turn_effects(state: BattleState, player: PokemonBattleData, opp
 
     for pokemon, hp_key in ((player, "player_hp"), (opponent, "opponent_hp")):
         volatile = pokemon.volatile_statuses
+        # Only genuinely turn-limited effects are decremented here. Permanent
+        # trapping effects (octolock, escape-prevention from Block/Mean Look/
+        # Spider Web/Shadow Hold) must persist until the Pokémon leaves the
+        # field, so they are intentionally excluded from this timed list.
         for timed_key in (
-            "confusion", "embargo", "octolock", "magnet-rise", "fairy-lock",
-            "escape-prevention", "torment", "electrify", "redirection",
+            "confusion", "embargo", "magnet-rise", "fairy-lock",
+            "torment", "electrify", "redirection",
             "helping-hand", "critical-stage", "laser-focus", "ability-suppressed",
             "identified", "miracle-eye", "imprison", "powder", "act-next", "act-last",
+            "silence",
         ):
             if volatile.get(timed_key, 0) > 0:
                 volatile[timed_key] -= 1
