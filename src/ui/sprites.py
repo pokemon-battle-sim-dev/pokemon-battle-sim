@@ -1,8 +1,16 @@
 """Select, load, cache, and render Pokémon images from separate backends.
 
+The sidebar image-source switch (``sprite_source``) controls both large
+artwork and thumbnails through the unified :func:`get_sprite_bytes` and
+:func:`get_thumbnail_bytes` accessors:
+
+* ``local``  - read artwork from ``assets/pokemon`` and thumbnails from
+  ``assets/pokemon_thumbnails``.
+* ``online`` - fetch artwork and thumbnails from the online PokéAPI, with a
+  local fallback when the network request fails.
+
 Local mode checks both conventional project-root assets and the current
-legacy src/assets location. Online mode calls only
-src.api.get_pokemon_sprite_image(). There is no fallback between modes.
+legacy src/assets location.
 """
 
 from concurrent.futures import ThreadPoolExecutor
@@ -11,7 +19,7 @@ from typing import Optional
 
 import streamlit as st
 
-from src.api import get_pokemon_sprite_image
+from src.api import get_pokemon_sprite_image, get_pokemon_sprite_thumbnail_image
 
 
 # src/ui/sprites.py -> project root
@@ -35,7 +43,13 @@ def _asset_directories() -> tuple[Path, ...]:
     return tuple(directories)
 
 
+def _thumbnail_directories() -> tuple[Path, ...]:
+    """Return pre-downloaded 96x96 thumbnail directories in search order."""
+    return tuple(root / "pokemon_thumbnails" for root in ASSET_ROOTS)
+
+
 SPRITE_DIRECTORIES = _asset_directories()
+THUMBNAIL_DIRECTORIES = _thumbnail_directories()
 
 
 # ---------------------------------------------------------------------------
@@ -116,6 +130,42 @@ def get_local_sprite_bytes(name: str) -> Optional[bytes]:
         return _read_local_image_bytes(str(path), stat.st_mtime_ns)
     except OSError as exc:
         print(f"[LOCAL SPRITE ERROR] {name}: {exc}")
+        return None
+
+
+def get_local_thumbnail_path(name: str) -> Optional[Path]:
+    """Find a local pre-downloaded thumbnail; never contacts a remote service."""
+    safe_name = name.strip().lower()
+    if not safe_name:
+        return None
+
+    for directory in THUMBNAIL_DIRECTORIES:
+        for suffix in SUPPORTED_EXTENSIONS:
+            path = directory / f"{safe_name}{suffix}"
+            try:
+                if path.is_file() and path.stat().st_size > 0:
+                    return path
+            except OSError:
+                continue
+
+    return None
+
+
+def get_local_thumbnail_bytes(name: str) -> Optional[bytes]:
+    """Return cached bytes for a local thumbnail, or None if it is missing.
+
+    Thumbnails are the small 96x96 front sprites downloaded from PokéAPI into
+    assets/pokemon_thumbnails (see src/scripts/download_pokemon_thumbnails.py).
+    """
+    path = get_local_thumbnail_path(name)
+    if path is None:
+        return None
+
+    try:
+        stat = path.stat()
+        return _read_local_image_bytes(str(path), stat.st_mtime_ns)
+    except OSError as exc:
+        print(f"[LOCAL THUMBNAIL ERROR] {name}: {exc}")
         return None
 
 
@@ -206,8 +256,45 @@ def _render_online_gallery() -> None:
 
 
 # ---------------------------------------------------------------------------
-# Public renderer
+# Unified accessors (honor the sidebar image-source switch)
 # ---------------------------------------------------------------------------
+
+def get_sprite_source() -> str:
+    """Return the active image source: 'local' or 'online'."""
+    return st.session_state.get("sprite_source", "local")
+
+
+@st.cache_data(show_spinner=False, max_entries=1024, ttl=600)
+def _online_artwork_bytes(name: str) -> Optional[bytes]:
+    """Fetch and cache the large official artwork from the online PokéAPI."""
+    return get_pokemon_sprite_image(name)
+
+
+@st.cache_data(show_spinner=False, max_entries=1024, ttl=600)
+def _online_thumbnail_bytes(name: str) -> Optional[bytes]:
+    """Fetch and cache the small 96x96 front sprite from the online PokéAPI."""
+    return get_pokemon_sprite_thumbnail_image(name)
+
+
+def get_sprite_bytes(name: str) -> Optional[bytes]:
+    """Return large artwork bytes, honoring the sidebar image-source switch."""
+    if get_sprite_source() == "online":
+        data = _online_artwork_bytes(name)
+        if data is None:
+            data = get_local_sprite_bytes(name)
+        return data
+    return get_local_sprite_bytes(name)
+
+
+def get_thumbnail_bytes(name: str) -> Optional[bytes]:
+    """Return thumbnail bytes, honoring the sidebar image-source switch."""
+    if get_sprite_source() == "online":
+        data = _online_thumbnail_bytes(name)
+        if data is None:
+            data = get_local_thumbnail_bytes(name)
+        return data
+    return get_local_thumbnail_bytes(name)
+
 
 def render_sprite_gallery() -> None:
     """Render the gallery using the selected, isolated image backend."""

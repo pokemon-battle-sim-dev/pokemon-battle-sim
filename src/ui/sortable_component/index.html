@@ -1,0 +1,361 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  html, body {
+    margin: 0; padding: 6px 4px;
+    font-family: -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    background: transparent;
+  }
+  .srt-list { display: flex; flex-direction: column; gap: 6px; padding-bottom: 320px; }
+  .srt-item {
+    display: flex; flex-direction: column;
+    position: relative;
+    border: 1px solid rgba(120, 140, 170, .35);
+    border-radius: 12px;
+    background: rgba(120, 150, 190, .08);
+    cursor: grab;
+    user-select: none;
+  }
+  .srt-item:active { cursor: grabbing; }
+  .srt-item.dragging { opacity: .4; border-style: dashed; }
+  .srt-item-main {
+    display: flex; align-items: center; gap: 8px;
+    padding: 7px 9px;
+  }
+  .srt-grip {
+    color: rgba(120, 140, 170, .85);
+    font-size: 1.05rem; line-height: 1;
+    cursor: grab; flex: 0 0 auto;
+  }
+  .srt-sprite {
+    width: 38px; height: 38px; flex: 0 0 auto;
+    object-fit: contain; image-rendering: pixelated; pointer-events: none;
+  }
+  .srt-body { min-width: 0; flex: 1 1 auto; }
+  .srt-title {
+    font-weight: 650; font-size: .92rem; line-height: 1.2;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .srt-sub {
+    font-size: .76rem; opacity: .66; margin-top: 1px;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .srt-badges { margin-top: 3px; }
+  .srt-badge {
+    display: inline-block; margin-right: 4px; padding: 1px 7px;
+    border-radius: 999px; color: #fff; font-size: .66rem; font-weight: 700;
+  }
+  .srt-actions { flex: 0 0 auto; display: flex; flex-direction: column; gap: 4px; }
+  .srt-btn {
+    border: 1px solid rgba(120, 140, 170, .5);
+    background: rgba(120, 150, 190, .12);
+    color: inherit; border-radius: 8px; padding: 3px 8px;
+    font-size: .72rem; font-weight: 650; cursor: pointer;
+  }
+  .srt-btn:hover { background: rgba(120, 150, 190, .25); }
+  .srt-btn.primary { background: #4f8edb; border-color: #4f8edb; color: #fff; }
+  .srt-btn.danger { color: #d35f5f; border-color: rgba(211, 95, 95, .55); }
+  .srt-hint { font-size: .75rem; opacity: .55; margin: 3px 2px 0; }
+
+  /* Floating hover tooltip: absolutely positioned below the card so hovering
+     shows details without moving the card or its siblings. The list reserves
+     bottom padding so the last card's tooltip stays inside the iframe. Pure
+     CSS :hover drives show/hide — no JS toggling and no height resync on
+     hover — so there is no enter/leave feedback loop and the buttons stay
+     clickable. */
+  .srt-tooltip {
+    display: none;
+    position: absolute;
+    top: 100%;
+    left: 0;
+    right: 0;
+    z-index: 40;
+    padding: 8px 11px 10px;
+    border: 1px solid rgba(140, 160, 190, .45);
+    border-radius: 10px;
+    background: rgba(15, 23, 36, .96);
+    color: #e7edf6;
+    font-size: .76rem;
+    line-height: 1.45;
+    cursor: default;
+    user-select: text;
+    box-shadow: 0 10px 28px rgba(0, 0, 0, .45);
+  }
+  .srt-item:hover .srt-tooltip { display: block; }
+  .srt-tt-row { display: flex; gap: 8px; margin-bottom: 3px; }
+  .srt-tt-k { color: #8fa3bf; flex: 0 0 auto; }
+  .srt-tt-v { color: #f2f6fb; font-weight: 650; }
+  .srt-tt-head { margin-top: 6px; margin-bottom: 2px; color: #8fa3bf; font-weight: 700; font-size: .7rem; }
+  .srt-tt-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1px 8px; }
+  .srt-tt-stat { white-space: nowrap; color: #d5dfeb; }
+  .srt-tt-stat b { color: #fff; font-weight: 650; margin-right: 2px; }
+  .srt-tt-move {
+    display: flex; align-items: center; gap: 6px;
+    margin: 2px 0; min-width: 0;
+  }
+  .srt-tt-move-type {
+    flex: 0 0 auto; padding: 0 6px; border-radius: 999px;
+    color: #fff; font-size: .62rem; font-weight: 700; line-height: 1.55;
+  }
+  .srt-tt-move-name {
+    flex: 0 1 auto; color: #f2f6fb; font-weight: 650;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .srt-tt-move-meta {
+    flex: 0 0 auto; margin-left: auto; color: #8fa3bf; font-size: .68rem;
+    white-space: nowrap;
+  }
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script>
+(function () {
+  function sendMessage(msg) {
+    // Streamlit's host page ignores any component message that lacks the
+    // `isStreamlitMessage` marker (see ComponentRegistry.onMessageEvent in the
+    // Streamlit frontend). Without it, `componentReady` is silently dropped and
+    // the host never sends back a `streamlit:render` message, leaving the
+    // iframe empty. Mark every outgoing message accordingly.
+    msg.isStreamlitMessage = true;
+    window.parent.postMessage(msg, "*");
+  }
+  sendMessage({ type: "streamlit:componentReady", apiVersion: 1 });
+
+  var items = [];
+  var listEl = null;
+
+  function currentOrder() {
+    return Array.prototype.slice.call(document.querySelectorAll(".srt-item"))
+      .map(function (el) { return el.getAttribute("data-id"); });
+  }
+
+  function emit(action, id) {
+    sendMessage({
+      type: "streamlit:setComponentValue",
+      value: JSON.stringify({ action: action, id: id || null, order: currentOrder() })
+    });
+  }
+
+  function setFrameHeight() {
+    sendMessage({ type: "streamlit:setFrameHeight", height: document.body.scrollHeight });
+  }
+
+  function attachDrag(list) {
+    var dragged = null;
+    function getAfterElement(container, y) {
+      var els = Array.prototype.slice.call(
+        container.querySelectorAll(".srt-item:not(.dragging)")
+      );
+      var closest = null;
+      var closestOffset = -Infinity;
+      els.forEach(function (el) {
+        var box = el.getBoundingClientRect();
+        var offset = y - box.top - box.height / 2;
+        if (offset < 0 && offset > closestOffset) {
+          closestOffset = offset;
+          closest = el;
+        }
+      });
+      return closest;
+    }
+    Array.prototype.forEach.call(list.querySelectorAll(".srt-item"), function (item) {
+      item.addEventListener("dragstart", function (e) {
+        dragged = item;
+        item.classList.add("dragging");
+        e.dataTransfer.effectAllowed = "move";
+        try { e.dataTransfer.setData("text/plain", item.getAttribute("data-id")); } catch (_) {}
+      });
+      item.addEventListener("dragend", function () {
+        item.classList.remove("dragging");
+        dragged = null;
+        emit("reorder", null);
+      });
+      item.addEventListener("dragover", function (e) {
+        e.preventDefault();
+        e.dataTransfer.dropEffect = "move";
+        var after = getAfterElement(list, e.clientY);
+        if (after == null) { list.appendChild(dragged); }
+        else { list.insertBefore(dragged, after); }
+      });
+      item.addEventListener("drop", function (e) { e.preventDefault(); });
+    });
+  }
+
+  function render() {
+    var root = document.getElementById("root");
+    root.innerHTML = "";
+
+    var list = document.createElement("div");
+    list.className = "srt-list";
+    listEl = list;
+
+    items.forEach(function (item) {
+      var row = document.createElement("div");
+      row.className = "srt-item";
+      row.draggable = true;
+      row.setAttribute("data-id", item.id);
+
+      var main = document.createElement("div");
+      main.className = "srt-item-main";
+
+      if (item.sprite) {
+        var img = document.createElement("img");
+        img.className = "srt-sprite";
+        img.src = item.sprite;
+        img.draggable = false;
+        main.appendChild(img);
+      }
+
+      var grip = document.createElement("div");
+      grip.className = "srt-grip";
+      grip.textContent = "\u283F";
+      main.appendChild(grip);
+
+      var body = document.createElement("div");
+      body.className = "srt-body";
+
+      var title = document.createElement("div");
+      title.className = "srt-title";
+      title.textContent = item.title || "";
+      body.appendChild(title);
+
+      var sub = document.createElement("div");
+      sub.className = "srt-sub";
+      sub.textContent = item.subtitle || "";
+      body.appendChild(sub);
+
+      var badges = document.createElement("div");
+      badges.className = "srt-badges";
+      (item.badges || []).forEach(function (b) {
+        var span = document.createElement("span");
+        span.className = "srt-badge";
+        span.textContent = b.label;
+        if (b.color) { span.style.background = b.color; }
+        badges.appendChild(span);
+      });
+      body.appendChild(badges);
+
+      main.appendChild(body);
+
+      var actions = document.createElement("div");
+      actions.className = "srt-actions";
+      (item.actions || []).forEach(function (a) {
+        var btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "srt-btn " + (a.cls || "");
+        btn.textContent = a.label;
+        btn.draggable = false;
+        btn.addEventListener("click", function (e) {
+          e.preventDefault();
+          e.stopPropagation();
+          emit(a.key, item.id);
+        });
+        actions.appendChild(btn);
+      });
+      main.appendChild(actions);
+
+      row.appendChild(main);
+
+      if (item.details) {
+        var tip = document.createElement("div");
+        tip.className = "srt-tooltip";
+        tip.draggable = false;
+
+        function addRow(k, v) {
+          var r = document.createElement("div");
+          r.className = "srt-tt-row";
+          var kk = document.createElement("span");
+          kk.className = "srt-tt-k";
+          kk.textContent = k;
+          var vv = document.createElement("span");
+          vv.className = "srt-tt-v";
+          vv.textContent = v;
+          r.appendChild(kk);
+          r.appendChild(vv);
+          tip.appendChild(r);
+        }
+
+        addRow("\u7279\u6027", item.details.ability || "\u2014");
+        addRow("\u6027\u683C", item.details.nature || "\u2014");
+
+        function addStats(head, list) {
+          var h = document.createElement("div");
+          h.className = "srt-tt-head";
+          h.textContent = head;
+          tip.appendChild(h);
+          var grid = document.createElement("div");
+          grid.className = "srt-tt-stats";
+          (list || []).forEach(function (s) {
+            var el = document.createElement("div");
+            el.className = "srt-tt-stat";
+            var b = document.createElement("b");
+            b.textContent = s.label;
+            el.appendChild(b);
+            el.appendChild(document.createTextNode(s.value));
+            grid.appendChild(el);
+          });
+          tip.appendChild(grid);
+        }
+
+        addStats("\u57FA\u7840\u80FD\u529B\u503C", item.details.base);
+        addStats("\u5B9E\u6218\u80FD\u529B\u503C", item.details.battle);
+
+        var moves = item.details.moves;
+        if (moves && moves.length) {
+          var mh = document.createElement("div");
+          mh.className = "srt-tt-head";
+          mh.textContent = "\u62DB\u5F0F";
+          tip.appendChild(mh);
+          moves.forEach(function (m) {
+            var mrow = document.createElement("div");
+            mrow.className = "srt-tt-move";
+            var mbadge = document.createElement("span");
+            mbadge.className = "srt-tt-move-type";
+            mbadge.textContent = m.type || "";
+            if (m.color) { mbadge.style.background = m.color; }
+            var mname = document.createElement("span");
+            mname.className = "srt-tt-move-name";
+            mname.textContent = m.name || "";
+            var mmeta = document.createElement("span");
+            mmeta.className = "srt-tt-move-meta";
+            mmeta.textContent = (m.cls ? m.cls + " \u00B7 " : "") +
+              "\u5A01\u529B" + (m.power || "\u2014") + " \u00B7 \u547D\u4E2D" + (m.accuracy || "\u2014");
+            mrow.appendChild(mbadge);
+            mrow.appendChild(mname);
+            mrow.appendChild(mmeta);
+            tip.appendChild(mrow);
+          });
+        }
+
+        row.appendChild(tip);
+      }
+
+      list.appendChild(row);
+    });
+
+    var hint = document.createElement("div");
+    hint.className = "srt-hint";
+    hint.textContent = "\u6309\u4F4F\u5361\u7247\u62D6\u52A8\u53EF\u8C03\u6574\u987A\u5E8F";
+    list.appendChild(hint);
+
+    root.appendChild(list);
+
+    attachDrag(list);
+    setFrameHeight();
+  }
+
+  window.addEventListener("message", function (event) {
+    var data = event.data;
+    if (data && data.type === "streamlit:render") {
+      var args = (data.args || {});
+      items = args.items || [];
+      render();
+    }
+  });
+})();
+</script>
+</body>
+</html>

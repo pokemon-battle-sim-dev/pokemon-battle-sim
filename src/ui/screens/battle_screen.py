@@ -1,4 +1,4 @@
-"""Active Pokémon battle screen."""
+"""Active Pokémon battle screen with multi-Pokémon team support."""
 
 import random
 
@@ -8,12 +8,11 @@ from src.battle import (
     LOCKED_COMBO_MOVES,
     apply_end_of_turn_effects,
     execute_turn,
-    is_battle_over,
 )
-from src.models import BattleState, Move, PokemonBattleData
+from src.models import BattleState, Move, PokemonBattleData, title_name
 from src.ui.layout import render_layout_selector
 from src.ui.components import render_pokemon_card
-from src.ui.sprites import render_sprite_gallery
+from src.ui.sprites import get_sprite_bytes, render_sprite_gallery
 
 
 def _choose_opponent_move(opponent: PokemonBattleData) -> Move:
@@ -67,11 +66,96 @@ def _move_hover_details(move: Move) -> str:
     return "\n\n".join(lines)
 
 
+def _next_alive_index(hps, current: int) -> int:
+    """Return the first party slot with HP remaining, excluding ``current``."""
+    for index, hp in enumerate(hps):
+        if index != current and hp > 0:
+            return index
+    return current
+
+
+def _render_team_roster(team, hps, active_idx: int, title: str) -> None:
+    """Render a compact roster of one side's party with HP and active marker."""
+    st.markdown(f"**{title}**")
+    columns = st.columns(len(team))
+    for index, entry in enumerate(team):
+        pokemon = entry["pokemon"]
+        hp = int(hps[index])
+        fainted = hp <= 0
+        active = index == active_idx
+        with columns[index]:
+            with st.container(border=True):
+                image_bytes = get_sprite_bytes(pokemon.name)
+                if image_bytes:
+                    st.image(image_bytes, width=46)
+                label = title_name(pokemon)
+                if fainted:
+                    st.markdown(f"~~{label}~~ 💀")
+                elif active:
+                    st.markdown(f"**{label}** ⚔️")
+                else:
+                    st.markdown(label)
+                ratio = max(0.0, min(1.0, hp / pokemon.max_hp if pokemon.max_hp else 0))
+                st.progress(ratio, text=f"{max(0, hp)}/{pokemon.max_hp}")
+
+
+def _handle_knockouts(state: BattleState, player_team, opponent_team, player_hps, opponent_hps):
+    """Switch in the next Pokémon for any side whose active just fainted.
+
+    Returns the log lines describing faints and switch-ins.
+    """
+    logs = []
+    pi = state.player_idx
+    oi = state.opponent_idx
+    player_out = player_hps[pi] <= 0
+    opponent_out = opponent_hps[oi] <= 0
+
+    player_remaining = [i for i, hp in enumerate(player_hps) if hp > 0]
+    opponent_remaining = [i for i, hp in enumerate(opponent_hps) if hp > 0]
+
+    if not player_remaining and not opponent_remaining:
+        state.winner = "draw"
+    elif not player_remaining:
+        state.winner = "opponent"
+    elif not opponent_remaining:
+        state.winner = "player"
+    else:
+        if player_out:
+            fallen = player_team[pi]["pokemon"]
+            new_pi = _next_alive_index(player_hps, pi)
+            state.player_idx = new_pi
+            logs.append(f"{title_name(fallen)} 倒下了！")
+            logs.append(f"Go! {title_name(player_team[new_pi]['pokemon'])}!")
+        if opponent_out:
+            fallen = opponent_team[oi]["pokemon"]
+            new_oi = _next_alive_index(opponent_hps, oi)
+            state.opponent_idx = new_oi
+            logs.append(f"Wild {title_name(fallen)} fainted!")
+            logs.append(f"Opponent sent out {title_name(opponent_team[new_oi]['pokemon'])}!")
+
+    # Re-sync the HP shown in the top-level state to the newly active Pokémon.
+    state.player_hp = player_hps[state.player_idx]
+    state.opponent_hp = opponent_hps[state.opponent_idx]
+    return logs
+
+
 def render_battle_screen() -> None:
     """Render the current turn and handle the player's move."""
-    player: PokemonBattleData = st.session_state.player
-    opponent: PokemonBattleData = st.session_state.opponent
     state: BattleState = st.session_state.battle_state
+    player_team = st.session_state.player_team
+    opponent_team = st.session_state.opponent_team
+    player_hps = st.session_state.player_team_hps
+    opponent_hps = st.session_state.opponent_team_hps
+
+    pi = state.player_idx
+    oi = state.opponent_idx
+    player: PokemonBattleData = player_team[pi]["pokemon"]
+    opponent: PokemonBattleData = opponent_team[oi]["pokemon"]
+
+    # Keep the top-level HP in sync with the active party slots.
+    state.player_hp = int(player_hps[pi])
+    state.opponent_hp = int(opponent_hps[oi])
+
     charging_move = getattr(player, "charging_move", None)
     consecutive_move = getattr(player, "consecutive_move", None)
     consecutive_move_count = getattr(player, "consecutive_move_count", 0)
@@ -95,6 +179,9 @@ def render_battle_screen() -> None:
         (opponent.transformed_into or opponent.name).lower(),
     )
     render_sprite_gallery()
+
+    _render_team_roster(player_team, player_hps, pi, "我方队伍")
+    _render_team_roster(opponent_team, opponent_hps, oi, "敌方队伍")
 
     left, right = st.columns(2)
     with left:
@@ -196,25 +283,30 @@ def render_battle_screen() -> None:
             opponent=opponent,
         )
 
+        # Persist the active slots' HP before deciding on switch-ins.
+        player_hps[pi] = state.player_hp
+        opponent_hps[oi] = state.opponent_hp
+
+        summary_lines += _handle_knockouts(
+            state, player_team, opponent_team, player_hps, opponent_hps
+        )
+
         st.session_state.last_turn_summary = summary_lines
         st.session_state.battle_log.extend(summary_lines)
 
-        if is_battle_over(state):
-            if state.player_hp <= 0 and state.opponent_hp <= 0:
-                state.winner = "draw"
-            elif state.opponent_hp <= 0:
-                state.winner = "player"
-            else:
-                state.winner = "opponent"
+        st.session_state.player = player_team[state.player_idx]["pokemon"]
+        st.session_state.opponent = opponent_team[state.opponent_idx]["pokemon"]
+        st.session_state["battle_selected_move"] = st.session_state.player.moves[0].name
+
+        if state.winner is not None:
             st.session_state.screen = "result"
         else:
             state.turn_count += 1
 
         st.session_state.battle_state = state
-        st.session_state.player = player
-        st.session_state.opponent = opponent
+        st.session_state.player_team_hps = player_hps
+        st.session_state.opponent_team_hps = opponent_hps
         st.rerun()
 
     if st.session_state.last_turn_summary:
         st.caption("本回合：" + " · ".join(st.session_state.last_turn_summary[:3]))
-

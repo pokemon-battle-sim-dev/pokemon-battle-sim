@@ -28,7 +28,7 @@ A single-player Pokémon battle simulator built with **Python** and **Streamlit*
 
 ## Overview
 
-The player composes a Pokémon by choosing its species, ability, characteristic, and up to four moves, then battles a randomly generated opponent Pokémon in a turn-based battle.
+The player composes a Pokémon by choosing its species, ability, characteristic, and up to four moves, saves it to a build pool, and assembles a party of 1–6 Pokémon (with drag-to-reorder and custom nicknames). The opponent then fields a randomly generated party of the same size, and the two sides battle one Pokémon at a time, auto-switching to the next party member when one faints.
 
 On first visit, Pokémon and move data for the first 151 species is loaded concurrently from the local PokéAPI and cached on disk and in memory. The start screen includes a searchable Pokédex with local images, base stats, abilities, types, type matchups, and the full learnable-move list (power, accuracy, PP, and effect metadata). Battles reuse the cached snapshot instead of fetching Pokémon and move details again.
 
@@ -45,6 +45,11 @@ The fetch pool defaults to 24 workers and can be adjusted with `POKEAPI_FETCH_WO
 - **Pokémon builder**
   - Guided recommendations, advanced manual selection, and one-click random builds
   - Species selection, random IV-like stat variation, and nature-like stat preference
+  - Custom nicknames for each Pokémon
+- **Team building & party battles**
+  - Choose a party size of 1–6 Pokémon
+  - A build pool stores every Pokémon you have built; drag-to-reorder both the pool and the party
+  - The opponent fields a random party matching your party size, and both sides auto-switch to the next member on knockout
 - **Turn-based combat**
   - Player selects a move each turn; opponent selects a random move
   - Speed-based turn order (with priority and Trick Room support)
@@ -90,6 +95,8 @@ pokemon-battle-sim/
 │   │   ├── components.py      # Reusable UI components
 │   │   ├── layout.py          # Layout / style
 │   │   ├── sprites.py         # Sprite-source selection and rendering
+│   │   ├── sortable.py        # Drag-to-reorder list (custom component wrapper)
+│   │   ├── sortable_component/ # Self-contained drag-to-reorder frontend
 │   │   └── screens/           # landing / init / battle / battle_log / result / developer
 │   ├── scripts/               # Standalone diagnostics (API / sprite checks, downloads)
 │   └── assets/pokemon/        # Locally cached Pokémon sprites (git-ignored)
@@ -112,7 +119,7 @@ pokemon-battle-sim/
 | `src/battle.py` | Yichen Wu | Core turn resolution and battle flow |
 | `src/state.py` | Yichen Wu | Streamlit session-state init/reset |
 | `src/utils.py` | Yichen Wu | Reserved utility helpers |
-| `src/ui/*.py` | Yichen Wu | Streamlit UI (cache, components, layout, sprites, screens) |
+| `src/ui/*.py` | Yichen Wu | Streamlit UI (cache, components, layout, sprites, sortable, screens) |
 | `src/scripts/*.py` | Yichen Wu | Standalone diagnostics (API audit, sprite checks, downloads) |
 | `tests/*.py` | Yichen Wu | Automated test suite (mechanics, per-category, correctness) |
 | `scripts/verify_*.py` | Yichen Wu | Verification sweeps (all-moves, status-effects) |

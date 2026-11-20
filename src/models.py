@@ -54,6 +54,9 @@ class PokemonBattleData:
     stats: Stats
     max_hp: int
     moves: List[Move]
+    nickname: Optional[str] = None
+    nature: str = "neutral"  # 性格倾向（nature_style），如 "offense (+Atk, -Def)"
+    base_stats: Optional[Dict[str, int]] = None  # 基础能力值（PokéAPI base stats，键为 PokéAPI 标准名）
     weight: int = 0  # PokéAPI hectograms; only ratios are used by weight-based moves.
     friendship: int = 70
     stockpile_count: int = 0
@@ -122,3 +125,65 @@ class BattleState:
     opponent_hp: int
     turn_count: int
     winner: Optional[str]
+    # Index of the currently active Pokémon in each side's team (0-based).
+    player_idx: int = 0
+    opponent_idx: int = 0
+
+
+def display_name(pokemon: "PokemonBattleData") -> str:
+    """Return the Pokémon's nickname if set, otherwise its species name."""
+    nickname = (pokemon.nickname or "").strip()
+    return nickname if nickname else pokemon.name
+
+
+def title_name(pokemon: "PokemonBattleData") -> str:
+    """Return the display name formatted for user-facing headings."""
+    return display_name(pokemon).replace("-", " ").title()
+
+
+def reset_for_battle(pokemon: "PokemonBattleData") -> "PokemonBattleData":
+    """Return a deep copy of ``pokemon`` cleared of any in-battle mutation.
+
+    The configured build (species, nickname, stats, ability, moves) is kept,
+    but per-battle state — PP, status, volatile statuses, stat stages, charge
+    and combo progress, and any held/consumed item — is restored to a fresh
+    start so the same build can be used for a new battle.
+    """
+    from copy import deepcopy
+
+    fresh = deepcopy(pokemon)
+    fresh.status = None
+    fresh.volatile_statuses = {}
+    fresh.stat_stages = {key: 0 for key in fresh.stat_stages}
+    for move in fresh.moves:
+        move.current_pp = move.pp
+    fresh.stockpile_count = 0
+    fresh.stockpile_stat_boosts = {}
+    fresh.bide_turns = 0
+    fresh.bide_damage = 0
+    fresh.last_damage_taken = 0
+    fresh.last_damage_class = None
+    fresh.charging_move = None
+    fresh.charged = False
+    fresh.charged_turns = 0
+    fresh.consecutive_move = None
+    fresh.consecutive_move_count = 0
+    fresh.held_item = None
+    fresh.consumed_item = None
+    fresh.last_used_move = None
+    fresh.last_move_received_type = None
+    fresh.selected_move = None
+    fresh.substitute_hp = 0
+    fresh.disabled_moves = {}
+    fresh.encored_move = None
+    fresh.encore_turns = 0
+    fresh.original_ability = None
+    fresh.turns_active = 0
+    fresh.acted_this_turn = False
+    fresh.last_move_failed = False
+    fresh.stat_lowered_this_turn = False
+    fresh.battle_effects = {}
+    fresh.side_conditions = {}
+    fresh.transformed_into = None
+    fresh.reserves = []
+    return fresh

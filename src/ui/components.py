@@ -3,7 +3,7 @@
 import streamlit as st
 
 from src.effects import ailment_application_chance
-from src.models import Move, PokemonBattleData
+from src.models import Move, PokemonBattleData, title_name
 
 
 def format_move_label(move: Move) -> str:
@@ -55,15 +55,17 @@ def render_pokemon_card(
     role: str,
 ) -> None:
     """Render the non-image battle information for one Pokémon."""
-    identity = pokemon.name.title()
+    identity = title_name(pokemon)
     if pokemon.transformed_into:
         identity += f" → {pokemon.transformed_into.title()}"
     st.markdown(f"#### {role}: {identity} (Lv. {pokemon.level})")
+    if pokemon.nickname:
+        st.caption(f"物种：{pokemon.name.replace('-', ' ').title()}")
     st.caption(
         f"属性：{' / '.join(type_name.title() for type_name in pokemon.types)} · "
         f"特性：{pokemon.ability.title()}"
     )
-    hp_bar(current_hp, pokemon.max_hp, label=pokemon.name.title())
+    hp_bar(current_hp, pokemon.max_hp, label=title_name(pokemon))
 
     status_text = pokemon.status if pokemon.status else "healthy"
     stages = pokemon.stat_stages

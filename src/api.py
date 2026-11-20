@@ -143,6 +143,44 @@ def get_pokemon_sprite_image(name: str) -> Optional[bytes]:
     return None
 
 
+def get_pokemon_sprite_thumbnail_image(name: str) -> Optional[bytes]:
+    """Fetch the small 96x96 front sprite from the online PokéAPI.
+
+    This is the compact pixel-art sprite (``sprites.front_default``), not the
+    large official artwork returned by :func:`get_pokemon_sprite_image`. It is
+    the online equivalent of the assets downloaded into
+    ``assets/pokemon_thumbnails``, so the sidebar image-source switch can keep
+    both large images and thumbnails on the same backend.
+    """
+    name = name.strip().lower()
+    api_url = f"{SPRITE_API_BASE_URL}/pokemon/{name}"
+
+    headers = {
+        "User-Agent": "PokemonBattleSimulator/1.0 (sprite loader)",
+        "Accept": "application/json,image/*,*/*",
+    }
+
+    try:
+        response = requests.get(api_url, timeout=(5, 20), headers=headers)
+        response.raise_for_status()
+        data = response.json()
+    except (requests.Timeout, requests.RequestException, ValueError):
+        return None
+
+    sprite_url = (data.get("sprites") or {}).get("front_default")
+    if not sprite_url:
+        return None
+
+    try:
+        image_response = requests.get(sprite_url, timeout=(5, 25), headers=headers)
+        image_response.raise_for_status()
+        content_type = image_response.headers.get("Content-Type", "")
+        if not content_type.lower().startswith("image/"):
+            return None
+        return image_response.content or None
+    except requests.RequestException:
+        return None
+
 
 def _safe_get_json(url: str, timeout: int = 12) -> Optional[Dict]:
     """GET JSON with basic error handling."""
@@ -590,6 +628,7 @@ def get_pokemon_details(
     ability_choice: Optional[str] = None,
     selected_moves: Optional[List[str]] = None,
     stats_override: Optional[Dict[str, int]] = None,
+    nickname: Optional[str] = None,
 ) -> Optional[PokemonBattleData]:
     """Build battle-ready Pokémon data from live or cached profile data."""
     if pokemon_profile is None:
@@ -672,6 +711,9 @@ def get_pokemon_details(
         stats=stats,
         max_hp=max_hp,
         moves=parsed_moves,
+        nickname=(nickname.strip() if nickname else None),
+        nature=nature_style,
+        base_stats=dict(pokemon_profile.get("stats", {})),
         weight=int(pokemon_profile.get("weight", 0) or 0),
         sprite_url=sprite_url,
         status=None,

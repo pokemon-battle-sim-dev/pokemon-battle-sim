@@ -1,18 +1,29 @@
 """Pokémon selection, local Pokédex, and battle initialization screen."""
 
+import base64
+import io
 import random
+import uuid
+from copy import deepcopy
 from html import escape
 from typing import Dict, List, Optional
 
 import streamlit as st
+from PIL import Image
 
 from src.api import POKEAPI_BASE_URL, calculate_battle_stats, get_pokemon_details
 from src.damage import TYPE_CHART, SUPPORTED_POWERLESS_DAMAGE_MOVES
 from src.effects import ailment_application_chance
-from src.models import BattleState, Move
+from src.models import BattleState, Move, PokemonBattleData, reset_for_battle, title_name
 from src.ui.cache import get_pokedex_catalog
 from src.ui.layout import render_layout_selector
-from src.ui.sprites import get_local_sprite_bytes, render_sprite_gallery
+from src.ui.sortable import render_sortable
+from src.ui.sprites import (
+    get_local_sprite_path,
+    get_sprite_bytes,
+    get_thumbnail_bytes,
+    render_sprite_gallery,
+)
 
 
 BUILD_STYLES = ["均衡型", "物理强攻", "特殊强攻", "高速压制", "耐久防守", "异常控制"]
@@ -58,14 +69,7 @@ MOVE_TYPE_COLORS = {
     "rock": "#988044", "ghost": "#7564a8", "dragon": "#6256bd",
     "dark": "#5f5e68", "steel": "#7d8a9c", "fairy": "#c875a2",
 }
-
-
-def _choose_random_opponent(exclude_name: str, all_choices: List[str]) -> str:
-    """Choose a random opponent different from the player's Pokémon."""
-    candidates = [name for name in all_choices if name != exclude_name]
-    if not candidates:
-        raise ValueError("At least two Pokémon are required to start a battle.")
-    return random.choice(candidates)
+MOVE_CLASS_LABELS = {"physical": "物理", "special": "特殊", "status": "变化"}
 
 
 def _display_name(name: str) -> str:
@@ -601,11 +605,12 @@ def _render_pokemon_details(name: str, catalog: Dict) -> None:
 
     image_col, data_col = st.columns([1, 2])
     with image_col:
-        image_bytes = get_local_sprite_bytes(name)
+        image_bytes = get_sprite_bytes(name)
         if image_bytes:
             st.image(image_bytes, width=230, caption=_display_name(name))
         else:
-            # Respect the existing image-source switch if a local asset is absent.
+            # get_sprite_bytes already honors the sidebar source switch; if it
+            # still returned nothing, defer to the gallery for a final attempt.
             st.session_state["_sprite_gallery_names"] = (name,)
             render_sprite_gallery()
 
@@ -744,7 +749,7 @@ def _render_pokedex(catalog: Dict) -> None:
         profile = catalog["pokemon"][name]
         with grid[index % 4]:
             with st.container(border=True):
-                image_bytes = get_local_sprite_bytes(name)
+                image_bytes = get_sprite_bytes(name)
                 if image_bytes:
                     st.image(image_bytes, width=145)
                 else:
@@ -761,15 +766,98 @@ def _render_pokedex(catalog: Dict) -> None:
                     st.session_state["_pokedex_selected_name"] = name
                     st.rerun()
 
-@st.fragment
-def _render_battle_setup(catalog: Dict) -> None:
+def _clear_editing_state() -> None:
+    """Drop the active edit target so the editor starts as a fresh build.
+
+    Clears both the current ``_editing_source`` tuple and the legacy
+    ``_editing_pool_id`` key used by earlier builds.
+    """
+    st.session_state.pop("_editing_source", None)
+    st.session_state.pop("_editing_pool_id", None)
+
+
+def _current_editing_label() -> Optional[str]:
+    """Return the display name of the Pokémon being edited, or None for a new build.
+
+    If the target entry no longer exists (e.g. it was removed), the editing
+    state is cleared and None is returned.
+    """
+    source = st.session_state.get("_editing_source")
+    if not source:
+        return None
+    container, entry_id = source
+    entries = (
+        st.session_state.build_pool
+        if container == "pool"
+        else st.session_state.player_team
+    )
+    entry = next((e for e in entries if e["id"] == entry_id), None)
+    if entry is None:
+        _clear_editing_state()
+        return None
+    return title_name(entry["pokemon"])
+
+
+def _persist_built_pokemon(built: PokemonBattleData) -> str:
+    """Persist a built Pokémon, overwriting the active edit target if any.
+
+    Returns the toast message describing what happened. When an edit target is
+    set, the matching pool/team entry is replaced in place (keeping its id and,
+    for team entries, its ``source_id``) instead of appending a duplicate; if
+    that entry no longer exists, the build falls back to appending to the pool.
+    """
+    editing_source = st.session_state.get("_editing_source")
+    if not editing_source:
+        st.session_state.build_pool.append(
+            {"id": uuid.uuid4().hex, "pokemon": deepcopy(built)}
+        )
+        return f"已保存 {title_name(built)} 到构建池"
+
+    container, entry_id = editing_source
+    entries = (
+        st.session_state.build_pool
+        if container == "pool"
+        else st.session_state.player_team
+    )
+    for index, entry in enumerate(entries):
+        if entry["id"] == entry_id:
+            entries[index] = {**entry, "pokemon": deepcopy(built)}
+            break
+    else:
+        # The entry vanished (e.g. removed); fall back to appending to the pool.
+        st.session_state.build_pool.append(
+            {"id": uuid.uuid4().hex, "pokemon": deepcopy(built)}
+        )
+    _clear_editing_state()
+    return f"已更新 {title_name(built)}"
+
+
+def _render_pokemon_editor(catalog: Dict) -> None:
+    """Render the Pokémon builder as a dedicated editor window.
+
+    Reached from the "构建宝可梦" button in the build pool or the "编辑" action
+    on a pool/team card. The top-left back button abandons the in-progress
+    build; the bottom-right save button persists (or overwrites) it.
+    """
     choices = catalog["names"]
     if len(choices) < 2:
         st.error("没有读取到足够的宝可梦资料，请确认本地 PokéAPI 可访问后重试。")
         return
 
-    top_row = st.columns([3.25, 1])
-    with top_row[1]:
+    editing_label = _current_editing_label()
+
+    back_col, title_col, random_col = st.columns([1.4, 3.4, 1.6])
+    with back_col:
+        if st.button("← 返回", key="editor_back", use_container_width=True):
+            _clear_editing_state()
+            st.session_state["init_view"] = "开始对战"
+            st.rerun()
+    with title_col:
+        if editing_label:
+            st.markdown(f"#### ✏️ 正在编辑：{editing_label}")
+        else:
+            st.markdown("#### ✨ 构建新宝可梦")
+    with random_col:
         if st.button("🎲 一键随机", key="random_build", use_container_width=True):
             random_species = random.choice(choices)
             random_profile = catalog["pokemon"][random_species]
@@ -799,7 +887,7 @@ def _render_battle_setup(catalog: Dict) -> None:
                 st.session_state.get("_randomized_base_stats_by_species", {}).pop(random_species, None)
             st.session_state.pop("_player_stats_base_signature", None)
             st.session_state.pop("_player_stats_preview_signature", None)
-            st.rerun(scope="fragment")
+            st.rerun()
 
     notice = st.session_state.pop("_random_build_notice", None)
     if notice:
@@ -819,18 +907,17 @@ def _render_battle_setup(catalog: Dict) -> None:
 
     previous_mode = st.session_state.get("_builder_mode")
     previous_style = st.session_state.get("_builder_style", BUILD_STYLES[0])
-    with top_row[0]:
-        # The widget's value is owned entirely by ``player_species_widget`` in
-        # session state (synced above), so no ``index`` default is supplied.
-        # Passing ``index`` together with a session-state-backed ``key`` raises
-        # Streamlit's "created with a default value but also had its value set
-        # via the Session State API" warning.
-        player_species = st.selectbox(
-            "出战宝可梦",
-            choices,
-            format_func=_display_name,
-            key="player_species_widget",
-        )
+    # The widget's value is owned entirely by ``player_species_widget`` in
+    # session state (synced above), so no ``index`` default is supplied.
+    # Passing ``index`` together with a session-state-backed ``key`` raises
+    # Streamlit's "created with a default value but also had its value set
+    # via the Session State API" warning.
+    player_species = st.selectbox(
+        "出战宝可梦",
+        choices,
+        format_func=_display_name,
+        key="player_species_widget",
+    )
     st.session_state["selected_species"] = player_species
     profile = catalog["pokemon"][player_species]
     left, right = st.columns([1.15, 1])
@@ -935,12 +1022,18 @@ def _render_battle_setup(catalog: Dict) -> None:
 
         image_col, name_col = st.columns([0.7, 1.3])
         with image_col:
-            image_bytes = get_local_sprite_bytes(player_species)
+            image_bytes = get_sprite_bytes(player_species)
             if image_bytes:
                 st.image(image_bytes, width=92)
         with name_col:
             st.markdown(f"**{_display_name(player_species)}**")
             st.caption(" / ".join(t.title() for t in profile["types"]))
+
+        nickname = st.text_input(
+            "昵称（自定义名字）",
+            key="player_nickname",
+            placeholder="留空则使用物种名",
+        )
 
         available_abilities = profile.get("abilities", ["unknown"])
         hidden_abilities = set(profile.get("hidden_abilities", []))
@@ -988,15 +1081,17 @@ def _render_battle_setup(catalog: Dict) -> None:
         custom_budget = sum(profile["stats"].values())
         custom_total = sum(player_stats.values())
         stats_valid = nature_style != "custom" or custom_total <= custom_budget
+        save_disabled = not selected_moves or len(selected_moves) > 4 or not stats_valid
+        editing_source = st.session_state.get("_editing_source")
+        save_label = "💾 更新配置" if editing_source else "➕ 保存到构建池"
         if st.button(
-            "开始对战  →",
+            save_label,
             type="primary",
-            key="start_battle",
-            disabled=not selected_moves or len(selected_moves) > 4 or not stats_valid,
+            key="save_to_pool",
+            disabled=save_disabled,
             use_container_width=True,
         ):
-            opponent_species = _choose_random_opponent(player_species, choices)
-            player = get_pokemon_details(
+            built = get_pokemon_details(
                 player_species,
                 randomize_ivs=randomize_ivs,
                 nature_style=nature_style,
@@ -1005,38 +1100,431 @@ def _render_battle_setup(catalog: Dict) -> None:
                 ability_choice=ability,
                 selected_moves=selected_moves,
                 stats_override=player_stats,
+                nickname=(nickname or "").strip(),
             )
-            opponent = get_pokemon_details(
-                opponent_species,
-                randomize_ivs=True,
-                nature_style="neutral",
-                pokemon_profile=catalog["pokemon"][opponent_species],
-                move_catalog=catalog["moves"],
-            )
+            if built is None:
+                st.error("无法从缓存建立宝可梦资料，请重新加载图鉴缓存后再试。")
+            else:
+                st.toast(_persist_built_pokemon(built), icon="✅")
+                st.session_state["init_view"] = "开始对战"
+                st.rerun()
 
-            if player is None or opponent is None:
-                st.error("无法从缓存建立战斗资料，请重新加载图鉴缓存后再试。")
-                return
 
-            st.session_state.player = player
-            st.session_state.opponent = opponent
-            st.session_state["battle_selected_move"] = player.moves[0].name
-            st.session_state.battle_state = BattleState(
-                player_hp=player.max_hp,
-                opponent_hp=opponent.max_hp,
-                turn_count=1,
-                winner=None,
+@st.cache_data(show_spinner=False, max_entries=1024)
+def _sprite_data_uri(name: str) -> Optional[str]:
+    """Return a base64 PNG data URI for a Pokémon's thumbnail sprite.
+
+    The build pool and party render every entry through a custom component, so
+    each sprite must be small enough to keep the component payload compact.
+    ``get_thumbnail_bytes`` honors the sidebar image-source switch: it reads the
+    pre-downloaded 96x96 front sprites in assets/pokemon_thumbnails for the
+    local source, or fetches the online PokéAPI front sprite for the online
+    source. Each is only a few hundred bytes, so the payload stays small.
+
+    If a thumbnail is unavailable, fall back to downscaling the local full
+    artwork so the UI still renders instead of leaving a blank slot.
+    """
+    data = get_thumbnail_bytes(name)
+    if data is None:
+        path = get_local_sprite_path(name)
+        if path is None:
+            return None
+        try:
+            with Image.open(path) as image:
+                image = image.convert("RGBA")
+                image.thumbnail((48, 48), Image.LANCZOS)
+                buffer = io.BytesIO()
+                image.save(buffer, format="PNG")
+                data = buffer.getvalue()
+        except (OSError, ValueError):
+            return None
+    if not data:
+        return None
+    return "data:image/png;base64," + base64.b64encode(data).decode("ascii")
+
+
+def _pokemon_sortable_item(
+    pokemon: PokemonBattleData,
+    entry_id: str,
+    actions: Optional[List[Dict[str, str]]] = None,
+) -> Dict:
+    """Build one sortable row for a pool/team Pokémon entry."""
+    return {
+        "id": entry_id,
+        "title": title_name(pokemon),
+        "subtitle": f"{pokemon.name.replace('-', ' ').title()} · Lv.{pokemon.level}",
+        "badges": [
+            {"label": type_name.title(), "color": MOVE_TYPE_COLORS.get(type_name, "#77839a")}
+            for type_name in pokemon.types
+        ],
+        "sprite": _sprite_data_uri(pokemon.name),
+        "actions": actions or [],
+        "details": _pokemon_details_for_tooltip(pokemon),
+    }
+
+
+# Ordered six-stat display used by the hover tooltip (PokéAPI key -> Chinese label).
+_TOOLTIP_STAT_ORDER = [
+    ("hp", "HP"),
+    ("attack", "攻击"),
+    ("defense", "防御"),
+    ("special-attack", "特攻"),
+    ("special-defense", "特防"),
+    ("speed", "速度"),
+]
+
+
+def _pokemon_details_for_tooltip(pokemon: PokemonBattleData) -> Dict:
+    """Build the hover-details payload shown on a pool/team Pokémon card.
+
+    Exposes the configured ability, nature, base stats, battle stats, and the
+    equipped moves so the sortable component can render them as a tooltip.
+    """
+    base = pokemon.base_stats or {}
+    battle = {
+        "hp": pokemon.stats.hp,
+        "attack": pokemon.stats.attack,
+        "defense": pokemon.stats.defense,
+        "special-attack": pokemon.stats.sp_attack,
+        "special-defense": pokemon.stats.sp_defense,
+        "speed": pokemon.stats.speed,
+    }
+    base_values = [
+        {"label": label, "value": int(base.get(key, 0))}
+        for key, label in _TOOLTIP_STAT_ORDER
+    ]
+    battle_values = [
+        {"label": label, "value": battle[key]}
+        for key, label in _TOOLTIP_STAT_ORDER
+    ]
+    nature_label = NATURE_LABELS.get(pokemon.nature, pokemon.nature or "均衡")
+    moves = [
+        {
+            "name": _display_name(mv.name),
+            "type": mv.move_type.title(),
+            "cls": MOVE_CLASS_LABELS.get(mv.damage_class, mv.damage_class),
+            "power": str(mv.power) if mv.power else "—",
+            "accuracy": f"{mv.accuracy}%" if mv.accuracy is not None else "—",
+            "color": MOVE_TYPE_COLORS.get(mv.move_type, "#77839a"),
+        }
+        for mv in pokemon.moves
+    ]
+    return {
+        "ability": _display_name(pokemon.ability),
+        "nature": nature_label,
+        "base": base_values,
+        "battle": battle_values,
+        "moves": moves,
+    }
+
+
+def _invert_nature_stats(stats: Dict[str, int], nature_style: str) -> Dict[str, int]:
+    """Recover the pre-nature base stats from final battle stats.
+
+    ``calculate_battle_stats`` applies a nature by moving ``amount = max(1,
+    int(boosted * 0.1))`` points from the reduced stat to the boosted stat. This
+    inverts that exactly so a saved build can be loaded back into the builder
+    without its stat total drifting.
+    """
+    result = dict(stats)
+    pairs = {
+        "offense (+Atk, -Def)": ("attack", "defense"),
+        "defense (+Def, -SpA)": ("defense", "special-attack"),
+        "speed (+Spe, -SpD)": ("speed", "special-defense"),
+        "special (+SpA, -Atk)": ("special-attack", "attack"),
+    }
+    pair = pairs.get(nature_style)
+    if not pair:
+        return result
+    boosted, reduced = pair
+    final_boosted = int(result.get(boosted, 0))
+    final_reduced = int(result.get(reduced, 0))
+    for amount in range(1, 64):
+        base_boosted = final_boosted - amount
+        if base_boosted <= 0:
+            break
+        if max(1, int(base_boosted * 0.1)) == amount:
+            result[boosted] = base_boosted
+            result[reduced] = final_reduced + amount
+            break
+    return result
+
+
+def _load_pokemon_for_editing(pokemon: PokemonBattleData) -> None:
+    """Pre-populate the builder session state from a saved Pokémon.
+
+    Restores species, moves, ability, nature, nickname, and the exact stat
+    spread so the player can tweak the build and re-save it. For preset natures
+    the final battle stats are inverted back to their base distribution; for a
+    custom nature the final stats are written straight into the custom sliders.
+    """
+    species = pokemon.name
+    st.session_state["selected_species"] = species
+    st.session_state["player_species_widget"] = species
+    # Keep the builder from treating this as a species change and wiping the
+    # restored move list.
+    st.session_state["_builder_species"] = species
+    st.session_state["_builder_mode"] = st.session_state.get("build_mode", BUILD_MODE_GUIDED)
+    st.session_state["_builder_style"] = st.session_state.get("build_style", BUILD_STYLES[0])
+
+    st.session_state["player_moves"] = [mv.name for mv in pokemon.moves]
+    st.session_state["player_ability"] = pokemon.ability
+    st.session_state["nature_style"] = pokemon.nature
+    st.session_state["player_nickname"] = pokemon.nickname or ""
+    st.session_state["randomize_ivs"] = False
+
+    final_stats = _stats_to_mapping(pokemon.stats)
+    if pokemon.nature == "custom":
+        st.session_state.setdefault("_custom_stats_by_species", {})[species] = dict(final_stats)
+        for stat_key, _ in STAT_FIELDS:
+            st.session_state[f"custom_stat_{species}_{stat_key}"] = int(final_stats.get(stat_key, 0))
+    else:
+        base = _invert_nature_stats(final_stats, pokemon.nature)
+        st.session_state.setdefault("_randomized_base_stats_by_species", {})[species] = base
+
+    # Force the stat preview to recompute from the restored base rather than a
+    # stale cached value.
+    st.session_state.pop("_player_stats_base_signature", None)
+    st.session_state.pop("_player_stats_preview_signature", None)
+    st.session_state["init_view"] = "构建宝可梦"
+
+
+def _reorder_entries(entries: List[Dict], id_order: List[str]) -> List[Dict]:
+    """Reorder entries to match ``id_order``, dropping unknown ids."""
+    by_id = {entry["id"]: entry for entry in entries}
+    return [by_id[item_id] for item_id in id_order if item_id in by_id]
+
+
+def _team_size_of() -> int:
+    """Return the current team-size selection clamped to 1..6."""
+    return max(1, min(6, int(st.session_state.get("team_size", 1))))
+
+
+def _render_team_size_selector() -> None:
+    """Let the player choose how many Pokémon make up their party."""
+    st.session_state["team_size"] = st.select_slider(
+        "队伍宝可梦数量（敌方队伍将随机生成相同数量的宝可梦）",
+        options=list(range(1, 7)),
+        value=_team_size_of(),
+        key="team_size_slider",
+    )
+    # If the party was already larger than the newly chosen size, drop the tail.
+    team = st.session_state.player_team
+    if len(team) > st.session_state["team_size"]:
+        st.session_state.player_team = team[: st.session_state["team_size"]]
+
+
+def _render_team_composer(catalog: Dict) -> None:
+    """Render the build pool, the active party, and the start-battle action."""
+    team_size = _team_size_of()
+    pool = st.session_state.build_pool
+    team = st.session_state.player_team
+
+    st.divider()
+    st.subheader("队伍构筑")
+    st.caption(
+        f"从左侧「构建保存池」把宝可梦加入队伍，队伍最多 {team_size} 只。"
+        "拖动卡片可调整顺序（出战顺序）。"
+    )
+
+    pool_col, team_col = st.columns(2)
+
+    # --- Build pool ---------------------------------------------------------
+    with pool_col:
+        st.markdown(f"### 📦 构建保存池 · {len(pool)} 只")
+        if st.button(
+            "➕ 构建宝可梦",
+            key="new_build",
+            type="primary",
+            use_container_width=True,
+        ):
+            _clear_editing_state()
+            st.session_state["init_view"] = "构建宝可梦"
+            st.rerun()
+        pool_items = [
+            _pokemon_sortable_item(
+                entry["pokemon"],
+                entry["id"],
+                actions=[
+                    {"key": "add_to_team", "label": "加入队伍", "cls": "primary"},
+                    {"key": "edit", "label": "编辑", "cls": ""},
+                    {"key": "remove_pool", "label": "移除", "cls": "danger"},
+                ],
             )
-            st.session_state.battle_log = [
-                f"A wild {opponent.name.title()} appeared!"
-            ]
-            st.session_state.last_turn_summary = []
-            st.session_state.screen = "battle"
-            st.session_state["_sprite_gallery_names"] = (
-                player.name.lower(),
-                opponent.name.lower(),
+            for entry in pool
+        ]
+        pool_event = render_sortable(pool_items, key="build_pool_sort")
+        if pool_event:
+            action = pool_event.get("action")
+            entry_id = str(pool_event.get("id") or "")
+            if action == "reorder":
+                st.session_state.build_pool = _reorder_entries(
+                    pool, [str(i) for i in pool_event.get("order", [])]
+                )
+            elif action == "add_to_team":
+                if len(team) >= team_size:
+                    st.toast(f"队伍已满（{team_size} 只）", icon="⚠️")
+                else:
+                    source = next((e for e in pool if e["id"] == entry_id), None)
+                    if source is None:
+                        st.toast("该宝可梦已不在构建池中", icon="⚠️")
+                    elif any(t.get("source_id") == entry_id for t in team):
+                        st.toast("这只宝可梦已在队伍中", icon="⚠️")
+                    else:
+                        team.append(
+                            {
+                                "id": uuid.uuid4().hex,
+                                "source_id": entry_id,
+                                "pokemon": deepcopy(source["pokemon"]),
+                            }
+                        )
+                        st.toast(f"已将 {title_name(source['pokemon'])} 加入队伍", icon="✅")
+            elif action == "edit":
+                source = next((e for e in pool if e["id"] == entry_id), None)
+                if source is None:
+                    st.toast("该宝可梦已不在构建池中", icon="⚠️")
+                else:
+                    _load_pokemon_for_editing(source["pokemon"])
+                    st.session_state["_editing_source"] = ("pool", entry_id)
+                    st.toast(f"已载入 {title_name(source['pokemon'])} 进行编辑", icon="✏️")
+            elif action == "remove_pool":
+                st.session_state.build_pool = [e for e in pool if e["id"] != entry_id]
+            st.session_state[f"_sortable_rev_build_pool_sort"] = (
+                int(st.session_state.get("_sortable_rev_build_pool_sort", 0)) + 1
             )
             st.rerun()
+
+        if not pool:
+            st.caption("还没有保存的宝可梦。点击上方「构建宝可梦」开始配置。")
+
+    # --- Active team ---------------------------------------------------------
+    with team_col:
+        st.markdown(f"### ⚔️ 我的队伍 · {len(team)}/{team_size}")
+        team_items = [
+            _pokemon_sortable_item(
+                entry["pokemon"],
+                entry["id"],
+                actions=[
+                    {"key": "edit", "label": "编辑", "cls": ""},
+                    {"key": "remove_team", "label": "移出队伍", "cls": "danger"},
+                ],
+            )
+            for entry in team
+        ]
+        team_event = render_sortable(team_items, key="player_team_sort")
+        if team_event:
+            action = team_event.get("action")
+            entry_id = str(team_event.get("id") or "")
+            if action == "reorder":
+                st.session_state.player_team = _reorder_entries(
+                    team, [str(i) for i in team_event.get("order", [])]
+                )
+            elif action == "edit":
+                source = next((e for e in team if e["id"] == entry_id), None)
+                if source is None:
+                    st.toast("该宝可梦已不在队伍中", icon="⚠️")
+                else:
+                    _load_pokemon_for_editing(source["pokemon"])
+                    st.session_state["_editing_source"] = ("team", entry_id)
+                    st.toast(f"已载入 {title_name(source['pokemon'])} 进行编辑", icon="✏️")
+            elif action == "remove_team":
+                st.session_state.player_team = [e for e in team if e["id"] != entry_id]
+            st.session_state[f"_sortable_rev_player_team_sort"] = (
+                int(st.session_state.get("_sortable_rev_player_team_sort", 0)) + 1
+            )
+            st.rerun()
+
+        if not team:
+            st.caption("队伍还是空的。从构建池中加入宝可梦开始组建。")
+        elif len(team) < team_size:
+            st.caption(f"还差 {team_size - len(team)} 只即可开始对战。")
+
+    # --- Start battle --------------------------------------------------------
+    st.markdown("")
+    start_col, hint_col = st.columns([1, 1.6])
+    with start_col:
+        can_start = len(team) == team_size and team_size >= 1
+        if st.button(
+            "开始对战  →",
+            type="primary",
+            key="start_team_battle",
+            disabled=not can_start,
+            use_container_width=True,
+        ):
+            _start_team_battle(catalog, team)
+    with hint_col:
+        if not can_start:
+            st.caption(f"需要队伍凑满 {team_size} 只宝可梦才能开始对战。")
+
+
+def _start_team_battle(catalog: Dict, team: List[Dict]) -> None:
+    """Build the opponent party (same size as the player's) and enter battle."""
+    if not team:
+        return
+
+    # Avoid duplicating the player's active species in the opponent party.
+    player_species = {entry["pokemon"].name for entry in team}
+    opponent_pool = [name for name in catalog["names"] if name not in player_species]
+    if not opponent_pool:
+        opponent_pool = list(catalog["names"])
+
+    opponent_team: List[Dict] = []
+    used_species: List[str] = []
+    for _ in team:
+        species = random.choice([n for n in opponent_pool if n not in used_species] or opponent_pool)
+        used_species.append(species)
+        opponent = get_pokemon_details(
+            species,
+            randomize_ivs=True,
+            nature_style="neutral",
+            pokemon_profile=catalog["pokemon"][species],
+            move_catalog=catalog["moves"],
+        )
+        if opponent is None:
+            continue
+        opponent_team.append({"id": uuid.uuid4().hex, "pokemon": opponent})
+
+    if not opponent_team:
+        st.error("无法生成敌对队伍，请重新加载图鉴缓存后再试。")
+        return
+
+    # Reset any in-battle mutation left over from a previous battle so the same
+    # party can be reused with full PP and a clean status.
+    player_team = [
+        {"id": entry["id"], "source_id": entry.get("source_id"),
+         "pokemon": reset_for_battle(entry["pokemon"])}
+        for entry in st.session_state.player_team
+    ]
+    player_active = player_team[0]["pokemon"]
+    opponent_active = opponent_team[0]["pokemon"]
+
+    st.session_state.player_team = player_team
+    st.session_state.opponent_team = opponent_team
+    st.session_state.player_team_hps = [p["pokemon"].max_hp for p in player_team]
+    st.session_state.opponent_team_hps = [p["pokemon"].max_hp for p in opponent_team]
+
+    st.session_state.player = player_active
+    st.session_state.opponent = opponent_active
+    st.session_state["battle_selected_move"] = player_active.moves[0].name
+    st.session_state.battle_state = BattleState(
+        player_hp=player_active.max_hp,
+        opponent_hp=opponent_active.max_hp,
+        turn_count=1,
+        winner=None,
+        player_idx=0,
+        opponent_idx=0,
+    )
+    st.session_state.battle_log = [
+        f"Go! {title_name(player_active)}!",
+        f"Your opponent sent out {title_name(opponent_active)}!",
+    ]
+    st.session_state.last_turn_summary = []
+    st.session_state.screen = "battle"
+    st.session_state["_sprite_gallery_names"] = (
+        player_active.name.lower(),
+        opponent_active.name.lower(),
+    )
+    st.rerun()
 
 
 def render_init_screen() -> None:
@@ -1090,6 +1578,8 @@ def render_init_screen() -> None:
             type="secondary",
             use_container_width=True,
         ):
+            if current_view == "构建宝可梦":
+                _clear_editing_state()
             st.session_state["init_view"] = (
                 "开始对战" if current_view == "宝可梦图鉴" else "宝可梦图鉴"
             )
@@ -1098,5 +1588,8 @@ def render_init_screen() -> None:
     view = st.session_state.get("init_view", "开始对战")
     if view == "宝可梦图鉴":
         _render_pokedex(catalog)
+    elif view == "构建宝可梦":
+        _render_pokemon_editor(catalog)
     else:
-        _render_battle_setup(catalog)
+        _render_team_size_selector()
+        _render_team_composer(catalog)
