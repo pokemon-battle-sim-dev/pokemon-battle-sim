@@ -42,6 +42,33 @@ class Move:
     is_charge_move: bool = False
     accuracy_per_hit: bool = False
     priority: int = 0
+    # PokéAPI's ``meta.category`` (e.g. "damage", "force-switch", "unique").
+    # Kept for reference/classification, but battle switch behaviour is decided
+    # by the explicit effect mapping in ``src/battle.py`` — PokéAPI's category
+    # cannot fully express moves such as Dragon Tail (category "damage" but with
+    # a damage-then-force-switch effect).
+    meta_category: Optional[str] = None
+
+
+@dataclass
+class TransformSnapshot:
+    """The Pokémon's original battle attributes, saved the moment it transforms.
+
+    Transform overwrites several battle-relevant fields (types, ability, stats,
+    base stats, weight, moves and stat stages) with copies of the target's.
+    Those copied values are strictly temporary and must never leak back into the
+    Pokémon's base data, so the originals are snapshotted here and restored when
+    the Pokémon switches out. HP (current and max), level, held item, nickname
+    and permanent status are intentionally absent — they are never copied by
+    Transform and therefore need no restoration.
+    """
+    types: List[str]
+    ability: str
+    stats: "Stats"
+    base_stats: Optional[Dict[str, int]]
+    weight: int
+    moves: List["Move"]
+    stat_stages: Dict[str, int]
 
 
 @dataclass
@@ -82,6 +109,26 @@ class PokemonBattleData:
         "evasion": 0,
     })
     transformed_into: Optional[str] = None
+    # Snapshot of the pre-Transform data, restored when the Pokémon switches out.
+    transform_snapshot: Optional["TransformSnapshot"] = None
+    # --- Boss / special battle-entity attributes. ---------------------------
+    # These belong to the battle entity (a Boss, a Dynamaxed or Terastallized
+    # Pokémon), not to the Pokémon's base form. Transform / Imposter must never
+    # copy any of them: they are intentionally left out of the transform copy.
+    is_boss: bool = False
+    boss_hp_multiplier: float = 1.0
+    boss_damage_multiplier: float = 1.0
+    boss_phase: Optional[str] = None
+    boss_action_script: Optional[str] = None
+    boss_shield_hp: int = 0
+    boss_turn_timer: int = 0
+    dynamax: bool = False
+    gigantamax: bool = False
+    gigantamax_factor: bool = False
+    terastallized: bool = False
+    tera_type: Optional[str] = None
+    # Species name shown while under Illusion; non-None means Illusion is active.
+    illusion_disguise: Optional[str] = None
     charging_move: Optional[str] = None
     charged: bool = False
     charged_turns: int = 0
@@ -185,5 +232,6 @@ def reset_for_battle(pokemon: "PokemonBattleData") -> "PokemonBattleData":
     fresh.battle_effects = {}
     fresh.side_conditions = {}
     fresh.transformed_into = None
+    fresh.transform_snapshot = None
     fresh.reserves = []
     return fresh

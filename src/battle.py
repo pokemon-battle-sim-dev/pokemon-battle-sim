@@ -20,6 +20,26 @@ from src.damage import (
     stage_multiplier,
     type_effectiveness,
 )
+from src.battle_events import (
+    BATTLE_END,
+    DAMAGE,
+    FAINT,
+    FIELD_CHANGE,
+    HEAL,
+    ITEM_EFFECT,
+    MOVE_FAILED,
+    MOVE_HIT,
+    MOVE_MISS,
+    MOVE_START,
+    STATUS_DAMAGE,
+    STAT_CHANGE,
+    STATUS_APPLY,
+    SWITCH_IN,
+    SWITCH_OUT,
+    WEATHER_CHANGE,
+    _record,
+    _side_of,
+)
 from src.effects import (
     accuracy_check,
     apply_stat_changes,
@@ -27,7 +47,14 @@ from src.effects import (
     end_of_turn_status_damage,
     maybe_apply_ailment,
 )
-from src.models import BattleState, Move, PokemonBattleData, ReservePokemon, Stats
+from src.models import (
+    BattleState,
+    Move,
+    PokemonBattleData,
+    ReservePokemon,
+    Stats,
+    TransformSnapshot,
+)
 
 
 CHARGE_TURN_STAT_MOVES = {"meteor-beam", "skull-bash"}
@@ -85,6 +112,64 @@ SOUND_MOVES = {
     "snarl", "snore", "sparkling-aria", "supersonic", "uproar",
 }
 
+# Sound-based moves that target the defender (and are therefore blocked by the
+# Soundproof ability). Self-/team-targeting sound moves such as Howl, Heal Bell
+# and Clangorous Soul are excluded because Soundproof only grants immunity to
+# sound moves that hit the Pokémon with the ability.
+SOUNDPROOF_BLOCKED_MOVES = SOUND_MOVES - {
+    "clangorous-soul", "clangorous-soulblaze", "heal-bell", "howl",
+}
+
+# ---------------------------------------------------------------------------
+# Switching / phazing
+# ---------------------------------------------------------------------------
+# PokéAPI's ``meta.category`` cannot fully express switch behaviour: Dragon Tail
+# and Circle Throw are classified "damage" yet force the target out after the
+# hit, and U-turn / Volt Switch / Flip Turn are "damage" yet switch the user.
+# This name-keyed mapping is the single source of truth for switch effects; the
+# move's power/accuracy/priority still come from the local PokéAPI data.
+FORCE_TARGET_SWITCH_MOVES = {"roar", "whirlwind"}
+DAMAGE_THEN_FORCE_SWITCH_MOVES = {"dragon-tail", "circle-throw"}
+DAMAGE_THEN_SWITCH_USER_MOVES = {"u-turn", "volt-switch", "flip-turn"}
+STATUS_THEN_SWITCH_USER_MOVES = {"parting-shot"}
+BATON_PASS_MOVE = "baton-pass"
+
+# Reasons a Pokémon leaves the field, used by the unified switch path.
+SWITCH_MANUAL = "manual"
+SWITCH_FORCED = "forced"
+SWITCH_PIVOT = "pivot"
+SWITCH_BATON_PASS = "baton-pass"
+
+# Volatile conditions Baton Pass carries over to the replacement (stat stages
+# are always passed). Permanent status (burn/poison/etc.) is intentionally
+# excluded. See Bulbapedia "Baton Pass" for the transferable set.
+BATON_PASS_TRANSFERABLE_VOLATILES = {
+    "aqua-ring", "confusion", "curse", "embargo", "escape-prevention",
+    "heal-block", "ingrain", "leech-seed", "lock-on", "magnet-rise",
+    "perish-song", "power-trick", "substitute", "taunt", "telekinesis",
+    "torment",
+}
+
+# ---------------------------------------------------------------------------
+# Metronome
+# ---------------------------------------------------------------------------
+# Moves Metronome may never call, per the local PokéAPI effect text. This is a
+# name-keyed set (English slugs); "moves the user already knows are not
+# eligible" is enforced separately by filtering against the user's moveset.
+METRONOME_EXCLUDED_MOVES = {
+    "assist", "chatter", "copycat", "counter", "covet", "destiny-bond",
+    "detect", "endure", "feint", "focus-punch", "follow-me", "helping-hand",
+    "me-first", "metronome", "mimic", "mirror-coat", "mirror-move", "protect",
+    "quick-guard", "sketch", "sleep-talk", "snatch", "struggle", "switcheroo",
+    "thief", "trick", "wide-guard",
+}
+
+# Injectable full move catalog (move name -> Move) used to build Metronome's
+# random pool. The UI layer sets this from the local PokéAPI when a battle
+# starts; tests inject a small fixed catalog. When unset, Metronome fails
+# gracefully instead of fabricating move data.
+_metronome_move_catalog: dict[str, Move] | None = None
+
 
 def _item_is_active(pokemon: PokemonBattleData) -> bool:
     return bool(
@@ -126,6 +211,13 @@ def _consume_berry(pokemon: PokemonBattleData, current_hp: int) -> Tuple[int, Li
         logs.append(f"{pokemon.name.title()} snapped out of confusion with its berry.")
     if not logs:
         logs.append(f"{pokemon.name.title()} ate its {berry.replace('-', ' ')}.")
+    _record(
+        ITEM_EFFECT,
+        actor=_side_of(pokemon),
+        status=berry,
+        amount=healing or None,
+        text=logs[0],
+    )
     return current_hp, logs, True
 
 
@@ -138,17 +230,32 @@ def _apply_entry_hazards(pokemon: PokemonBattleData, current_hp: int) -> Tuple[i
         fraction = {1: 1 / 8, 2: 1 / 6, 3: 1 / 4}[min(3, spikes)]
         damage = min(current_hp, max(1, int(pokemon.max_hp * fraction)))
         current_hp -= damage
+        _record(
+            DAMAGE,
+            actor=_side_of(pokemon),
+            target=_side_of(pokemon),
+            amount=damage,
+            hp_updates={_side_of(pokemon): current_hp} if _side_of(pokemon) else None,
+        )
         logs.append(f"{pokemon.name.title()} took {damage} damage from Spikes.")
 
     if current_hp > 0 and conditions.get("stealth-rock"):
         effectiveness = type_effectiveness("rock", pokemon.types)
         damage = min(current_hp, max(1, int(pokemon.max_hp / 8 * effectiveness)))
         current_hp -= damage
+        _record(
+            DAMAGE,
+            actor=_side_of(pokemon),
+            target=_side_of(pokemon),
+            amount=damage,
+            hp_updates={_side_of(pokemon): current_hp} if _side_of(pokemon) else None,
+        )
         logs.append(f"{pokemon.name.title()} took {damage} damage from Stealth Rock.")
 
     if current_hp > 0 and conditions.get("sticky-web") and _is_grounded(pokemon):
         old = pokemon.stat_stages["speed"]
         pokemon.stat_stages["speed"] = max(-6, old - 1)
+        _record(STAT_CHANGE, actor=_side_of(pokemon), target=_side_of(pokemon), stat="speed", delta=-1)
         logs.append(f"{pokemon.name.title()}'s Speed fell upon entering Sticky Web.")
 
     toxic_spikes = int(conditions.get("toxic-spikes", 0) or 0)
@@ -158,14 +265,124 @@ def _apply_entry_hazards(pokemon: PokemonBattleData, current_hp: int) -> Tuple[i
             logs.append(f"{pokemon.name.title()} absorbed the Toxic Spikes.")
         elif not any(type_name in pokemon.types for type_name in ("poison", "steel")) and pokemon.status is None:
             pokemon.status = "poison"
+            _record(STATUS_APPLY, actor=_side_of(pokemon), target=_side_of(pokemon), status="poison")
             logs.append(f"{pokemon.name.title()} was poisoned by Toxic Spikes.")
     return current_hp, logs
+
+
+def _reset_on_switch_out(pokemon: PokemonBattleData) -> None:
+    """Clear battle-transient state when a Pokémon is benched.
+
+    If the Pokémon transformed (Transform / Imposter), its copied species data
+    is reverted to the original snapshot first. Reverting only restores the
+    copied attributes — current HP (tracked outside this object), permanent
+    status, held item and any damage taken are preserved, and a fainted Pokémon
+    is not revived. Stat stages return to zero and volatile statuses are
+    removed, matching the core games. Persistent state — species, base stats,
+    ability, permanent status condition, moves/PP and held item — is preserved
+    so the benched Pokémon is clean when it later returns.
+    """
+    _restore_transform(pokemon)
+    pokemon.stat_stages = {key: 0 for key in pokemon.stat_stages}
+    pokemon.volatile_statuses = {}
+    pokemon.substitute_hp = 0
+    pokemon.stockpile_count = 0
+    pokemon.stockpile_stat_boosts = {}
+    pokemon.charging_move = None
+    pokemon.charged = False
+    pokemon.charged_turns = 0
+    pokemon.consecutive_move = None
+    pokemon.consecutive_move_count = 0
+    pokemon.bide_turns = 0
+    pokemon.bide_damage = 0
+    pokemon.last_damage_taken = 0
+    pokemon.last_damage_class = None
+    pokemon.encored_move = None
+    pokemon.encore_turns = 0
+    pokemon.disabled_moves = {}
+    pokemon.original_ability = None
+    pokemon.last_move_received_type = None
+    pokemon.selected_move = None
+    pokemon.last_used_move = None
+    pokemon.acted_this_turn = False
+    pokemon.last_move_failed = False
+    pokemon.stat_lowered_this_turn = False
+    pokemon.turns_active = 0
+
+
+def _try_imposter(ditto: PokemonBattleData, opponent: PokemonBattleData | None) -> List[str]:
+    """Attempt an Imposter auto-transform when ``ditto`` enters battle.
+
+    Imposter only fires on entry. It stays in the original form (silently) if
+    there is no opponent, the opponent is disguised by Illusion, or any of the
+    regular Transform restrictions apply. Because the ability is evaluated fresh
+    each time the Pokémon switches in, re-entry triggers it again.
+    """
+    if opponent is None:
+        return []
+    if getattr(opponent, "illusion_disguise", None):
+        return []
+    if _transform_target_blocked(opponent):
+        return []
+    return _transform(ditto, opponent)
+
+
+def _apply_entry_abilities(
+    incoming: PokemonBattleData,
+    opponent: PokemonBattleData,
+) -> List[str]:
+    """Trigger the incoming Pokémon's entry ability (called after it switches in).
+
+    Only abilities with an immediate on-entry effect are handled. Intimidate and
+    Imposter are the representative cases; additional entry abilities can be
+    added here. The hook is kept separate so the switch path stays readable and
+    extensible.
+    """
+    logs: List[str] = []
+    ability = (incoming.ability or "").lower()
+    if ability == "intimidate":
+        logs.extend(
+            _custom_stat_changes(
+                incoming,
+                opponent,
+                Move(
+                    name="intimidate", power=0, accuracy=100, pp=10, current_pp=10,
+                    move_type="normal", damage_class="status", effect_chance=100,
+                ),
+                {"attack": -1},
+                "target",
+            )
+        )
+    elif ability == "imposter":
+        logs.extend(_try_imposter(incoming, opponent))
+    return logs
+
+
+def _switch_block_reason(pokemon: PokemonBattleData, *, reason: str) -> str | None:
+    """Return a human-readable reason the Pokémon cannot switch, or None.
+
+    Trapping (Mean Look / Block / etc.) and Fairy Lock prevent every kind of
+    switch. Suction Cups only blocks being forced out (phazing), while Ingrain
+    roots the Pokémon in place and blocks both forced and voluntary switches.
+    """
+    if pokemon.volatile_statuses.get("escape-prevention", 0) > 0:
+        return "trapped and cannot switch"
+    if pokemon.volatile_statuses.get("fairy-lock", 0) > 0:
+        return "prevented from switching by Fairy Lock"
+    if reason == SWITCH_FORCED and (pokemon.ability or "").lower() == "suction-cups":
+        return "anchored by Suction Cups"
+    if pokemon.volatile_statuses.get("ingrain", 0) > 0:
+        return "rooted by Ingrain"
+    return None
 
 
 def _switch_active(
     active: PokemonBattleData,
     current_hp: int,
     reserve_index: int,
+    *,
+    reason: str = SWITCH_MANUAL,
+    opponent: PokemonBattleData | None = None,
 ) -> Tuple[int, List[str]]:
     """Exchange active and reserve data while retaining object identity."""
     if not 0 <= reserve_index < len(active.reserves):
@@ -174,8 +391,10 @@ def _switch_active(
     if selected.current_hp <= 0:
         return current_hp, ["But the selected reserve Pokémon has fainted."]
 
+    outgoing_name = active.name
     outgoing = deepcopy(active)
     outgoing.reserves = []
+    _reset_on_switch_out(outgoing)
     incoming = deepcopy(selected.pokemon)
     incoming.reserves = []
     side_conditions = active.side_conditions
@@ -192,24 +411,43 @@ def _switch_active(
     ] + [ReservePokemon(outgoing, current_hp)]
     active.side_conditions = side_conditions
     active.battle_effects = battle_effects
+    _record(SWITCH_OUT, actor=_side_of(active), text=f"Come back, {outgoing_name.replace('-', ' ').title()}!")
     logs = [f"{active.name.title()} entered the battle!"]
     incoming_hp, hazard_logs = _apply_entry_hazards(active, incoming_hp)
     logs.extend(hazard_logs)
+    if opponent is not None:
+        logs.extend(_apply_entry_abilities(active, opponent))
+    _record(
+        SWITCH_IN,
+        actor=_side_of(active),
+        text=f"Go! {active.name.replace('-', ' ').title()}!",
+        hp_updates={_side_of(active): incoming_hp} if _side_of(active) else None,
+    )
     return incoming_hp, logs
 
 
 def _force_switch(
     pokemon: PokemonBattleData,
     current_hp: int,
+    *,
+    reason: str = SWITCH_FORCED,
+    opponent: PokemonBattleData | None = None,
 ) -> Tuple[int, List[str], bool]:
-    if pokemon.volatile_statuses.get("escape-prevention", 0) > 0:
-        return current_hp, [f"{pokemon.name.title()} is trapped and cannot switch!"], False
-    if pokemon.volatile_statuses.get("fairy-lock", 0) > 0:
-        return current_hp, [f"{pokemon.name.title()} is prevented from switching by Fairy Lock!"], False
+    """Force ``pokemon`` out and switch in a random conscious reserve.
+
+    Returns ``(new_hp, logs, switched)``; ``switched`` is False when the switch
+    is blocked (trapping, Suction Cups, Ingrain) or no reserve is available, so
+    callers can distinguish a successful switch from a failed one.
+    """
+    blocked = _switch_block_reason(pokemon, reason=reason)
+    if blocked:
+        return current_hp, [f"{pokemon.name.title()} is {blocked}!"], False
     candidates = [index for index, reserve in enumerate(pokemon.reserves) if reserve.current_hp > 0]
     if not candidates:
         return current_hp, ["But it failed because there is no available replacement."], False
-    new_hp, logs = _switch_active(pokemon, current_hp, random.choice(candidates))
+    new_hp, logs = _switch_active(
+        pokemon, current_hp, random.choice(candidates), reason=reason, opponent=opponent
+    )
     return new_hp, logs, True
 
 
@@ -351,16 +589,97 @@ def _struggle_move() -> Move:
     )
 
 
+def set_metronome_move_catalog(catalog: dict[str, Move] | None) -> None:
+    """Inject the full move catalog Metronome selects from.
+
+    The battle engine is deliberately decoupled from the PokéAPI/network layer,
+    so the UI injects the catalog (loaded from the local PokéAPI) when a battle
+    starts. Passing ``None`` clears the pool, making Metronome fail gracefully
+    rather than fabricate move data.
+    """
+    global _metronome_move_catalog
+    _metronome_move_catalog = catalog
+
+
+def build_metronome_pool(
+    known_moves: List[Move],
+    move_catalog: dict[str, Move] | None = None,
+) -> List[Move]:
+    """Return the moves Metronome may randomly call.
+
+    A move is eligible when it is present in ``move_catalog`` (or, by default,
+    the injected ``_metronome_move_catalog``), is not in
+    :data:`METRONOME_EXCLUDED_MOVES`, and is not already among the user's
+    ``known_moves`` — the moves it carries into battle. The returned objects are
+    the catalog's own ``Move`` instances; the caller deep-copies the one it
+    picks, so the catalog is never mutated.
+    """
+    catalog = move_catalog if move_catalog is not None else _metronome_move_catalog
+    if not catalog:
+        return []
+    known_names = {move.name for move in known_moves}
+    return [
+        move
+        for name, move in catalog.items()
+        if name not in METRONOME_EXCLUDED_MOVES and name not in known_names
+    ]
+
+
+def _transform_target_blocked(target: PokemonBattleData | None) -> str | None:
+    """Return why Transform/Imposter cannot copy ``target``, or None if allowed.
+
+    Transform cannot be used against a non-existent opponent, one that has
+    already transformed, one hiding behind a Substitute, or one that is
+    currently Dynamaxed / Gigantamaxed (the Generation VIII+ rule). A Boss is
+    otherwise a valid target — its boss-only attributes are simply never copied,
+    so being a Boss alone must not block the transform.
+    """
+    if target is None:
+        return "there is no opponent to transform into"
+    if target.transformed_into:
+        return "the target has already transformed"
+    if getattr(target, "substitute_hp", 0) > 0:
+        return "the target is protected by a substitute"
+    if getattr(target, "dynamax", False) or getattr(target, "gigantamax", False):
+        return "the target is Dynamaxed and cannot be copied"
+    return None
+
+
 def _transform(attacker: PokemonBattleData, defender: PokemonBattleData) -> List[str]:
-    """Apply the battle-relevant parts of Transform once per battle."""
+    """Copy the battle-relevant attributes of ``defender`` onto ``attacker``.
+
+    The user keeps its own species identity (``name`` / ``nickname``), level,
+    current and maximum HP, held item and permanent status. It copies the
+    target's types, ability, base stats, weight, current stat stages and moves
+    (each with 5 PP), and the target's battle stats except the HP stat. The
+    originals are snapshotted into ``transform_snapshot`` and restored on switch
+    out, so the Pokémon's base data is never permanently mutated.
+    """
     if attacker.transformed_into:
         return [f"{attacker.name.title()} is already transformed!"]
 
-    original_hp_stat = attacker.stats.hp
+    blocked = _transform_target_blocked(defender)
+    if blocked:
+        return [f"{attacker.name.title()}'s Transform failed: {blocked}!"]
+
+    attacker.transform_snapshot = TransformSnapshot(
+        types=list(attacker.types),
+        ability=attacker.ability,
+        stats=deepcopy(attacker.stats),
+        base_stats=deepcopy(attacker.base_stats),
+        weight=attacker.weight,
+        moves=deepcopy(attacker.moves),
+        stat_stages=deepcopy(attacker.stat_stages),
+    )
+
+    own_hp_stat = attacker.stats.hp
     copied_stats = deepcopy(defender.stats)
-    copied_stats.hp = original_hp_stat
+    copied_stats.hp = own_hp_stat
     attacker.stats = copied_stats
     attacker.types = list(defender.types)
+    attacker.ability = defender.ability
+    attacker.base_stats = deepcopy(defender.base_stats)
+    attacker.weight = defender.weight
     attacker.stat_stages = deepcopy(defender.stat_stages)
 
     attacker.moves = deepcopy(defender.moves)
@@ -370,6 +689,28 @@ def _transform(attacker: PokemonBattleData, defender: PokemonBattleData) -> List
 
     attacker.transformed_into = defender.transformed_into or defender.name
     return [f"{attacker.name.title()} transformed into {attacker.transformed_into.title()}!"]
+
+
+def _restore_transform(pokemon: PokemonBattleData) -> None:
+    """Revert a transformed Pokémon to its pre-Transform form, if any.
+
+    Only the copied attributes (types, ability, stats, base stats, weight, moves
+    and stat stages) are reverted. HP, level, held item, permanent status and
+    any damage taken are deliberately left untouched, so reverting never heals
+    or revives the Pokémon.
+    """
+    pokemon.transformed_into = None
+    snapshot = pokemon.transform_snapshot
+    if snapshot is None:
+        return
+    pokemon.types = list(snapshot.types)
+    pokemon.ability = snapshot.ability
+    pokemon.stats = deepcopy(snapshot.stats)
+    pokemon.base_stats = deepcopy(snapshot.base_stats)
+    pokemon.weight = snapshot.weight
+    pokemon.moves = deepcopy(snapshot.moves)
+    pokemon.stat_stages = deepcopy(snapshot.stat_stages)
+    pokemon.transform_snapshot = None
 
 
 def _perform_special_status_move(
@@ -450,22 +791,45 @@ def _perform_special_status_move(
                 force_hit=force_hit, force_effect=force_effect,
                 ignore_status_restrictions=True, skip_pp=True, skip_reflection=True,
             )
-    elif name in {"metronome", "sleep-talk"}:
-        excluded = {"assist", "copycat", "instruct", "me-first", "metronome", "mirror-move", "nature-power", "sketch", "sleep-talk", "snatch"}
-        candidates = [
-            candidate for candidate in attacker.moves + defender.moves
-            if candidate.name not in excluded
-        ]
-        if not candidates:
-            logs.append(f"{name.replace('-', ' ').title()} failed because no move is available to call.")
+    elif name == "metronome":
+        # Metronome calls a random move from the full generation move pool,
+        # excluding the banned moves and any move the user already knows. The
+        # pool is built from the locally-injected PokéAPI catalog; with no
+        # catalog injected the move fails gracefully rather than fabricating.
+        pool = build_metronome_pool(attacker.moves)
+        if not pool:
+            logs.append("Metronome failed because no move is available to call.")
         else:
-            copied = _copied_move(random.choice(candidates))
-            logs.append(f"{name.replace('-', ' ').title()} called {copied.name.replace('-', ' ').title()}!")
-            return _perform_attack(
+            copied = _copied_move(random.choice(pool))
+            new_hp, new_defender_hp, called_logs = _perform_attack(
                 attacker, defender, copied, attacker_hp, defender_hp,
                 force_hit=force_hit, force_effect=force_effect,
                 ignore_status_restrictions=True, skip_pp=True, skip_reflection=True,
             )
+            return new_hp, new_defender_hp, [
+                f"Metronome called {copied.name.replace('-', ' ').title()}!"
+            ] + called_logs
+    elif name == "sleep-talk":
+        # Sleep Talk calls one of the user's own other moves at random; it must
+        # never call the defender's moves or another uncallable move.
+        excluded = {"assist", "copycat", "instruct", "me-first", "metronome",
+                    "mirror-move", "nature-power", "sketch", "sleep-talk", "snatch"}
+        candidates = [
+            candidate for candidate in attacker.moves
+            if candidate.name not in excluded
+        ]
+        if not candidates:
+            logs.append("Sleep Talk failed because no move is available to call.")
+        else:
+            copied = _copied_move(random.choice(candidates))
+            new_hp, new_defender_hp, called_logs = _perform_attack(
+                attacker, defender, copied, attacker_hp, defender_hp,
+                force_hit=force_hit, force_effect=force_effect,
+                ignore_status_restrictions=True, skip_pp=True, skip_reflection=True,
+            )
+            return new_hp, new_defender_hp, [
+                f"Sleep Talk called {copied.name.replace('-', ' ').title()}!"
+            ] + called_logs
     elif name == "nature-power":
         terrain = attacker.battle_effects.get("terrain", {})
         terrain_name = terrain.get("name") if isinstance(terrain, dict) else None
@@ -671,26 +1035,41 @@ def _perform_special_status_move(
             if name == "shed-tail":
                 old_stages = dict(attacker.stat_stages)
                 substitute_hp = attacker.substitute_hp
-                attacker_hp, switch_logs, switched = _force_switch(attacker, attacker_hp)
+                attacker_hp, switch_logs, switched = _force_switch(
+                    attacker, attacker_hp, reason=SWITCH_PIVOT, opponent=defender
+                )
                 logs.extend(switch_logs)
                 if switched:
                     attacker.stat_stages = old_stages
                     attacker.substitute_hp = substitute_hp
-    elif name == "baton-pass":
+    elif name == BATON_PASS_MOVE:
+        # Baton Pass transfers stat stages and a defined set of volatile effects
+        # (Substitute, Ingrain, Leech Seed, ...) to the replacement. Permanent
+        # status and non-transferable volatiles stay on the outgoing Pokémon.
         old_stages = dict(attacker.stat_stages)
-        old_volatile = dict(attacker.volatile_statuses)
-        attacker_hp, switch_logs, switched = _force_switch(attacker, attacker_hp)
+        old_substitute_hp = attacker.substitute_hp
+        transferred_volatile = {
+            key: value
+            for key, value in attacker.volatile_statuses.items()
+            if key in BATON_PASS_TRANSFERABLE_VOLATILES
+        }
+        attacker_hp, switch_logs, switched = _force_switch(
+            attacker, attacker_hp, reason=SWITCH_BATON_PASS, opponent=defender
+        )
         logs.extend(switch_logs)
         if switched:
             attacker.stat_stages = old_stages
-            attacker.volatile_statuses = old_volatile
-            logs.append("Baton Pass transferred the user's stat stages and volatile effects!")
+            attacker.substitute_hp = old_substitute_hp
+            attacker.volatile_statuses.update(transferred_volatile)
+            logs.append("Baton Pass transferred the user's stat stages and effects!")
     elif name in {"healing-wish", "lunar-dance"}:
         candidates = [index for index, reserve in enumerate(attacker.reserves) if reserve.current_hp > 0]
         if not candidates:
             logs.append(f"{name.replace('-', ' ').title()} failed because there is no available replacement.")
         else:
-            attacker_hp, switch_logs = _switch_active(attacker, 0, candidates[0])
+            attacker_hp, switch_logs = _switch_active(
+                attacker, 0, candidates[0], reason=SWITCH_PIVOT, opponent=defender
+            )
             logs.extend(switch_logs)
             attacker_hp = attacker.max_hp
             attacker.status = None
@@ -706,8 +1085,22 @@ def _perform_special_status_move(
             reserve = fainted[0]
             reserve.current_hp = max(1, reserve.pokemon.max_hp // 2)
             logs.append(f"{reserve.pokemon.name.title()} was revived with {reserve.current_hp} HP!")
-    elif name in {"roar", "whirlwind"}:
-        defender_hp, switch_logs, _ = _force_switch(defender, defender_hp)
+    elif name in FORCE_TARGET_SWITCH_MOVES:
+        defender_hp, switch_logs, switched = _force_switch(
+            defender, defender_hp, reason=SWITCH_FORCED, opponent=attacker
+        )
+        logs.extend(switch_logs)
+    elif name in STATUS_THEN_SWITCH_USER_MOVES:
+        # Parting Shot lowers the target's Attack and Special Attack, then the
+        # user switches out (if it still has a conscious reserve). The stat
+        # changes come from the local PokéAPI data, not hardcoded values.
+        changes = dict(move.stat_changes) if move.stat_changes else {"attack": -1, "sp_attack": -1}
+        logs.extend(
+            _custom_stat_changes(attacker, defender, move, changes, "target")
+        )
+        attacker_hp, switch_logs, switched = _force_switch(
+            attacker, attacker_hp, reason=SWITCH_PIVOT, opponent=defender
+        )
         logs.extend(switch_logs)
     elif name in {"spikes", "toxic-spikes", "stealth-rock", "sticky-web"}:
         maximum = {"spikes": 3, "toxic-spikes": 2}.get(name, 1)
@@ -987,6 +1380,13 @@ def _perform_attack(
         attacker.consecutive_move_count = 0
 
     logs.append(f"{attacker.name.title()} used {chosen_move.name.replace('-', ' ').title()}!")
+    _record(
+        MOVE_START,
+        actor=_side_of(attacker),
+        target=_side_of(defender),
+        move=chosen_move.name,
+        text=f"{attacker.name.title()} used {chosen_move.name.replace('-', ' ').title()}!",
+    )
 
     if chosen_move.name == "sleep-talk" and attacker.status != "sleep":
         logs.append("Sleep Talk failed because the user is not asleep.")
@@ -998,6 +1398,18 @@ def _perform_attack(
     ):
         logs.append(
             f"{attacker.name.title()} can't use sound-based moves because of Throat Chop!"
+        )
+        return attacker_hp, defender_hp, logs
+
+    # Soundproof makes the defender immune to sound-based moves that target it
+    # (e.g. Roar, Parting Shot, Bug Buzz), but not to wind-based phazing such as
+    # Whirlwind or to the user's own self-targeting sound moves.
+    if (
+        chosen_move.name in SOUNDPROOF_BLOCKED_MOVES
+        and (defender.ability or "").lower() == "soundproof"
+    ):
+        logs.append(
+            f"{defender.name.title()} is protected from the sound-based move by Soundproof!"
         )
         return attacker_hp, defender_hp, logs
 
@@ -1114,6 +1526,7 @@ def _perform_attack(
     protection_log = _protection_blocks(chosen_move, attacker, defender)
     if protection_log:
         logs.append(protection_log)
+        _record(MOVE_FAILED, actor=_side_of(attacker), move=chosen_move.name, text=protection_log)
         return attacker_hp, defender_hp, logs
 
     if defender.volatile_statuses.get("protected", 0) > 0 and chosen_move.damage_class != "status":
@@ -1157,6 +1570,7 @@ def _perform_attack(
         _consume_electric_charge(attacker, chosen_move)
         attacker.last_move_failed = True
         logs.append("But it missed!")
+        _record(MOVE_MISS, actor=_side_of(attacker), move=chosen_move.name, text="But it missed!")
         return attacker_hp, defender_hp, logs
 
     if releasing_charge:
@@ -1164,6 +1578,7 @@ def _perform_attack(
 
     if chosen_move.name == "transform":
         logs.extend(_transform(attacker, defender))
+        _record(MOVE_HIT, actor=_side_of(attacker), target=_side_of(defender), move="transform")
         return attacker_hp, defender_hp, logs
 
     if chosen_move.damage_class == "status":
@@ -1205,6 +1620,13 @@ def _perform_attack(
                 logs.append("But it failed because the user is already at full HP.")
             else:
                 attacker_hp += restored
+                _record(
+                    HEAL,
+                    target=_side_of(attacker),
+                    move=chosen_move.name,
+                    amount=restored,
+                    hp_updates={_side_of(attacker): attacker_hp} if _side_of(attacker) else None,
+                )
                 logs.append(f"{attacker.name.title()} restored {restored} HP!")
             return attacker_hp, defender_hp, logs
 
@@ -1469,6 +1891,12 @@ def _perform_attack(
                 "turns": 5,
             }
             logs.append(f"The weather changed to {weather_moves[chosen_move.name]}!")
+            _record(
+                WEATHER_CHANGE,
+                actor=_side_of(attacker),
+                status=weather_moves[chosen_move.name],
+                text=f"The weather changed to {weather_moves[chosen_move.name]}!",
+            )
             return attacker_hp, defender_hp, logs
 
         terrain_moves = {
@@ -1483,6 +1911,12 @@ def _perform_attack(
                 "turns": 5,
             }
             logs.append(f"{terrain_moves[chosen_move.name].title()} Terrain spread across the field!")
+            _record(
+                FIELD_CHANGE,
+                actor=_side_of(attacker),
+                status=terrain_moves[chosen_move.name],
+                text=f"{terrain_moves[chosen_move.name].title()} Terrain spread across the field!",
+            )
             return attacker_hp, defender_hp, logs
 
         if chosen_move.name in {"reflect", "light-screen", "aurora-veil"}:
@@ -1507,9 +1941,13 @@ def _perform_attack(
             if key == "trick-room" and attacker.battle_effects.get(key, 0) > 0:
                 attacker.battle_effects.pop(key, None)
                 logs.append("Trick Room returned the field to normal!")
+                _record(FIELD_CHANGE, actor=_side_of(attacker), status="trick-room-end",
+                        text="Trick Room returned the field to normal!")
             else:
                 attacker.battle_effects[key] = turns
                 logs.append(f"{key.replace('-', ' ').title()} took effect!")
+                _record(FIELD_CHANGE, actor=_side_of(attacker), status=key,
+                        text=f"{key.replace('-', ' ').title()} took effect!")
             return attacker_hp, defender_hp, logs
 
         if chosen_move.name in {"mud-sport", "water-sport"}:
@@ -1686,6 +2124,7 @@ def _perform_attack(
         _consume_electric_charge(attacker, chosen_move)
         attacker.last_move_failed = True
         logs.append("It doesn't affect the target...")
+        _record(MOVE_FAILED, actor=_side_of(attacker), move=chosen_move.name, text="It doesn't affect the target...")
         return attacker_hp, defender_hp, logs
 
     if chosen_move.name in OHKO_MOVES and attacker.level < defender.level:
@@ -1750,6 +2189,7 @@ def _perform_attack(
         )
         combo_count = min(5, previous_count + 1)
         power_multiplier = 2 ** (combo_count - 1)
+    _record(MOVE_HIT, actor=_side_of(attacker), target=_side_of(defender), move=chosen_move.name)
     for _ in range(requested_hits):
         if defender_hp <= 0:
             break
@@ -1762,6 +2202,7 @@ def _perform_attack(
                     attacker.consecutive_move_count = 0
                 _consume_electric_charge(attacker, chosen_move)
                 logs.append("But it missed!")
+                _record(MOVE_MISS, actor=_side_of(attacker), move=chosen_move.name, text="But it missed!")
                 return attacker_hp, defender_hp, logs
             missed_after_hits = True
             break
@@ -1780,6 +2221,14 @@ def _perform_attack(
         defender_hp -= damage
         total_damage += damage
         hits_landed += 1
+        _record(
+            DAMAGE,
+            actor=_side_of(attacker),
+            target=_side_of(defender),
+            move=chosen_move.name,
+            amount=damage,
+            hp_updates={_side_of(defender): defender_hp} if _side_of(defender) else None,
+        )
         if defender_hp > 0 and getattr(chosen_move, "ailment_target", None) != "user":
             ailment_log = maybe_apply_ailment(
                 chosen_move,
@@ -1818,6 +2267,13 @@ def _perform_attack(
             drained = min(drained, attacker.max_hp - attacker_hp)
             if drained > 0:
                 attacker_hp += drained
+                _record(
+                    HEAL,
+                    target=_side_of(attacker),
+                    move=chosen_move.name,
+                    amount=drained,
+                    hp_updates={_side_of(attacker): attacker_hp} if _side_of(attacker) else None,
+                )
                 logs.append(f"{attacker.name.title()} drained {drained} HP!")
 
     if chosen_move.name in POWER_RAMP_MOVES:
@@ -1921,6 +2377,31 @@ def _perform_attack(
             defender.status = random.choice(["burn", "paralysis", "freeze"])
             logs.append(f"{defender.name.title()} was {defender.status}ed by Tri Attack!")
 
+    # Damage-then-force-switch (Dragon Tail / Circle Throw): after a successful
+    # hit the target is forced out, unless it fainted or is behind a Substitute.
+    if (
+        chosen_move.name in DAMAGE_THEN_FORCE_SWITCH_MOVES
+        and total_damage > 0
+        and defender_hp > 0
+        and defender.substitute_hp <= 0
+    ):
+        defender_hp, switch_logs, switched = _force_switch(
+            defender, defender_hp, reason=SWITCH_FORCED, opponent=attacker
+        )
+        logs.extend(switch_logs)
+
+    # Damage-then-switch-user (U-turn / Volt Switch / Flip Turn): after a
+    # successful hit the user switches out to a random conscious reserve.
+    if (
+        chosen_move.name in DAMAGE_THEN_SWITCH_USER_MOVES
+        and total_damage > 0
+        and attacker_hp > 0
+    ):
+        attacker_hp, switch_logs, switched = _force_switch(
+            attacker, attacker_hp, reason=SWITCH_PIVOT, opponent=defender
+        )
+        logs.extend(switch_logs)
+
     # A damaging move that reached this point dealt damage (or a supported
     # fixed-damage effect), so it did not "fail" for Stomping Tantrum purposes.
     attacker.last_move_failed = False
@@ -1975,6 +2456,46 @@ def execute_turn(
     return logs
 
 
+def execute_switch_turn(
+    state: BattleState,
+    player: PokemonBattleData,
+    opponent: PokemonBattleData,
+    reserve_index: int,
+    opponent_move: Move,
+) -> List[str]:
+    """Resolve a turn in which the player manually switches instead of attacking.
+
+    A manual switch consumes the player's action for the turn: the outgoing
+    Pokémon is benched (clearing its transient state) and the chosen reserve
+    enters immediately, triggering entry hazards and entry abilities. The
+    replacement does not attack this turn, but the opponent still acts and its
+    move targets the newly switched-in Pokémon.
+
+    Unlike :func:`execute_turn`, there is no priority comparison — a manual
+    switch has the highest action priority and always happens before any move.
+    """
+    logs: List[str] = []
+
+    blocked = _switch_block_reason(player, reason=SWITCH_MANUAL)
+    if blocked:
+        logs.append(f"{player.name.title()} is {blocked}!")
+    else:
+        state.player_hp, switch_logs = _switch_active(
+            player, state.player_hp, reserve_index, reason=SWITCH_MANUAL, opponent=opponent
+        )
+        logs.extend(switch_logs)
+
+    if state.opponent_hp > 0 and state.player_hp > 0:
+        opponent.acted_this_turn = False
+        state.opponent_hp, state.player_hp, attack_logs = _perform_attack(
+            opponent, player, opponent_move, state.opponent_hp, state.player_hp
+        )
+        opponent.acted_this_turn = True
+        logs.extend(attack_logs)
+
+    return logs
+
+
 def apply_end_of_turn_effects(state: BattleState, player: PokemonBattleData, opponent: PokemonBattleData) -> List[str]:
     """Apply residual end-of-turn effects for both Pokémon."""
     logs: List[str] = []
@@ -2001,6 +2522,12 @@ def apply_end_of_turn_effects(state: BattleState, player: PokemonBattleData, opp
             restored = min(max(1, pokemon.max_hp // 16), pokemon.max_hp - hp)
             if restored > 0:
                 hp += restored
+                _record(
+                    HEAL,
+                    target=_side_of(pokemon),
+                    amount=restored,
+                    hp_updates={_side_of(pokemon): hp} if _side_of(pokemon) else None,
+                )
                 logs.append(f"{pokemon.name.title()} restored {restored} HP from its roots.")
 
         if hp > 0 and "leech-seed" in volatile:
@@ -2008,6 +2535,21 @@ def apply_end_of_turn_effects(state: BattleState, player: PokemonBattleData, opp
             hp -= damage
             restored = min(damage, other.max_hp - other_hp)
             other_hp += restored
+            _record(
+                STATUS_DAMAGE,
+                actor=_side_of(pokemon),
+                target=_side_of(pokemon),
+                amount=damage,
+                status="leech-seed",
+                hp_updates={_side_of(pokemon): hp} if _side_of(pokemon) else None,
+            )
+            if restored:
+                _record(
+                    HEAL,
+                    target=_side_of(other),
+                    amount=restored,
+                    hp_updates={_side_of(other): other_hp} if _side_of(other) else None,
+                )
             logs.append(f"{pokemon.name.title()} lost {damage} HP to Leech Seed.")
             if restored:
                 logs.append(f"{other.name.title()} absorbed {restored} HP.")
@@ -2015,11 +2557,27 @@ def apply_end_of_turn_effects(state: BattleState, player: PokemonBattleData, opp
         if hp > 0 and "curse" in volatile:
             damage = min(hp, max(1, pokemon.max_hp // 4))
             hp -= damage
+            _record(
+                STATUS_DAMAGE,
+                actor=_side_of(pokemon),
+                target=_side_of(pokemon),
+                amount=damage,
+                status="curse",
+                hp_updates={_side_of(pokemon): hp} if _side_of(pokemon) else None,
+            )
             logs.append(f"{pokemon.name.title()} was hurt by the curse ({damage}).")
 
         if hp > 0 and "nightmare" in volatile and pokemon.status == "sleep":
             damage = min(hp, max(1, pokemon.max_hp // 4))
             hp -= damage
+            _record(
+                STATUS_DAMAGE,
+                actor=_side_of(pokemon),
+                target=_side_of(pokemon),
+                amount=damage,
+                status="nightmare",
+                hp_updates={_side_of(pokemon): hp} if _side_of(pokemon) else None,
+            )
             logs.append(f"{pokemon.name.title()} was hurt by a nightmare ({damage}).")
 
         if hp > 0 and "wish" in volatile:
@@ -2028,6 +2586,12 @@ def apply_end_of_turn_effects(state: BattleState, player: PokemonBattleData, opp
                 restored = min(volatile.pop("wish_heal", 0), pokemon.max_hp - hp)
                 if restored > 0:
                     hp += restored
+                    _record(
+                        HEAL,
+                        target=_side_of(pokemon),
+                        amount=restored,
+                        hp_updates={_side_of(pokemon): hp} if _side_of(pokemon) else None,
+                    )
                     logs.append(f"{pokemon.name.title()}'s wish restored {restored} HP.")
                 volatile.pop("wish", None)
 
@@ -2044,6 +2608,15 @@ def apply_end_of_turn_effects(state: BattleState, player: PokemonBattleData, opp
             if volatile["perish-song"] <= 0:
                 hp = 0
                 volatile.pop("perish-song", None)
+                _record(
+                    STATUS_DAMAGE,
+                    actor=_side_of(pokemon),
+                    target=_side_of(pokemon),
+                    amount=0,
+                    status="perish-song",
+                    hp_updates={_side_of(pokemon): 0} if _side_of(pokemon) else None,
+                )
+                _record(FAINT, actor=_side_of(pokemon), text=f"{pokemon.name.title()} fainted!")
                 logs.append(f"{pokemon.name.title()} fainted from Perish Song.")
 
         for timed_status in ("trap", "taunt", "heal-block", "lock-on", "telekinesis"):
@@ -2092,6 +2665,14 @@ def apply_end_of_turn_effects(state: BattleState, player: PokemonBattleData, opp
             )
             damage = min(hp, max(0, damage))
             setattr(state, hp_key, hp - damage)
+            _record(
+                DAMAGE,
+                actor=_side_of(attacker),
+                target=_side_of(target),
+                move=strike["move_name"],
+                amount=damage,
+                hp_updates={_side_of(target): hp - damage} if _side_of(target) else None,
+            )
             logs.append(
                 f"{strike['move_name'].replace('-', ' ').title()} struck "
                 f"{target.name.title()} ({damage} damage)!"
@@ -2110,16 +2691,38 @@ def apply_end_of_turn_effects(state: BattleState, player: PokemonBattleData, opp
         ):
             damage = max(1, pokemon.max_hp // 16)
             hp = max(0, hp - damage)
+            _record(
+                STATUS_DAMAGE,
+                actor=_side_of(pokemon),
+                target=_side_of(pokemon),
+                amount=damage,
+                status="sandstorm",
+                hp_updates={_side_of(pokemon): hp} if _side_of(pokemon) else None,
+            )
             logs.append(f"{pokemon.name.title()} was buffeted by the sandstorm ({damage}).")
         elif weather_name == "hail" and "ice" not in pokemon.types:
             damage = max(1, pokemon.max_hp // 16)
             hp = max(0, hp - damage)
+            _record(
+                STATUS_DAMAGE,
+                actor=_side_of(pokemon),
+                target=_side_of(pokemon),
+                amount=damage,
+                status="hail",
+                hp_updates={_side_of(pokemon): hp} if _side_of(pokemon) else None,
+            )
             logs.append(f"{pokemon.name.title()} was hurt by hail ({damage}).")
         terrain_name = terrain.get("name") if isinstance(terrain, dict) else None
         if hp > 0 and terrain_name == "grassy" and _is_grounded(pokemon):
             restored = min(max(1, pokemon.max_hp // 16), pokemon.max_hp - hp)
             if restored > 0:
                 hp += restored
+                _record(
+                    HEAL,
+                    target=_side_of(pokemon),
+                    amount=restored,
+                    hp_updates={_side_of(pokemon): hp} if _side_of(pokemon) else None,
+                )
                 logs.append(f"{pokemon.name.title()} restored {restored} HP from Grassy Terrain.")
         setattr(state, hp_key, hp)
 

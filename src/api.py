@@ -533,6 +533,12 @@ def _parse_move_data(move_name: str, data: Dict) -> Move:
 
     ailment = ailment_data.get("name")
     ailment_chance = meta.get("ailment_chance")
+    meta_category_data = meta.get("category")
+    meta_category = (
+        meta_category_data.get("name")
+        if isinstance(meta_category_data, dict)
+        else None
+    )
     min_hits = meta.get("min_hits")
     max_hits = meta.get("max_hits")
     if min_hits is None and max_hits is None:
@@ -574,6 +580,7 @@ def _parse_move_data(move_name: str, data: Dict) -> Move:
         is_charge_move=is_charge_move,
         accuracy_per_hit=move_name in PER_HIT_ACCURACY_MOVES,
         priority=int(data.get("priority", 0) or 0),
+        meta_category=meta_category,
     )
 
 

@@ -12,10 +12,12 @@ import streamlit as st
 from PIL import Image
 
 from src.api import POKEAPI_BASE_URL, calculate_battle_stats, get_pokemon_details
+from src.battle import set_metronome_move_catalog
 from src.damage import TYPE_CHART, SUPPORTED_POWERLESS_DAMAGE_MOVES
 from src.effects import ailment_application_chance
-from src.models import BattleState, Move, PokemonBattleData, reset_for_battle, title_name
+from src.models import BattleState, Move, PokemonBattleData, ReservePokemon, reset_for_battle, title_name
 from src.ui.cache import get_pokedex_catalog
+from src.ui.components import MOVE_TYPE_COLORS
 from src.ui.layout import render_layout_selector
 from src.ui.sortable import render_sortable
 from src.ui.sprites import (
@@ -60,14 +62,6 @@ ABILITY_EFFECTS = {
     "torrent": "HP 低于 1/3 时，水属性攻击威力提高。",
     "overgrow": "HP 低于 1/3 时，草属性攻击威力提高。",
     "swarm": "HP 低于 1/3 时，虫属性攻击威力提高。",
-}
-MOVE_TYPE_COLORS = {
-    "normal": "#8a8f98", "fire": "#e8754d", "water": "#4f8edb",
-    "electric": "#d6a91d", "grass": "#55a66b", "ice": "#56aeb2",
-    "fighting": "#c45151", "poison": "#9a62b3", "ground": "#b98b45",
-    "flying": "#7387cf", "psychic": "#cf5e89", "bug": "#7b9d38",
-    "rock": "#988044", "ghost": "#7564a8", "dragon": "#6256bd",
-    "dark": "#5f5e68", "steel": "#7d8a9c", "fairy": "#c875a2",
 }
 MOVE_CLASS_LABELS = {"physical": "物理", "special": "特殊", "status": "变化"}
 
@@ -1304,7 +1298,7 @@ def _reorder_entries(entries: List[Dict], id_order: List[str]) -> List[Dict]:
 
 
 def _render_team_composer(catalog: Dict) -> None:
-    """Render the build pool, the active party, and the start-battle action."""
+    """Render the build pool and active party as two cards, start action on top."""
     team_size = MAX_TEAM_SIZE
     pool = st.session_state.build_pool
     team = st.session_state.player_team
@@ -1317,128 +1311,12 @@ def _render_team_composer(catalog: Dict) -> None:
         "拖动卡片可调整顺序（出战顺序）。"
     )
 
-    pool_col, team_col = st.columns(2)
-
-    # --- Build pool ---------------------------------------------------------
-    with pool_col:
-        st.markdown(f"### 📦 构建保存池 · {len(pool)} 只")
-        if st.button(
-            "➕ 构建宝可梦",
-            key="new_build",
-            type="primary",
-            use_container_width=True,
-        ):
-            _clear_editing_state()
-            st.session_state["init_view"] = "构建宝可梦"
-            st.rerun()
-        pool_items = [
-            _pokemon_sortable_item(
-                entry["pokemon"],
-                entry["id"],
-                actions=[
-                    {"key": "add_to_team", "label": "加入队伍", "cls": "primary"},
-                    {"key": "edit", "label": "编辑", "cls": ""},
-                    {"key": "remove_pool", "label": "移除", "cls": "danger"},
-                ],
-            )
-            for entry in pool
-        ]
-        pool_event = render_sortable(pool_items, key="build_pool_sort")
-        if pool_event:
-            action = pool_event.get("action")
-            entry_id = str(pool_event.get("id") or "")
-            if action == "reorder":
-                st.session_state.build_pool = _reorder_entries(
-                    pool, [str(i) for i in pool_event.get("order", [])]
-                )
-            elif action == "add_to_team":
-                if len(team) >= team_size:
-                    st.toast(f"队伍已满（{team_size} 只）", icon="⚠️")
-                else:
-                    source = next((e for e in pool if e["id"] == entry_id), None)
-                    if source is None:
-                        st.toast("该宝可梦已不在构建池中", icon="⚠️")
-                    elif any(t.get("source_id") == entry_id for t in team):
-                        st.toast("这只宝可梦已在队伍中", icon="⚠️")
-                    else:
-                        team.append(
-                            {
-                                "id": uuid.uuid4().hex,
-                                "source_id": entry_id,
-                                "pokemon": deepcopy(source["pokemon"]),
-                            }
-                        )
-                        st.toast(f"已将 {title_name(source['pokemon'])} 加入队伍", icon="✅")
-            elif action == "edit":
-                source = next((e for e in pool if e["id"] == entry_id), None)
-                if source is None:
-                    st.toast("该宝可梦已不在构建池中", icon="⚠️")
-                else:
-                    _load_pokemon_for_editing(source["pokemon"])
-                    st.session_state["_editing_source"] = ("pool", entry_id)
-                    st.toast(f"已载入 {title_name(source['pokemon'])} 进行编辑", icon="✏️")
-            elif action == "remove_pool":
-                st.session_state.build_pool = [e for e in pool if e["id"] != entry_id]
-            st.session_state[f"_sortable_rev_build_pool_sort"] = (
-                int(st.session_state.get("_sortable_rev_build_pool_sort", 0)) + 1
-            )
-            st.rerun()
-
-        if not pool:
-            st.caption("还没有保存的宝可梦。点击上方「构建宝可梦」开始配置。")
-
-    # --- Active team ---------------------------------------------------------
-    with team_col:
-        st.markdown(f"### ⚔️ 我的队伍 · {len(team)}/{team_size}")
-        team_items = [
-            _pokemon_sortable_item(
-                entry["pokemon"],
-                entry["id"],
-                actions=[
-                    {"key": "edit", "label": "编辑", "cls": ""},
-                    {"key": "remove_team", "label": "移出队伍", "cls": "danger"},
-                ],
-            )
-            for entry in team
-        ]
-        team_event = render_sortable(team_items, key="player_team_sort")
-        if team_event:
-            action = team_event.get("action")
-            entry_id = str(team_event.get("id") or "")
-            if action == "reorder":
-                st.session_state.player_team = _reorder_entries(
-                    team, [str(i) for i in team_event.get("order", [])]
-                )
-            elif action == "edit":
-                source = next((e for e in team if e["id"] == entry_id), None)
-                if source is None:
-                    st.toast("该宝可梦已不在队伍中", icon="⚠️")
-                else:
-                    _load_pokemon_for_editing(source["pokemon"])
-                    st.session_state["_editing_source"] = ("team", entry_id)
-                    st.toast(f"已载入 {title_name(source['pokemon'])} 进行编辑", icon="✏️")
-            elif action == "remove_team":
-                st.session_state.player_team = [e for e in team if e["id"] != entry_id]
-            st.session_state[f"_sortable_rev_player_team_sort"] = (
-                int(st.session_state.get("_sortable_rev_player_team_sort", 0)) + 1
-            )
-            st.rerun()
-
-        if not team:
-            st.caption("队伍还是空的。从构建池中加入宝可梦开始组建。")
-        elif len(team) < team_size:
-            st.caption(
-                f"当前 {len(team)} 只，最多可再加 {team_size - len(team)} 只。"
-                "敌方队伍数量将与你相同。"
-            )
-
-    # --- Start battle --------------------------------------------------------
-    st.markdown("")
-    start_col, hint_col = st.columns([1, 1.6])
+    # --- Start battle (top, left-aligned, below the title area) ------------
+    can_start = len(team) >= 1
+    start_col, hint_col = st.columns([1, 2.2])
     with start_col:
-        can_start = len(team) >= 1
         if st.button(
-            "开始对战  →",
+            "⚔ 开始对战 →",
             type="primary",
             key="start_team_battle",
             disabled=not can_start,
@@ -1449,13 +1327,139 @@ def _render_team_composer(catalog: Dict) -> None:
         if not can_start:
             st.caption("请先从构建池加入至少 1 只宝可梦。")
         else:
-            st.caption(f"将派出 {len(team)} 只宝可梦，敌方随机生成 {len(team)} 只。")
+            st.caption(
+                f"我的队伍 · {len(team)}/{team_size} 只 · "
+                f"将派出 {len(team)} 只，敌方随机生成 {len(team)} 只。"
+            )
+
+    pool_col, team_col = st.columns(2)
+
+    # --- Build pool card ----------------------------------------------------
+    with pool_col:
+        with st.container(border=True):
+            st.markdown(f"### 📦 构建保存池 · {len(pool)} 只")
+            st.caption("选择宝可梦加入队伍")
+            if st.button(
+                "➕ 构建宝可梦",
+                key="new_build",
+                type="primary",
+                use_container_width=True,
+            ):
+                _clear_editing_state()
+                st.session_state["init_view"] = "构建宝可梦"
+                st.rerun()
+            pool_items = [
+                _pokemon_sortable_item(
+                    entry["pokemon"],
+                    entry["id"],
+                    actions=[
+                        {"key": "add_to_team", "label": "加入队伍", "cls": "primary"},
+                        {"key": "edit", "label": "编辑", "cls": ""},
+                        {"key": "remove_pool", "label": "移除", "cls": "danger"},
+                    ],
+                )
+                for entry in pool
+            ]
+            pool_event = render_sortable(pool_items, key="build_pool_sort")
+            if pool_event:
+                action = pool_event.get("action")
+                entry_id = str(pool_event.get("id") or "")
+                if action == "reorder":
+                    st.session_state.build_pool = _reorder_entries(
+                        pool, [str(i) for i in pool_event.get("order", [])]
+                    )
+                elif action == "add_to_team":
+                    if len(team) >= team_size:
+                        st.toast(f"队伍已满（{team_size} 只）", icon="⚠️")
+                    else:
+                        source = next((e for e in pool if e["id"] == entry_id), None)
+                        if source is None:
+                            st.toast("该宝可梦已不在构建池中", icon="⚠️")
+                        elif any(t.get("source_id") == entry_id for t in team):
+                            st.toast("这只宝可梦已在队伍中", icon="⚠️")
+                        else:
+                            team.append(
+                                {
+                                    "id": uuid.uuid4().hex,
+                                    "source_id": entry_id,
+                                    "pokemon": deepcopy(source["pokemon"]),
+                                }
+                            )
+                            st.toast(f"已将 {title_name(source['pokemon'])} 加入队伍", icon="✅")
+                elif action == "edit":
+                    source = next((e for e in pool if e["id"] == entry_id), None)
+                    if source is None:
+                        st.toast("该宝可梦已不在构建池中", icon="⚠️")
+                    else:
+                        _load_pokemon_for_editing(source["pokemon"])
+                        st.session_state["_editing_source"] = ("pool", entry_id)
+                        st.toast(f"已载入 {title_name(source['pokemon'])} 进行编辑", icon="✏️")
+                elif action == "remove_pool":
+                    st.session_state.build_pool = [e for e in pool if e["id"] != entry_id]
+                st.session_state[f"_sortable_rev_build_pool_sort"] = (
+                    int(st.session_state.get("_sortable_rev_build_pool_sort", 0)) + 1
+                )
+                st.rerun()
+
+            if not pool:
+                st.caption("还没有保存的宝可梦。点击上方「构建宝可梦」开始配置。")
+
+    # --- Active team card ----------------------------------------------------
+    with team_col:
+        with st.container(border=True):
+            st.markdown(f"### ⚔️ 我的队伍 · {len(team)}/{team_size}")
+            st.caption("当前出战队伍")
+            team_items = [
+                _pokemon_sortable_item(
+                    entry["pokemon"],
+                    entry["id"],
+                    actions=[
+                        {"key": "edit", "label": "编辑", "cls": ""},
+                        {"key": "remove_team", "label": "移出队伍", "cls": "danger"},
+                    ],
+                )
+                for entry in team
+            ]
+            team_event = render_sortable(team_items, key="player_team_sort")
+            if team_event:
+                action = team_event.get("action")
+                entry_id = str(team_event.get("id") or "")
+                if action == "reorder":
+                    st.session_state.player_team = _reorder_entries(
+                        team, [str(i) for i in team_event.get("order", [])]
+                    )
+                elif action == "edit":
+                    source = next((e for e in team if e["id"] == entry_id), None)
+                    if source is None:
+                        st.toast("该宝可梦已不在队伍中", icon="⚠️")
+                    else:
+                        _load_pokemon_for_editing(source["pokemon"])
+                        st.session_state["_editing_source"] = ("team", entry_id)
+                        st.toast(f"已载入 {title_name(source['pokemon'])} 进行编辑", icon="✏️")
+                elif action == "remove_team":
+                    st.session_state.player_team = [e for e in team if e["id"] != entry_id]
+                st.session_state[f"_sortable_rev_player_team_sort"] = (
+                    int(st.session_state.get("_sortable_rev_player_team_sort", 0)) + 1
+                )
+                st.rerun()
+
+            if not team:
+                st.caption("队伍还是空的。从构建池中加入宝可梦开始组建。")
+            elif len(team) < team_size:
+                st.caption(
+                    f"当前 {len(team)} 只，最多可再加 {team_size - len(team)} 只。"
+                    "敌方队伍数量将与你相同。"
+                )
 
 
 def _start_team_battle(catalog: Dict, team: List[Dict]) -> None:
     """Build the opponent party (same size as the player's) and enter battle."""
     if not team:
         return
+
+    # Inject the local PokéAPI move catalog so Metronome (and the opponent's
+    # Metronome) can build its random move pool from the full legal move set.
+    set_metronome_move_catalog(catalog.get("moves"))
 
     # Avoid duplicating the player's active species in the opponent party.
     player_species = {entry["pokemon"].name for entry in team}
@@ -1490,6 +1494,23 @@ def _start_team_battle(catalog: Dict, team: List[Dict]) -> None:
          "pokemon": reset_for_battle(entry["pokemon"])}
         for entry in st.session_state.player_team
     ]
+
+    # Give each party member a reserves list of its teammates so the battle
+    # engine's switch mechanics (Roar, Dragon Tail, U-turn, Baton Pass, ...)
+    # can operate on the full party during battle.
+    for index, entry in enumerate(player_team):
+        entry["pokemon"].reserves = [
+            ReservePokemon(other["pokemon"], other["pokemon"].max_hp)
+            for other_index, other in enumerate(player_team)
+            if other_index != index
+        ]
+    for index, entry in enumerate(opponent_team):
+        entry["pokemon"].reserves = [
+            ReservePokemon(other["pokemon"], other["pokemon"].max_hp)
+            for other_index, other in enumerate(opponent_team)
+            if other_index != index
+        ]
+
     player_active = player_team[0]["pokemon"]
     opponent_active = opponent_team[0]["pokemon"]
 
@@ -1513,7 +1534,11 @@ def _start_team_battle(catalog: Dict, team: List[Dict]) -> None:
         f"Go! {title_name(player_active)}!",
         f"Your opponent sent out {title_name(opponent_active)}!",
     ]
+    st.session_state.battle_log_turns = [0, 0]
     st.session_state.last_turn_summary = []
+    st.session_state.presentation = None
+    st.session_state.pending_player_switch = False
+    st.session_state.battle_interaction_mode = "main"
     st.session_state.screen = "battle"
     st.session_state["_sprite_gallery_names"] = (
         player_active.name.lower(),

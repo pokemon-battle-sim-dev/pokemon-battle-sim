@@ -11,7 +11,7 @@ from __future__ import annotations
 import unittest
 from unittest.mock import patch
 
-from src.battle import _perform_attack, apply_end_of_turn_effects
+from src.battle import _perform_attack, apply_end_of_turn_effects, set_metronome_move_catalog
 from src.damage import type_effectiveness
 from src.models import BattleState, Move, PokemonBattleData, ReservePokemon, Stats
 
@@ -273,13 +273,18 @@ class CopyMoveTests(unittest.TestCase):
         self.assertTrue(any(m.name == "surf" for m in user.moves))
 
     def test_metronome_calls_a_random_move(self):
-        """Metronome calls a random move."""
+        """Metronome calls a random move from the injected catalog."""
         metronome = make_move("metronome")
         user = make_pokemon("user", moves=[metronome, make_move("tackle", damage_class="physical", power=40)])
         target = make_pokemon("target")
+        catalog = {
+            "earthquake": make_move("earthquake", damage_class="physical", power=100, move_type="ground"),
+        }
+        set_metronome_move_catalog(catalog)
+        self.addCleanup(set_metronome_move_catalog, None)
         with patch("src.battle.random.choice", side_effect=lambda seq: seq[0]):
             _, _, logs = attack(user, target, metronome)
-        self.assertTrue(any("tackle" in line.lower() for line in logs))
+        self.assertTrue(any("earthquake" in line.lower() for line in logs))
 
     def test_sleep_talk_calls_another_move(self):
         """Sleep talk calls another move."""

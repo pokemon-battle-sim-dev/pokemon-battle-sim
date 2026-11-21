@@ -8,6 +8,11 @@ from __future__ import annotations
 import random
 from typing import List, Tuple
 
+from src.battle_events import (
+    record_stat_change,
+    record_status_apply,
+    record_status_damage,
+)
 from src.models import Move, PokemonBattleData
 
 
@@ -170,6 +175,7 @@ def maybe_apply_ailment(
 
     if ailment in {"burn", "poison", "paralysis", "sleep", "freeze"}:
         target.status = ailment
+        record_status_apply(target, ailment)
         return f"{target.name.title()} is now {ailment}!"
 
     if ailment == "confusion":
@@ -180,6 +186,7 @@ def maybe_apply_ailment(
         target.volatile_statuses[ailment] = random.randint(4, 5)
     else:
         target.volatile_statuses[ailment] = 1
+    record_status_apply(target, ailment)
     return f"{target.name.title()} was afflicted with {ailment}!"
 
 
@@ -230,6 +237,8 @@ def apply_stat_changes(
             logs.append(f"{target.name.title()}'s {stat_name} cannot {direction} any further.")
             continue
 
+        record_stat_change(target, stat, new - old)
+
         if target is attacker:
             if delta > 0:
                 logs.append(f"{attacker.name.title()}'s {stat_name} rose ({old} -> {new}).")
@@ -248,8 +257,10 @@ def end_of_turn_status_damage(pokemon: PokemonBattleData, current_hp: int, max_h
     """Apply burn/poison residual damage."""
     if pokemon.status == "burn":
         dmg = max(1, max_hp // 16)
+        record_status_damage(pokemon, dmg, max(0, current_hp - dmg), "burn")
         return max(0, current_hp - dmg), f"{pokemon.name.title()} is hurt by burn ({dmg})."
     if pokemon.status == "poison":
         dmg = max(1, max_hp // 8)
+        record_status_damage(pokemon, dmg, max(0, current_hp - dmg), "poison")
         return max(0, current_hp - dmg), f"{pokemon.name.title()} is hurt by poison ({dmg})."
     return current_hp, ""

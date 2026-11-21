@@ -1290,8 +1290,8 @@ class TurnResolutionTests(unittest.TestCase):
         _, target_hp, _ = _perform_attack(self.player, target, move, 100, 81)
         self.assertEqual(target_hp, 41)
 
-    def test_transform_copies_stages_but_keeps_own_ability_and_hp(self):
-        """Transform copies stages but keeps own ability and HP."""
+    def test_transform_copies_stages_ability_types_but_keeps_own_hp(self):
+        """Transform copies stages, ability and types but keeps own HP."""
         transform_user = make_pokemon("ditto", ability="limber", hp=120)
         transform_target = make_pokemon("target", ability="levitate", types=["ghost", "poison"])
         transform_target.stat_stages["attack"] = 2
@@ -1301,7 +1301,7 @@ class TurnResolutionTests(unittest.TestCase):
         self.assertEqual(transform_user.stats.attack, transform_target.stats.attack)
         self.assertEqual(transform_user.stat_stages["attack"], 2)
         self.assertEqual(transform_user.types, ["ghost", "poison"])
-        self.assertEqual(transform_user.ability, "limber")
+        self.assertEqual(transform_user.ability, "levitate")
         self.assertEqual(transform_user.moves[0].current_pp, 5)
         self.assertTrue(logs)
 

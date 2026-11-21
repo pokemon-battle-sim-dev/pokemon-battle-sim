@@ -18,15 +18,21 @@ def render_result_screen() -> None:
     player_hps = st.session_state.get("player_team_hps", [])
     opponent_hps = st.session_state.get("opponent_team_hps", [])
 
-    heading_col, layout_col, restart_col = st.columns([2.8, 1.25, 1.15])
+    heading_col, layout_col, action_col = st.columns([2.4, 1.25, 2.0])
     with heading_col:
         st.title("🏁 Battle Result")
     with layout_col:
         render_layout_selector(compact=True)
-    with restart_col:
-        if st.button("再来一局", type="primary", use_container_width=True):
-            reset_game()
-            st.rerun()
+    with action_col:
+        rematch_col, back_col = st.columns(2)
+        with rematch_col:
+            if st.button("🔁 再来一局", type="primary", use_container_width=True):
+                reset_game()
+                st.rerun()
+        with back_col:
+            if st.button("↩️ 返回队伍设置", use_container_width=True):
+                reset_game()
+                st.rerun()
 
     if state.winner == "player":
         st.success("🎉 你获胜了！")
@@ -34,6 +40,7 @@ def render_result_screen() -> None:
         st.error("对手获胜！")
     else:
         st.info("平局！")
+    st.caption(f"战斗共进行了 {state.turn_count} 回合。")
 
     player_alive = sum(1 for hp in player_hps if hp > 0)
     opponent_alive = sum(1 for hp in opponent_hps if hp > 0)

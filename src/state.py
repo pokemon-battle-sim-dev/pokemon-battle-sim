@@ -12,6 +12,9 @@ _SESSION_DEFAULTS = {
     "battle_state": None,
     "battle_log": [],
     "last_turn_summary": [],
+    # Parallel to ``battle_log``: the turn number each log line was produced in.
+    # Turn 0 marks the opening ("Go! ...") lines, before the first turn.
+    "battle_log_turns": [],
     # Build pool: every Pokémon the player has built and saved. Each entry is
     # a dict {"id": str, "pokemon": PokemonBattleData}.
     "build_pool": [],
@@ -23,6 +26,18 @@ _SESSION_DEFAULTS = {
     "player_team_hps": [],
     "opponent_team_hps": [],
     "init_view": "开始对战",
+    # Battle interaction panel: "main" | "move" | "bag" | "pokemon".
+    "battle_interaction_mode": "main",
+    # Battle presentation mode: "fast" (resolve a full turn at once) or "normal"
+    # (play the turn's events one by one). Normal speed is the default; the fast
+    # path keeps the original behaviour fully intact and remains switchable.
+    "battle_mode": "normal",
+    # Active normal-speed presentation state (None when not presenting). Holds
+    # the recorded event sequence and playback position — see src/ui/presentation.py.
+    "presentation": None,
+    # True while the player's active fainted and the battle is paused for the
+    # player to pick a substitute (normal-speed mode only). Cleared once chosen.
+    "pending_player_switch": False,
     # Which saved entry the editor is overwriting, as ("pool"|"team", entry_id).
     # None means a brand-new build.
     "_editing_source": None,
@@ -58,9 +73,13 @@ def reset_game() -> None:
     st.session_state.battle_state = None
     st.session_state.battle_log = []
     st.session_state.last_turn_summary = []
+    st.session_state.battle_log_turns = []
     st.session_state.opponent_team = []
     st.session_state.player_team_hps = []
     st.session_state.opponent_team_hps = []
     st.session_state.init_view = "开始对战"
     st.session_state["_editing_source"] = None
     st.session_state["_sprite_gallery_names"] = ()
+    st.session_state.presentation = None
+    st.session_state.pending_player_switch = False
+    st.session_state.battle_interaction_mode = "main"
