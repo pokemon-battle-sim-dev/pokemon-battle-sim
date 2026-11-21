@@ -71,6 +71,11 @@ MOVE_TYPE_COLORS = {
 }
 MOVE_CLASS_LABELS = {"physical": "物理", "special": "特殊", "status": "变化"}
 
+# Maximum number of Pokémon allowed in the player's party. The opponent party
+# is generated to match the player's actual party size (not this cap) at battle
+# time.
+MAX_TEAM_SIZE = 6
+
 
 def _display_name(name: str) -> str:
     return name.replace("-", " ").title()
@@ -622,11 +627,14 @@ def _render_pokemon_details(name: str, catalog: Dict) -> None:
             + " · ".join(_ability_labels(profile))
         )
         if st.button("选为出战宝可梦并去构筑", key=f"pokedex_choose_{name}"):
+            # Jump straight into the builder with this species pre-selected, as
+            # a fresh build (not an edit of an existing pool/team entry).
+            _clear_editing_state()
             st.session_state["selected_species"] = name
             st.session_state["player_species_widget"] = name
             st.session_state["_sync_species_widget"] = True
             st.session_state["_force_recommendations"] = True
-            st.session_state["init_view"] = "开始对战"
+            st.session_state["init_view"] = "构建宝可梦"
             st.session_state.pop("_player_stats_preview_signature", None)
             st.rerun()
         matchups = _type_matchups(types)
@@ -1295,35 +1303,17 @@ def _reorder_entries(entries: List[Dict], id_order: List[str]) -> List[Dict]:
     return [by_id[item_id] for item_id in id_order if item_id in by_id]
 
 
-def _team_size_of() -> int:
-    """Return the current team-size selection clamped to 1..6."""
-    return max(1, min(6, int(st.session_state.get("team_size", 1))))
-
-
-def _render_team_size_selector() -> None:
-    """Let the player choose how many Pokémon make up their party."""
-    st.session_state["team_size"] = st.select_slider(
-        "队伍宝可梦数量（敌方队伍将随机生成相同数量的宝可梦）",
-        options=list(range(1, 7)),
-        value=_team_size_of(),
-        key="team_size_slider",
-    )
-    # If the party was already larger than the newly chosen size, drop the tail.
-    team = st.session_state.player_team
-    if len(team) > st.session_state["team_size"]:
-        st.session_state.player_team = team[: st.session_state["team_size"]]
-
-
 def _render_team_composer(catalog: Dict) -> None:
     """Render the build pool, the active party, and the start-battle action."""
-    team_size = _team_size_of()
+    team_size = MAX_TEAM_SIZE
     pool = st.session_state.build_pool
     team = st.session_state.player_team
 
     st.divider()
     st.subheader("队伍构筑")
     st.caption(
-        f"从左侧「构建保存池」把宝可梦加入队伍，队伍最多 {team_size} 只。"
+        f"从左侧「构建保存池」把宝可梦加入队伍，队伍最多 {MAX_TEAM_SIZE} 只。"
+        "对战开始时，敌方队伍将随机生成与你队伍数量相同的宝可梦。"
         "拖动卡片可调整顺序（出战顺序）。"
     )
 
@@ -1437,13 +1427,16 @@ def _render_team_composer(catalog: Dict) -> None:
         if not team:
             st.caption("队伍还是空的。从构建池中加入宝可梦开始组建。")
         elif len(team) < team_size:
-            st.caption(f"还差 {team_size - len(team)} 只即可开始对战。")
+            st.caption(
+                f"当前 {len(team)} 只，最多可再加 {team_size - len(team)} 只。"
+                "敌方队伍数量将与你相同。"
+            )
 
     # --- Start battle --------------------------------------------------------
     st.markdown("")
     start_col, hint_col = st.columns([1, 1.6])
     with start_col:
-        can_start = len(team) == team_size and team_size >= 1
+        can_start = len(team) >= 1
         if st.button(
             "开始对战  →",
             type="primary",
@@ -1454,7 +1447,9 @@ def _render_team_composer(catalog: Dict) -> None:
             _start_team_battle(catalog, team)
     with hint_col:
         if not can_start:
-            st.caption(f"需要队伍凑满 {team_size} 只宝可梦才能开始对战。")
+            st.caption("请先从构建池加入至少 1 只宝可梦。")
+        else:
+            st.caption(f"将派出 {len(team)} 只宝可梦，敌方随机生成 {len(team)} 只。")
 
 
 def _start_team_battle(catalog: Dict, team: List[Dict]) -> None:
@@ -1591,5 +1586,4 @@ def render_init_screen() -> None:
     elif view == "构建宝可梦":
         _render_pokemon_editor(catalog)
     else:
-        _render_team_size_selector()
         _render_team_composer(catalog)

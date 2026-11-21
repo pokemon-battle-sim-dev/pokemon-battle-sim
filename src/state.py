@@ -12,8 +12,6 @@ _SESSION_DEFAULTS = {
     "battle_state": None,
     "battle_log": [],
     "last_turn_summary": [],
-    # Team building: number of Pokémon in the player's party (1-6).
-    "team_size": 1,
     # Build pool: every Pokémon the player has built and saved. Each entry is
     # a dict {"id": str, "pokemon": PokemonBattleData}.
     "build_pool": [],
