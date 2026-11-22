@@ -17,6 +17,7 @@ import unittest
 
 from src.battle import _perform_attack, apply_end_of_turn_effects
 from src.models import BattleState, Move, PokemonBattleData, ReservePokemon, Stats
+from src.party import party_from_pokemon
 
 
 def make_move(
@@ -217,9 +218,16 @@ class ForceSwitchMoveTests(unittest.TestCase):
         user = make_pokemon("user", moves=[move])
         target = make_pokemon("target")
         target.reserves = [ReservePokemon(replacement, 300)]
-        _, _, logs = attack(user, target, move)
-        self.assertEqual(target.name, "replacement")
-        self.assertTrue(any("entered" in line for line in logs))
+        target_party = party_from_pokemon(target)  # [target, replacement]
+        target_idx = [0]
+        _, _, logs = _perform_attack(
+            user, target, move, 1000, 1000,
+            force_hit=True, force_effect=True, ignore_status_restrictions=True,
+            defender_party=target_party, defender_idx=target_idx,
+        )
+        self.assertEqual(target_idx[0], 1)
+        self.assertEqual(target_party.pokemon_at(target_idx[0]).name, "replacement")
+        self.assertTrue(any("Go!" in line for line in logs))
 
     def test_whirlwind_forces_target_switch(self):
         """Whirlwind forces target switch."""
@@ -228,8 +236,15 @@ class ForceSwitchMoveTests(unittest.TestCase):
         user = make_pokemon("user", moves=[move])
         target = make_pokemon("target")
         target.reserves = [ReservePokemon(replacement, 300)]
-        attack(user, target, move)
-        self.assertEqual(target.name, "replacement")
+        target_party = party_from_pokemon(target)  # [target, replacement]
+        target_idx = [0]
+        _, _, _ = _perform_attack(
+            user, target, move, 1000, 1000,
+            force_hit=True, force_effect=True, ignore_status_restrictions=True,
+            defender_party=target_party, defender_idx=target_idx,
+        )
+        self.assertEqual(target_idx[0], 1)
+        self.assertEqual(target_party.pokemon_at(target_idx[0]).name, "replacement")
 
 
 class SwaggerMoveTests(unittest.TestCase):

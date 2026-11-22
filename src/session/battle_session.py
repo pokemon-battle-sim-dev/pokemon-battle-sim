@@ -1,0 +1,721 @@
+"""BattleSession — a Streamlit-free manager for one complete Pokémon battle.
+
+``BattleSession`` owns the *whole* battle lifecycle: party state, HP, the
+``BattleState``, the battle log, the ordered ``BattleEvent`` stream, the
+opponent AI, knockout/substitute handling and win/loss determination. It calls
+the existing battle engine (``src.battle`` / ``src.effects`` / ``src.damage``)
+for every actual game rule — it never re-implements damage, stat changes,
+switching effects or turn order.
+
+Design constraints honoured here:
+
+* No ``import streamlit`` and no ``st.session_state`` access.
+* Every public action takes explicit input and returns an explicit result.
+* Illegal actions (acting after the battle ended, or picking a move while a
+  substitute is required) raise ``ValueError`` instead of silently corrupting
+  state.
+* Each session owns its own ``random.Random`` and its own event stream, so two
+  sessions in one process are fully independent.
+
+HP / identity model (Step 2A):
+
+    ``PokemonBattleData.current_hp`` is the single authoritative HP source and
+    ``PartyState`` owns party membership + persistent state. The engine's switch
+    path (``switch_member``, used by Roar / U-turn / Baton Pass / Dragon Tail /
+    Healing Wish / Revival Blessing, etc.) no longer overwrites a Pokémon
+    object's fields; it updates the active index and routes HP through
+    ``current_hp``. ``reserves`` is only an engine-compat view rebuilt from
+    ``current_hp``.
+"""
+
+from __future__ import annotations
+
+import random
+from copy import deepcopy
+from dataclasses import dataclass
+from enum import Enum
+from typing import Dict, List, Optional
+
+from src.battle import (
+    _perform_attack,
+    apply_end_of_turn_effects,
+    execute_turn,
+)
+from src.battle_events import (
+    BATTLE_END,
+    FAINT,
+    SWITCH_IN,
+    TURN_END,
+    BattleEvent,
+    _record,
+    active_recorder,
+    begin_recording,
+    stop_recording,
+)
+from src.models import (
+    BattleState,
+    Move,
+    PokemonBattleData,
+    title_name,
+)
+from src.session.ai import choose_opponent_move, next_alive_index
+from src.session.party import PartyState
+from src.session.switch import SwitchService
+from src.rng import rng_scope
+
+
+class SessionStatus(Enum):
+    """Coarse lifecycle state of a battle session."""
+
+    CREATED = "created"                    # constructed, not yet initialized
+    WAITING_FOR_ACTION = "waiting_for_action"   # awaiting the player's move/switch
+    WAITING_FOR_SWITCH = "waiting_for_switch"   # active fainted; substitute required
+    FINISHED = "finished"                  # a winner (or draw) has been decided
+
+
+@dataclass
+class TurnResult:
+    """The outcome of a single resolved player action."""
+
+    turn: int
+    logs: List[str]
+    events: List[BattleEvent]
+    winner: Optional[str]
+    needs_switch: bool
+    status: SessionStatus
+
+
+def _handle_knockouts(
+    state: BattleState,
+    player_team: List[Dict],
+    opponent_team: List[Dict],
+    player_hps: List[int],
+    opponent_hps: List[int],
+    *,
+    player_choice: bool = False,
+) -> tuple:
+    """Record FAINT and switch in replacements for any side that fainted.
+
+    Returns ``(logs, needs_switch)``. The opponent always auto-switches to its
+    first alive reserve. The player's replacement is deferred to an explicit
+    choice when ``player_choice`` is True, or auto-selected when False (the
+    latter kept for the Streamlit screen and backward-compatible tests).
+
+    Kept as a module-level function (rather than only a method) so it remains
+    importable from the Streamlit screen for backward-compatible tests.
+    """
+    logs: List[str] = []
+    pi = state.player_idx
+    oi = state.opponent_idx
+    player_out = player_hps[pi] <= 0
+    opponent_out = opponent_hps[oi] <= 0
+
+    player_remaining = [i for i, hp in enumerate(player_hps) if hp > 0]
+    opponent_remaining = [i for i, hp in enumerate(opponent_hps) if hp > 0]
+
+    needs_switch = False
+
+    if player_out:
+        fallen = player_team[pi]["pokemon"]
+        _record(FAINT, actor="player", text=f"{title_name(fallen)} 倒下了！",
+                hp_updates={"player": 0})
+        logs.append(f"{title_name(fallen)} 倒下了！")
+    if opponent_out:
+        fallen = opponent_team[oi]["pokemon"]
+        _record(FAINT, actor="opponent", text=f"Wild {title_name(fallen)} fainted!",
+                hp_updates={"opponent": 0})
+        logs.append(f"Wild {title_name(fallen)} fainted!")
+
+    if not player_remaining and not opponent_remaining:
+        state.winner = "draw"
+    elif not player_remaining:
+        state.winner = "opponent"
+    elif not opponent_remaining:
+        state.winner = "player"
+    else:
+        if opponent_out:
+            new_oi = next_alive_index(opponent_hps, oi)
+            state.opponent_idx = new_oi
+            recorder = active_recorder()
+            if recorder is not None:
+                recorder.remap(opponent=opponent_team[new_oi]["pokemon"])
+            _record(SWITCH_IN, actor="opponent",
+                    text=f"Opponent sent out {title_name(opponent_team[new_oi]['pokemon'])}!",
+                    hp_updates={"opponent": int(opponent_hps[new_oi])})
+            logs.append(f"Opponent sent out {title_name(opponent_team[new_oi]['pokemon'])}!")
+        if player_out:
+            if player_choice:
+                needs_switch = True
+            else:
+                new_pi = next_alive_index(player_hps, pi)
+                state.player_idx = new_pi
+                recorder = active_recorder()
+                if recorder is not None:
+                    recorder.remap(player=player_team[new_pi]["pokemon"])
+                _record(SWITCH_IN, actor="player",
+                        text=f"Go! {title_name(player_team[new_pi]['pokemon'])}!",
+                        hp_updates={"player": int(player_hps[new_pi])})
+                logs.append(f"Go! {title_name(player_team[new_pi]['pokemon'])}!")
+
+    state.player_hp = player_hps[state.player_idx]
+    state.opponent_hp = opponent_hps[state.opponent_idx]
+    return logs, needs_switch
+
+
+class BattleSession:
+    """Manage a complete battle, decoupled from any UI framework."""
+
+    def __init__(
+        self,
+        player_team: List[Dict],
+        opponent_team: List[Dict],
+        *,
+        mode: str = "normal",
+        rng: Optional[random.Random] = None,
+        metronome_catalog: Optional[Dict[str, Move]] = None,
+    ):
+        """Construct a session from two built teams.
+
+        ``player_team`` / ``opponent_team`` are lists of ``{"id": str,
+        "pokemon": PokemonBattleData}``. The session defensively deep-copies the
+        entire team object graph (entries, Pokémon, moves, stats, statuses, and
+        any nested mutable battle state) so it fully owns its own Pokémon
+        objects: mutating a session never leaks back into the caller's input
+        teams, and two sessions built from the same input teams stay isolated.
+
+        ``mode`` is ``"normal"`` or ``"fast"``. It is a frontend display-speed
+        hint only (``"normal"`` replays a turn's events sequentially, ``"fast"``
+        shows the turn result at once). It never changes battle rules: a player
+        knockout always defers to an explicit substitute choice in both modes.
+        """
+        if mode not in ("normal", "fast"):
+            raise ValueError(f"unknown battle mode: {mode!r}")
+        # Deep-copy both teams in a single pass so any shared references within
+        # the input object graph (e.g. the same object used as both player and
+        # opponent, or two team members sharing a nested value) are preserved
+        # inside the copy. This is the single ownership boundary: Factory.create
+        # and direct construction both funnel through here; ``from_dict`` (which
+        # bypasses ``__init__``) establishes the same isolation separately.
+        self.player_team, self.opponent_team = deepcopy(
+            (player_team, opponent_team)
+        )
+        self.mode = mode
+
+        self._rng = rng if rng is not None else random.Random()
+        self._metronome_catalog = metronome_catalog
+
+        # The party is the single source of per-pokémon HP (current_hp). It must
+        # wrap the session's *own* copied teams (not the caller's originals), so
+        # the party and the session share one object graph.
+        self.player_party = PartyState(self.player_team)
+        self.opponent_party = PartyState(self.opponent_team)
+        self._switch_service = SwitchService()
+
+        self.state: Optional[BattleState] = None
+        self.battle_log: List[str] = []
+        self.battle_log_turns: List[int] = []
+        self.last_turn_summary: List[str] = []
+
+        self._status = SessionStatus.CREATED
+        self._events: List[BattleEvent] = []
+        self._event_sequence = 0
+        self._pending_turn_events: List[BattleEvent] = []
+        self._needs_switch = False
+
+    # ------------------------------------------------------------------
+    # Party HP views (derived from each Pokémon's persistent current_hp)
+    # ------------------------------------------------------------------
+    @property
+    def player_team_hps(self) -> List[int]:
+        """Derived per-slot HP view (kept for UI / knockout / backward-compat)."""
+        return self.player_party.all_hps()
+
+    @property
+    def opponent_team_hps(self) -> List[int]:
+        """Derived per-slot HP view (kept for UI / knockout / backward-compat)."""
+        return self.opponent_party.all_hps()
+
+    # ------------------------------------------------------------------
+    # Lifecycle
+    # ------------------------------------------------------------------
+    def initialize(self) -> "BattleSession":
+        """Set up the opening battle state and return ``self``.
+
+        Gives each party member a ``reserves`` list of its teammates (so the
+        engine's switch mechanics can operate), records the two opening log
+        lines and creates the initial ``BattleState``.
+        """
+        self._rebuild_reserves()
+
+        # The persistent HP starts full for every party member.
+        for entry in self.player_team:
+            entry["pokemon"].current_hp = entry["pokemon"].max_hp
+        for entry in self.opponent_team:
+            entry["pokemon"].current_hp = entry["pokemon"].max_hp
+
+        player_active = self.player_team[0]["pokemon"]
+        opponent_active = self.opponent_team[0]["pokemon"]
+        self.state = BattleState(
+            player_hp=player_active.max_hp,
+            opponent_hp=opponent_active.max_hp,
+            turn_count=1,
+            winner=None,
+            player_idx=0,
+            opponent_idx=0,
+        )
+        self.battle_log = [
+            f"Go! {title_name(player_active)}!",
+            f"Your opponent sent out {title_name(opponent_active)}!",
+        ]
+        self.battle_log_turns = [0, 0]
+        self.last_turn_summary = []
+        self._status = SessionStatus.WAITING_FOR_ACTION
+        return self
+
+    def _rebuild_reserves(self) -> None:
+        """Refresh the engine-compat ``reserves`` view for both parties."""
+        self.player_party.rebuild_reserves()
+        self.opponent_party.rebuild_reserves()
+
+    # ------------------------------------------------------------------
+    # State accessors
+    # ------------------------------------------------------------------
+    @property
+    def status(self) -> SessionStatus:
+        return self._status
+
+    def get_state(self) -> dict:
+        """Return a live snapshot of the authoritative battle state."""
+        return {
+            "status": self._status,
+            "mode": self.mode,
+            "state": self.state,
+            "player_team": self.player_team,
+            "opponent_team": self.opponent_team,
+            "player_team_hps": self.player_team_hps,
+            "opponent_team_hps": self.opponent_team_hps,
+        }
+
+    def get_available_actions(self) -> dict:
+        """Return which player actions are currently legal."""
+        if self._status is SessionStatus.WAITING_FOR_ACTION:
+            return {"move": True, "switch": True, "needs_switch": False, "finished": False}
+        if self._status is SessionStatus.WAITING_FOR_SWITCH:
+            return {"move": False, "switch": True, "needs_switch": True, "finished": False}
+        if self._status is SessionStatus.FINISHED:
+            return {"move": False, "switch": False, "needs_switch": False, "finished": True}
+        return {"move": False, "switch": False, "needs_switch": False, "finished": False}
+
+    def get_events(self, after_sequence: Optional[int] = None) -> List[BattleEvent]:
+        """Return the battle's ordered events (optionally only newer ones)."""
+        if after_sequence is None:
+            return list(self._events)
+        return [e for e in self._events if e.sequence > after_sequence]
+
+    def check_battle_result(self) -> Optional[str]:
+        """Return the winner (``"player"``/``"opponent"``/``"draw"``) or None."""
+        return self.state.winner if self.state is not None else None
+
+    def get_result(self) -> Optional[dict]:
+        """Return a summary of the final result, or None while in progress."""
+        if self.state is None or self.state.winner is None:
+            return None
+        return {
+            "winner": self.state.winner,
+            "turn_count": self.state.turn_count,
+            "player_alive": sum(1 for hp in self.player_team_hps if hp > 0),
+            "opponent_alive": sum(1 for hp in self.opponent_team_hps if hp > 0),
+        }
+
+    # ------------------------------------------------------------------
+    # Action submission
+    # ------------------------------------------------------------------
+    def submit_move(self, move) -> TurnResult:
+        """Resolve a turn in which the player attacks with ``move``.
+
+        ``move`` may be an int index into the active Pokémon's move list, a
+        move name, or a ``Move`` object.
+        """
+        self._require_acting()
+        player = self.player_team[self.state.player_idx]["pokemon"]
+        selected_move = self._resolve_move(player, move)
+        return self._resolve_move_turn(player, selected_move)
+
+    def submit_switch(self, pokemon_index: int) -> TurnResult:
+        """Resolve a switch.
+
+        While ``WAITING_FOR_SWITCH`` this performs the forced substitute after a
+        knockout; while ``WAITING_FOR_ACTION`` it performs a manual switch
+        (costing the player's action for the turn).
+        """
+        if self._status is SessionStatus.FINISHED:
+            raise ValueError("battle is already finished")
+        if self._status is SessionStatus.CREATED:
+            raise ValueError("battle has not been initialized")
+        if not (0 <= pokemon_index < len(self.player_team)):
+            raise ValueError(f"invalid team index: {pokemon_index}")
+        if pokemon_index == self.state.player_idx:
+            raise ValueError("cannot switch to the active Pokémon")
+
+        if self._status is SessionStatus.WAITING_FOR_SWITCH:
+            return self._resolve_forced_switch(pokemon_index)
+        return self._resolve_manual_switch(pokemon_index)
+
+    # ------------------------------------------------------------------
+    # Internal: action resolution (mirrors the prior UI orchestration)
+    # ------------------------------------------------------------------
+    def _require_acting(self) -> None:
+        if self._status is SessionStatus.FINISHED:
+            raise ValueError("battle is already finished")
+        if self._status is SessionStatus.CREATED:
+            raise ValueError("battle has not been initialized")
+        if self._status is SessionStatus.WAITING_FOR_SWITCH:
+            raise ValueError("a substitute must be chosen before acting")
+
+    def _resolve_move(self, player: PokemonBattleData, move) -> Move:
+        if isinstance(move, Move):
+            return move
+        if isinstance(move, int):
+            if not (0 <= move < len(player.moves)):
+                raise ValueError(f"invalid move index: {move}")
+            return player.moves[move]
+        if isinstance(move, str):
+            for candidate in player.moves:
+                if candidate.name == move:
+                    return candidate
+            raise ValueError(f"unknown move: {move}")
+        raise ValueError(f"invalid move specifier: {move!r}")
+
+    def _active(self):
+        return self.player_team[self.state.player_idx]["pokemon"]
+
+    def _opponent(self):
+        return self.opponent_team[self.state.opponent_idx]["pokemon"]
+
+    def _resolve_move_turn(self, player: PokemonBattleData, selected_move: Move) -> TurnResult:
+        opponent = self._opponent()
+        state = self.state
+        pi = state.player_idx
+        oi = state.opponent_idx
+
+        begin_recording(player, opponent, state.player_hp, state.opponent_hp)
+        try:
+            with rng_scope(self._rng):
+                opponent_move = choose_opponent_move(opponent, self._rng)
+                player_idx_ref = [pi]
+                opponent_idx_ref = [oi]
+                summary = execute_turn(
+                    state=state,
+                    player=player,
+                    opponent=opponent,
+                    player_move=selected_move,
+                    opponent_move=opponent_move,
+                    player_party=self.player_party,
+                    opponent_party=self.opponent_party,
+                    player_idx=player_idx_ref,
+                    opponent_idx=opponent_idx_ref,
+                    metronome_catalog=self._metronome_catalog,
+                )
+                # A move may have switched the user/target out (U-turn, Roar,
+                # Dragon Tail, Baton Pass, ...): re-point the active members.
+                state.player_idx = player_idx_ref[0]
+                state.opponent_idx = opponent_idx_ref[0]
+                player = self.player_party.pokemon_at(state.player_idx)
+                opponent = self.opponent_party.pokemon_at(state.opponent_idx)
+                summary += apply_end_of_turn_effects(
+                    state=state, player=player, opponent=opponent
+                )
+
+            self.player_party.set_hp(state.player_idx, state.player_hp)
+            self.opponent_party.set_hp(state.opponent_idx, state.opponent_hp)
+
+            knockout_logs, needs_switch = self._handle_knockouts(
+                player_choice=True
+            )
+            summary += knockout_logs
+
+            return self._finish_resolution(summary, needs_switch)
+        except Exception:
+            stop_recording()
+            raise
+
+    def _resolve_manual_switch(self, new_idx: int) -> TurnResult:
+        state = self.state
+        old_idx = state.player_idx
+        oi = state.opponent_idx
+        opponent = self.opponent_team[oi]["pokemon"]
+        old_pokemon = self.player_team[old_idx]["pokemon"]
+
+        begin_recording(old_pokemon, opponent, state.player_hp, state.opponent_hp)
+        try:
+            with rng_scope(self._rng):
+                # SwitchService performs the switch operation itself (validate,
+                # switch-out cleanup, switch-in, entry hazards/ability, HP
+                # bookkeeping, events); this method keeps only the turn
+                # orchestration below.
+                result = self._switch_service.perform_switch(
+                    self.player_party, old_idx, new_idx,
+                    side="player", opponent=opponent, active_hp=state.player_hp,
+                )
+                new_pokemon = result.new_pokemon
+                state.player_idx = new_idx
+                state.player_hp = result.new_hp
+                logs = list(result.logs)
+
+                opponent_move = choose_opponent_move(opponent, self._rng)
+                player_idx_ref = [new_idx]
+                opponent_idx_ref = [oi]
+                if state.opponent_hp > 0 and state.player_hp > 0:
+                    state.opponent_hp, state.player_hp, attack_logs = _perform_attack(
+                        opponent, new_pokemon, opponent_move, state.opponent_hp, state.player_hp,
+                        attacker_party=self.opponent_party, defender_party=self.player_party,
+                        attacker_idx=opponent_idx_ref, defender_idx=player_idx_ref,
+                        metronome_catalog=self._metronome_catalog,
+                    )
+                    state.opponent_idx = opponent_idx_ref[0]
+                    state.player_idx = player_idx_ref[0]
+                    opponent = self.opponent_party.pokemon_at(state.opponent_idx)
+                    new_pokemon = self.player_party.pokemon_at(state.player_idx)
+                    logs.extend(attack_logs)
+
+                logs += apply_end_of_turn_effects(
+                    state=state, player=new_pokemon, opponent=opponent
+                )
+
+            self.player_party.set_hp(state.player_idx, state.player_hp)
+            self.opponent_party.set_hp(state.opponent_idx, state.opponent_hp)
+
+            knockout_logs, needs_switch = self._handle_knockouts(
+                player_choice=True
+            )
+            logs += knockout_logs
+
+            return self._finish_resolution(logs, needs_switch)
+        except Exception:
+            stop_recording()
+            raise
+
+    def _resolve_forced_switch(self, new_idx: int) -> TurnResult:
+        """Switch in the player-chosen substitute after a knockout.
+
+        The attack portion of the turn was already resolved (and its events
+        stashed in ``_pending_turn_events``). This records the switch-in and
+        the turn/battle end, then merges everything into one turn's event list.
+        """
+        if self.player_party.hp_at(new_idx) <= 0:
+            raise ValueError("the chosen Pokémon has fainted")
+
+        state = self.state
+        new_pokemon = self.player_team[new_idx]["pokemon"]
+        state.player_idx = new_idx
+        state.player_hp = self.player_party.hp_at(new_idx)
+
+        opponent = self.opponent_team[state.opponent_idx]["pokemon"]
+        begin_recording(new_pokemon, opponent, state.player_hp, state.opponent_hp)
+        try:
+            recorder = active_recorder()
+            if recorder is not None:
+                recorder.remap(player=new_pokemon)
+            _record(SWITCH_IN, actor="player",
+                    text=f"Go! {title_name(new_pokemon)}!",
+                    hp_updates={"player": state.player_hp})
+            if recorder is not None:
+                recorder.finalize(
+                    TURN_END,
+                    text=f"第 {state.turn_count} 回合结束",
+                    hp_player=state.player_hp,
+                    hp_opponent=state.opponent_hp,
+                )
+                if state.winner is not None:
+                    recorder.finalize(
+                        BATTLE_END,
+                        text="🏁 战斗结束！" if state.winner == "player" else "🏁 战斗结束……",
+                        hp_player=state.player_hp,
+                        hp_opponent=state.opponent_hp,
+                    )
+            switch_events = stop_recording()
+        except Exception:
+            stop_recording()
+            raise
+
+        switch_log = f"Go! {title_name(new_pokemon)}!"
+        self.battle_log.append(switch_log)
+        self.battle_log_turns.append(state.turn_count)
+        self.last_turn_summary.append(switch_log)
+
+        # Merge the earlier attack-phase events with the switch-in events.
+        turn = state.turn_count
+        self._commit_events(self._pending_turn_events, turn)
+        self._pending_turn_events = []
+        merged_events = self._commit_events(switch_events, turn)
+
+        self._needs_switch = False
+        self._advance_or_finish()
+
+        return TurnResult(
+            turn=turn,
+            logs=[switch_log],
+            events=merged_events,
+            winner=state.winner,
+            needs_switch=False,
+            status=self._status,
+        )
+
+    # ------------------------------------------------------------------
+    # Internal: knockout / finalization
+    # ------------------------------------------------------------------
+    def _handle_knockouts(self, *, player_choice: bool) -> tuple:
+        """Record FAINT and switch in replacements for any side that fainted."""
+        return _handle_knockouts(
+            self.state,
+            self.player_team,
+            self.opponent_team,
+            self.player_team_hps,
+            self.opponent_team_hps,
+            player_choice=player_choice,
+        )
+
+    def _finish_resolution(self, summary: List[str], needs_switch: bool) -> TurnResult:
+        state = self.state
+        turn = state.turn_count
+
+        self.last_turn_summary = summary
+        self.battle_log.extend(summary)
+        self.battle_log_turns.extend([turn] * len(summary))
+
+        if needs_switch:
+            # Defer the player's substitute; stash the attack-phase events.
+            self._pending_turn_events = stop_recording()
+            self._needs_switch = True
+            self._status = SessionStatus.WAITING_FOR_SWITCH
+            return TurnResult(
+                turn=turn, logs=summary, events=[], winner=state.winner,
+                needs_switch=True, status=self._status,
+            )
+
+        recorder = active_recorder()
+        if recorder is not None:
+            recorder.finalize(
+                TURN_END,
+                text=f"第 {turn} 回合结束",
+                hp_player=state.player_hp,
+                hp_opponent=state.opponent_hp,
+            )
+            if state.winner is not None:
+                recorder.finalize(
+                    BATTLE_END,
+                    text="🏁 战斗结束！" if state.winner == "player" else "🏁 战斗结束……",
+                    hp_player=state.player_hp,
+                    hp_opponent=state.opponent_hp,
+                )
+        events = self._commit_events(stop_recording(), turn)
+
+        self._advance_or_finish()
+        return TurnResult(
+            turn=turn, logs=summary, events=events, winner=state.winner,
+            needs_switch=False, status=self._status,
+        )
+
+    def _advance_or_finish(self) -> None:
+        if self.state.winner is not None:
+            self._status = SessionStatus.FINISHED
+        else:
+            self.state.turn_count += 1
+            self._status = SessionStatus.WAITING_FOR_ACTION
+
+    def _commit_events(self, events: List[BattleEvent], turn: int) -> List[BattleEvent]:
+        """Stamp global ordering on events and append them to the session log."""
+        for event in events:
+            event.sequence = self._event_sequence
+            event.turn = turn
+            self._event_sequence += 1
+            self._events.append(event)
+        return events
+
+    # ------------------------------------------------------------------
+    # Serialization (JSON-compatible; no pickle)
+    # ------------------------------------------------------------------
+    def to_dict(self) -> dict:
+        """Export the complete battle state as a JSON-serializable dict."""
+        return {
+            "mode": self.mode,
+            "status": self._status.value,
+            "rng": _rng_state_to_dict(self._rng),
+            "state": self.state.to_dict() if self.state is not None else None,
+            "player_team": [
+                {"id": entry.get("id"), "pokemon": entry["pokemon"].to_dict()}
+                for entry in self.player_team
+            ],
+            "opponent_team": [
+                {"id": entry.get("id"), "pokemon": entry["pokemon"].to_dict()}
+                for entry in self.opponent_team
+            ],
+            "battle_log": list(self.battle_log),
+            "battle_log_turns": list(self.battle_log_turns),
+            "last_turn_summary": list(self.last_turn_summary),
+            "events": [e.to_dict() for e in self._events],
+            "event_sequence": self._event_sequence,
+            "pending_turn_events": [e.to_dict() for e in self._pending_turn_events],
+            "needs_switch": self._needs_switch,
+        }
+
+    @classmethod
+    def from_dict(cls, data: dict) -> "BattleSession":
+        """Rebuild a session from ``to_dict`` output; play continues normally.
+
+        The Metronome move catalog is intentionally *not* serialized (it is
+        read-only shared data injected by the host). Re-inject it after restore
+        by setting ``session._metronome_catalog = catalog`` (as
+        :meth:`BattleSessionFactory.restore` does) before the next turn if
+        Metronome is needed.
+
+        ``from_dict`` bypasses ``__init__``, so it establishes the same input
+        ownership isolation here: the serialized ``data`` is deep-copied once,
+        which guarantees that (a) two restores from the same ``data`` share no
+        nested Pokémon / move / stat containers, and (b) the caller's ``data``
+        is never mutated.
+        """
+        data = deepcopy(data)
+        session = cls.__new__(cls)
+        session.mode = data["mode"]
+        session._rng = _rng_state_from_dict(data["rng"])
+        session._metronome_catalog = None
+        session.state = BattleState.from_dict(data["state"]) if data.get("state") else None
+        session.player_team = [
+            {"id": entry.get("id"), "pokemon": PokemonBattleData.from_dict(entry["pokemon"])}
+            for entry in data["player_team"]
+        ]
+        session.opponent_team = [
+            {"id": entry.get("id"), "pokemon": PokemonBattleData.from_dict(entry["pokemon"])}
+            for entry in data["opponent_team"]
+        ]
+        # Rebuild the party HP view (per-pokémon current_hp is authoritative and
+        # already restored by PokemonBattleData.from_dict).
+        session.player_party = PartyState(session.player_team)
+        session.opponent_party = PartyState(session.opponent_team)
+        session._switch_service = SwitchService()
+        # Rebuild the per-team ``reserves`` lists (they form an object cycle and
+        # are deliberately left out of the serialized form).
+        session._rebuild_reserves()
+        session.battle_log = list(data["battle_log"])
+        session.battle_log_turns = list(data["battle_log_turns"])
+        session.last_turn_summary = list(data["last_turn_summary"])
+        session._events = [BattleEvent.from_dict(e) for e in data.get("events", [])]
+        session._event_sequence = data["event_sequence"]
+        session._pending_turn_events = [
+            BattleEvent.from_dict(e) for e in data.get("pending_turn_events", [])
+        ]
+        session._needs_switch = data.get("needs_switch", False)
+        session._status = SessionStatus(data["status"])
+        return session
+
+
+def _rng_state_to_dict(rng: random.Random) -> dict:
+    version, state, gauss_next = rng.getstate()
+    return {"version": version, "state": list(state), "gauss_next": gauss_next}
+
+
+def _rng_state_from_dict(data: dict) -> random.Random:
+    rng = random.Random()
+    rng.setstate((data["version"], tuple(data["state"]), data["gauss_next"]))
+    return rng

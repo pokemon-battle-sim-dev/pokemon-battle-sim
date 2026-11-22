@@ -5,7 +5,8 @@ accounting (Metronome spends 1 PP, the called move spends none and its catalog
 PP is untouched), execution effects (damage / stat change / healing / status
 ailment), and battle-flow logging (original move vs. called move, no double
 execution). These tests run offline against locally constructed Move objects
-and use an injectable catalog + patched random choice for reproducibility.
+and pass the catalog explicitly to the attack entry point, with a patched
+random choice for reproducibility.
 """
 
 import unittest
@@ -15,7 +16,6 @@ from src.battle import (
     METRONOME_EXCLUDED_MOVES,
     _perform_attack,
     build_metronome_pool,
-    set_metronome_move_catalog,
 )
 from src.models import Move, PokemonBattleData, Stats
 
@@ -86,21 +86,19 @@ def make_pokemon(
     )
 
 
-def attack(user, target, move, *, user_hp=None, target_hp=None):
+def attack(user, target, move, *, user_hp=None, target_hp=None, metronome_catalog=None):
     """Resolve one attack and return the updated HP and battle log."""
     return _perform_attack(
         user, target, move,
         user_hp if user_hp is not None else user.max_hp,
         target_hp if target_hp is not None else target.max_hp,
         force_hit=True, force_effect=True, ignore_status_restrictions=True,
+        metronome_catalog=metronome_catalog,
     )
 
 
 class MetronomePoolTests(unittest.TestCase):
     """Move-pool filtering: banned moves, known moves, metronome itself, empty."""
-
-    def tearDown(self):
-        set_metronome_move_catalog(None)
 
     def test_banned_moves_are_excluded(self):
         catalog = {name: make_move(name) for name in METRONOME_EXCLUDED_MOVES}
@@ -143,16 +141,13 @@ class MetronomePoolTests(unittest.TestCase):
 class MetronomePPTests(unittest.TestCase):
     """PP accounting: Metronome spends 1 PP, the called move spends none."""
 
-    def tearDown(self):
-        set_metronome_move_catalog(None)
-
     def test_metronome_consumes_one_pp(self):
         metronome = make_move("metronome", pp=10)
         user = make_pokemon("user", moves=[metronome])
         target = make_pokemon("target")
-        set_metronome_move_catalog({"tackle": make_move("tackle", damage_class="physical", power=40)})
+        catalog = {"tackle": make_move("tackle", damage_class="physical", power=40)}
         with patch("src.battle.random.choice", side_effect=lambda seq: seq[0]):
-            attack(user, target, metronome)
+            attack(user, target, metronome, metronome_catalog=catalog)
         self.assertEqual(metronome.current_pp, 9)
 
     def test_called_move_does_not_consume_pp(self):
@@ -160,9 +155,9 @@ class MetronomePPTests(unittest.TestCase):
         user = make_pokemon("user", moves=[metronome])
         target = make_pokemon("target")
         called = make_move("tackle", damage_class="physical", power=40, pp=20)
-        set_metronome_move_catalog({"tackle": called})
+        catalog = {"tackle": called}
         with patch("src.battle.random.choice", side_effect=lambda seq: seq[0]):
-            attack(user, target, metronome)
+            attack(user, target, metronome, metronome_catalog=catalog)
         # The catalog's Move object is never mutated.
         self.assertEqual(called.current_pp, 20)
         self.assertEqual(called.pp, 20)
@@ -171,16 +166,13 @@ class MetronomePPTests(unittest.TestCase):
 class MetronomeEffectTests(unittest.TestCase):
     """Called-move effects reuse the existing engine."""
 
-    def tearDown(self):
-        set_metronome_move_catalog(None)
-
     def test_calls_damage_move(self):
         metronome = make_move("metronome", pp=10)
         user = make_pokemon("user", moves=[metronome])
         target = make_pokemon("target", hp=100, defense=50)
-        set_metronome_move_catalog({"tackle": make_move("tackle", damage_class="physical", power=40)})
+        catalog = {"tackle": make_move("tackle", damage_class="physical", power=40)}
         with patch("src.battle.random.choice", side_effect=lambda seq: seq[0]):
-            _, target_hp, logs = attack(user, target, metronome, target_hp=100)
+            _, target_hp, logs = attack(user, target, metronome, target_hp=100, metronome_catalog=catalog)
         self.assertLess(target_hp, 100)
         self.assertTrue(any("tackle" in line.lower() for line in logs))
 
@@ -189,9 +181,9 @@ class MetronomeEffectTests(unittest.TestCase):
         user = make_pokemon("user", moves=[metronome])
         target = make_pokemon("target")
         swords = make_move("swords-dance", stat_changes={"attack": 2}, stat_change_target="user")
-        set_metronome_move_catalog({"swords-dance": swords})
+        catalog = {"swords-dance": swords}
         with patch("src.battle.random.choice", side_effect=lambda seq: seq[0]):
-            attack(user, target, metronome)
+            attack(user, target, metronome, metronome_catalog=catalog)
         self.assertEqual(user.stat_stages["attack"], 2)
 
     def test_calls_recovery_move(self):
@@ -199,9 +191,9 @@ class MetronomeEffectTests(unittest.TestCase):
         user = make_pokemon("user", moves=[metronome], hp=100)
         target = make_pokemon("target")
         recover = make_move("recover")
-        set_metronome_move_catalog({"recover": recover})
+        catalog = {"recover": recover}
         with patch("src.battle.random.choice", side_effect=lambda seq: seq[0]):
-            user_hp, _, _ = attack(user, target, metronome, user_hp=40)
+            user_hp, _, _ = attack(user, target, metronome, user_hp=40, metronome_catalog=catalog)
         self.assertGreater(user_hp, 40)
 
     def test_calls_status_ailment_move(self):
@@ -209,25 +201,22 @@ class MetronomeEffectTests(unittest.TestCase):
         user = make_pokemon("user", moves=[metronome])
         target = make_pokemon("target")
         twave = make_move("thunder-wave", ailment="paralysis", ailment_chance=100, ailment_target="target")
-        set_metronome_move_catalog({"thunder-wave": twave})
+        catalog = {"thunder-wave": twave}
         with patch("src.battle.random.choice", side_effect=lambda seq: seq[0]):
-            attack(user, target, metronome)
+            attack(user, target, metronome, metronome_catalog=catalog)
         self.assertEqual(target.status, "paralysis")
 
 
 class MetronomeFlowTests(unittest.TestCase):
     """Battle-flow logging and single-execution guarantees."""
 
-    def tearDown(self):
-        set_metronome_move_catalog(None)
-
     def test_logs_original_and_called_move(self):
         metronome = make_move("metronome", pp=10)
         user = make_pokemon("user", moves=[metronome])
         target = make_pokemon("target")
-        set_metronome_move_catalog({"tackle": make_move("tackle", damage_class="physical", power=40)})
+        catalog = {"tackle": make_move("tackle", damage_class="physical", power=40)}
         with patch("src.battle.random.choice", side_effect=lambda seq: seq[0]):
-            _, _, logs = attack(user, target, metronome)
+            _, _, logs = attack(user, target, metronome, metronome_catalog=catalog)
         lowered = [line.lower() for line in logs]
         self.assertTrue(any("used metronome" in line for line in lowered))
         self.assertTrue(any("metronome called tackle" in line for line in lowered))
@@ -236,9 +225,9 @@ class MetronomeFlowTests(unittest.TestCase):
         metronome = make_move("metronome", pp=10)
         user = make_pokemon("user", moves=[metronome])
         target = make_pokemon("target")
-        set_metronome_move_catalog({"tackle": make_move("tackle", damage_class="physical", power=40)})
+        catalog = {"tackle": make_move("tackle", damage_class="physical", power=40)}
         with patch("src.battle.random.choice", side_effect=lambda seq: seq[0]):
-            _, _, logs = attack(user, target, metronome)
+            _, _, logs = attack(user, target, metronome, metronome_catalog=catalog)
         used_tackle = sum(1 for line in logs if "used tackle" in line.lower())
         self.assertEqual(used_tackle, 1)
 
@@ -246,16 +235,15 @@ class MetronomeFlowTests(unittest.TestCase):
         metronome = make_move("metronome", pp=10)
         user = make_pokemon("user", moves=[metronome])
         target = make_pokemon("target")
-        set_metronome_move_catalog({"tackle": make_move("tackle", damage_class="physical", power=40)})
+        catalog = {"tackle": make_move("tackle", damage_class="physical", power=40)}
         with patch("src.battle.random.choice", side_effect=lambda seq: seq[0]):
-            attack(user, target, metronome)
+            attack(user, target, metronome, metronome_catalog=catalog)
         self.assertEqual(metronome.current_pp, 9)  # exactly one PP spent
 
     def test_empty_pool_fails_gracefully(self):
         metronome = make_move("metronome", pp=10)
         user = make_pokemon("user", moves=[metronome])
         target = make_pokemon("target")
-        set_metronome_move_catalog(None)
         _, target_hp, logs = attack(user, target, metronome)
         self.assertEqual(target_hp, target.max_hp)  # no damage, no crash
         self.assertTrue(any("metronome failed" in line.lower() for line in logs))

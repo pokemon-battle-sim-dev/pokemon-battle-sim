@@ -1,5 +1,9 @@
 # Downloaded Pokémon sprites
 /src/assets/pokemon/
+/src/assets/pokemon_thumbnails/
+# Copied by frontend/scripts/copy-assets.mjs (derived from /src/assets/pokemon)
+frontend/public/pokemon/
+frontend/public/pokemon_thumbnails/
 
 # Python
 __pycache__/
@@ -14,6 +18,10 @@ __pycache__/
 venv/
 env/
 
+# Node / frontend
+node_modules/
+frontend/dist/
+
 # Environment / secrets
 .env
 .env.*
@@ -21,6 +29,9 @@ env/
 
 # Generated diagnostic artifacts
 api_audit_report.json
+
+# Dev launcher logs (dev.py)
+logs/
 
 # Project workspace data (agent memory, session state)
 .workbuddy/
@@ -33,3 +44,11 @@ api_audit_report.json
 # OS
 .DS_Store
 Thumbs.db
+
+# Screenshots
+screenshots/
+
+# Docs
+docs/
+
+

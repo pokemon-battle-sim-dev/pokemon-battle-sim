@@ -20,6 +20,7 @@ from src.battle import (
     _transform_target_blocked,
 )
 from src.models import Move, PokemonBattleData, ReservePokemon, Stats
+from src.party import party_from_pokemon
 
 
 def make_move(name="tackle", *, move_type="normal", power=40, pp=20, damage_class="physical"):
@@ -101,10 +102,12 @@ class TransformMechanicsTests(unittest.TestCase):
         _transform(ditto, target)
         self.assertEqual(ditto.transformed_into, "gengar")
 
-        _switch_active(ditto, 60, 0, reason=SWITCH_MANUAL, opponent=target)
+        party = party_from_pokemon(ditto)  # [ditto, bulbasaur]
+        new_idx, _, _ = _switch_active(party, 0, 1, reason=SWITCH_MANUAL, opponent=target, active_hp=60)
+        self.assertEqual(new_idx, 1)
 
-        # The benched (outgoing) Ditto is now the last reserve and is restored.
-        restored = ditto.reserves[-1].pokemon
+        # The benched (outgoing) Ditto is still party slot 0 and is restored.
+        restored = party.pokemon_at(0)
         self.assertEqual(restored.name, "ditto")
         self.assertEqual(restored.ability, "limber")
         self.assertEqual(restored.types, ["normal"])
@@ -123,10 +126,12 @@ class TransformMechanicsTests(unittest.TestCase):
         _transform(ditto, target)
         self.assertEqual(ditto.transformed_into, "gengar")
 
-        new_hp, logs, switched = _force_switch(ditto, 55, reason=SWITCH_FORCED, opponent=target)
+        party = party_from_pokemon(ditto)  # [ditto, bulbasaur]
+        new_idx, _, _, switched = _force_switch(party, 0, reason=SWITCH_FORCED, opponent=target, active_hp=55)
 
         self.assertTrue(switched)
-        restored = ditto.reserves[-1].pokemon
+        self.assertEqual(new_idx, 1)
+        restored = party.pokemon_at(0)
         self.assertEqual(restored.name, "ditto")
         self.assertEqual(restored.ability, "limber")
         self.assertEqual(restored.types, ["normal"])

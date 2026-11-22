@@ -12,10 +12,10 @@ import streamlit as st
 from PIL import Image
 
 from src.api import POKEAPI_BASE_URL, calculate_battle_stats, get_pokemon_details
-from src.battle import set_metronome_move_catalog
 from src.damage import TYPE_CHART, SUPPORTED_POWERLESS_DAMAGE_MOVES
 from src.effects import ailment_application_chance
-from src.models import BattleState, Move, PokemonBattleData, ReservePokemon, reset_for_battle, title_name
+from src.models import Move, PokemonBattleData, reset_for_battle, title_name
+from src.session import BattleSession
 from src.ui.cache import get_pokedex_catalog
 from src.ui.components import MOVE_TYPE_COLORS
 from src.ui.layout import render_layout_selector
@@ -1457,10 +1457,6 @@ def _start_team_battle(catalog: Dict, team: List[Dict]) -> None:
     if not team:
         return
 
-    # Inject the local PokéAPI move catalog so Metronome (and the opponent's
-    # Metronome) can build its random move pool from the full legal move set.
-    set_metronome_move_catalog(catalog.get("moves"))
-
     # Avoid duplicating the player's active species in the opponent party.
     player_species = {entry["pokemon"].name for entry in team}
     opponent_pool = [name for name in catalog["names"] if name not in player_species]
@@ -1495,47 +1491,32 @@ def _start_team_battle(catalog: Dict, team: List[Dict]) -> None:
         for entry in st.session_state.player_team
     ]
 
-    # Give each party member a reserves list of its teammates so the battle
-    # engine's switch mechanics (Roar, Dragon Tail, U-turn, Baton Pass, ...)
-    # can operate on the full party during battle.
-    for index, entry in enumerate(player_team):
-        entry["pokemon"].reserves = [
-            ReservePokemon(other["pokemon"], other["pokemon"].max_hp)
-            for other_index, other in enumerate(player_team)
-            if other_index != index
-        ]
-    for index, entry in enumerate(opponent_team):
-        entry["pokemon"].reserves = [
-            ReservePokemon(other["pokemon"], other["pokemon"].max_hp)
-            for other_index, other in enumerate(opponent_team)
-            if other_index != index
-        ]
-
     player_active = player_team[0]["pokemon"]
     opponent_active = opponent_team[0]["pokemon"]
 
-    st.session_state.player_team = player_team
-    st.session_state.opponent_team = opponent_team
-    st.session_state.player_team_hps = [p["pokemon"].max_hp for p in player_team]
-    st.session_state.opponent_team_hps = [p["pokemon"].max_hp for p in opponent_team]
+    # Hand the full battle lifecycle over to BattleSession. The UI keeps only a
+    # reference and a mirrored view for rendering; all rules live in the session
+    # (and, beneath it, the existing engine).
+    session = BattleSession(
+        player_team,
+        opponent_team,
+        mode=st.session_state.get("battle_mode", "normal"),
+        metronome_catalog=catalog.get("moves"),
+    )
+    session.initialize()
+    st.session_state.battle_session = session
 
+    st.session_state.player_team = session.player_team
+    st.session_state.opponent_team = session.opponent_team
+    st.session_state.player_team_hps = session.player_team_hps
+    st.session_state.opponent_team_hps = session.opponent_team_hps
     st.session_state.player = player_active
     st.session_state.opponent = opponent_active
     st.session_state["battle_selected_move"] = player_active.moves[0].name
-    st.session_state.battle_state = BattleState(
-        player_hp=player_active.max_hp,
-        opponent_hp=opponent_active.max_hp,
-        turn_count=1,
-        winner=None,
-        player_idx=0,
-        opponent_idx=0,
-    )
-    st.session_state.battle_log = [
-        f"Go! {title_name(player_active)}!",
-        f"Your opponent sent out {title_name(opponent_active)}!",
-    ]
-    st.session_state.battle_log_turns = [0, 0]
-    st.session_state.last_turn_summary = []
+    st.session_state.battle_state = session.state
+    st.session_state.battle_log = session.battle_log
+    st.session_state.battle_log_turns = session.battle_log_turns
+    st.session_state.last_turn_summary = session.last_turn_summary
     st.session_state.presentation = None
     st.session_state.pending_player_switch = False
     st.session_state.battle_interaction_mode = "main"

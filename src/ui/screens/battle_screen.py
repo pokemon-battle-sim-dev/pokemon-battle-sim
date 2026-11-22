@@ -2,25 +2,16 @@
 
 The screen is organised into five regions: a header, the battle arena
 (opponent / field environment / player), the interaction panel, a collapsible
-battle log, and a result screen once the battle ends. All battle outcomes come
-from the existing Battle Engine (``execute_turn`` / ``apply_end_of_turn_effects``);
-this module only renders the current state and forwards the player's chosen
-actions to that engine.
+battle log, and a result screen once the battle ends. The screen is now a thin
+client of :class:`~src.session.BattleSession`: it renders the session's state,
+forwards the player's chosen actions via ``submit_move`` / ``submit_switch``,
+and plays back the returned events. All battle rules live in the session and,
+beneath it, the existing battle engine.
 """
-
-import random
 
 import streamlit as st
 
-from src.battle import (
-    LOCKED_COMBO_MOVES,
-    _apply_entry_abilities,
-    _apply_entry_hazards,
-    _perform_attack,
-    _reset_on_switch_out,
-    apply_end_of_turn_effects,
-    execute_turn,
-)
+from src.battle import LOCKED_COMBO_MOVES
 from src.battle_events import (
     BATTLE_END,
     DAMAGE,
@@ -39,12 +30,10 @@ from src.battle_events import (
     SWITCH_OUT,
     TURN_END,
     WEATHER_CHANGE,
-    _record,
-    active_recorder,
-    begin_recording,
-    stop_recording,
 )
-from src.models import BattleState, Move, PokemonBattleData, ReservePokemon, title_name
+from src.models import BattleState, Move, PokemonBattleData, title_name
+from src.session import BattleSession, SessionStatus
+from src.session.battle_session import _handle_knockouts
 from src.ui.components import MOVE_TYPE_COLORS, hp_bar, hp_color, stat_stages_html, status_badge
 from src.ui.layout import render_layout_selector
 from src.ui.presentation import (
@@ -104,17 +93,6 @@ _EVENT_LABELS = {
 }
 
 
-def _choose_opponent_move(opponent: PokemonBattleData) -> Move:
-    """Choose a move the opponent can currently use."""
-    usable_moves = [move for move in opponent.moves if move.current_pp > 0]
-    if usable_moves:
-        return random.choice(usable_moves)
-    if not opponent.moves:
-        raise ValueError(f"{opponent.name} has no moves available.")
-    # The battle engine is expected to handle Struggle when PP is exhausted.
-    return opponent.moves[0]
-
-
 def _move_hover_details(move: Move) -> str:
     """Build the full move summary shown when its battle button is hovered."""
     move_class = _MOVE_CLASS_LABELS.get(move.damage_class, move.damage_class)
@@ -153,14 +131,6 @@ def _move_hover_details(move: Move) -> str:
     return "\n\n".join(lines)
 
 
-def _next_alive_index(hps, current: int) -> int:
-    """Return the first party slot with HP remaining, excluding ``current``."""
-    for index, hp in enumerate(hps):
-        if index != current and hp > 0:
-            return index
-    return current
-
-
 def _forced_move_of(player: PokemonBattleData):
     """Return the move the player is locked into (charge/combo), or None."""
     charging = getattr(player, "charging_move", None)
@@ -190,81 +160,8 @@ def _move_is_usable(move: Move, player: PokemonBattleData, forced_move) -> tuple
     return True, ""
 
 
-def _handle_knockouts(state, player_team, opponent_team, player_hps, opponent_hps,
-                      *, player_choice: bool = False):
-    """Switch in replacements for any active that just fainted.
-
-    Returns ``(logs, needs_player_switch)``. A FAINT event is recorded for every
-    Pokémon that went down — including the final one, which previously slipped
-    through silently. The opponent always auto-switches to its first alive
-    reserve (the AI choice). For the player's side:
-
-    * When ``player_choice`` is False (fast mode) the first alive reserve is
-      auto-selected, preserving the original fast-battle behaviour.
-    * When ``player_choice`` is True (normal-speed mode) no reserve is chosen:
-      ``needs_player_switch`` is returned True so the caller can pause playback
-      and let the player pick a substitute before the turn is finalized.
-    """
-    logs = []
-    pi = state.player_idx
-    oi = state.opponent_idx
-    player_out = player_hps[pi] <= 0
-    opponent_out = opponent_hps[oi] <= 0
-
-    player_remaining = [i for i, hp in enumerate(player_hps) if hp > 0]
-    opponent_remaining = [i for i, hp in enumerate(opponent_hps) if hp > 0]
-
-    needs_player_switch = False
-
-    # Record FAINT for every side that went down (including the final knockout).
-    if player_out:
-        fallen = player_team[pi]["pokemon"]
-        _record(FAINT, actor="player", text=f"{title_name(fallen)} 倒下了！",
-                hp_updates={"player": 0})
-        logs.append(f"{title_name(fallen)} 倒下了！")
-    if opponent_out:
-        fallen = opponent_team[oi]["pokemon"]
-        _record(FAINT, actor="opponent", text=f"Wild {title_name(fallen)} fainted!",
-                hp_updates={"opponent": 0})
-        logs.append(f"Wild {title_name(fallen)} fainted!")
-
-    if not player_remaining and not opponent_remaining:
-        state.winner = "draw"
-    elif not player_remaining:
-        state.winner = "opponent"
-    elif not opponent_remaining:
-        state.winner = "player"
-    else:
-        # The opponent's replacement is always chosen by the AI.
-        if opponent_out:
-            new_oi = _next_alive_index(opponent_hps, oi)
-            state.opponent_idx = new_oi
-            recorder = active_recorder()
-            if recorder is not None:
-                recorder.remap(opponent=opponent_team[new_oi]["pokemon"])
-            _record(SWITCH_IN, actor="opponent",
-                    text=f"Opponent sent out {title_name(opponent_team[new_oi]['pokemon'])}!",
-                    hp_updates={"opponent": int(opponent_hps[new_oi])})
-            logs.append(f"Opponent sent out {title_name(opponent_team[new_oi]['pokemon'])}!")
-        # The player's replacement: auto-select in fast mode, or defer to the
-        # player's choice in normal-speed mode.
-        if player_out:
-            if player_choice:
-                needs_player_switch = True
-            else:
-                new_pi = _next_alive_index(player_hps, pi)
-                state.player_idx = new_pi
-                recorder = active_recorder()
-                if recorder is not None:
-                    recorder.remap(player=player_team[new_pi]["pokemon"])
-                _record(SWITCH_IN, actor="player",
-                        text=f"Go! {title_name(player_team[new_pi]['pokemon'])}!",
-                        hp_updates={"player": int(player_hps[new_pi])})
-                logs.append(f"Go! {title_name(player_team[new_pi]['pokemon'])}!")
-
-    state.player_hp = player_hps[state.player_idx]
-    state.opponent_hp = opponent_hps[state.opponent_idx]
-    return logs, needs_player_switch
+# ``_handle_knockouts`` is imported from ``src.session.battle_session`` (single
+# source of truth); the battle screen no longer keeps its own copy.
 
 
 # ---------------------------------------------------------------------------
@@ -284,7 +181,6 @@ def _render_battle_header(state: BattleState) -> None:
             render_layout_selector(compact=True)
         with exit_col:
             if st.button("🚪 退出", key="battle_exit", use_container_width=True):
-                stop_recording()
                 st.session_state.screen = "init"
                 st.session_state.battle_interaction_mode = "main"
                 st.session_state.presentation = None
@@ -517,7 +413,7 @@ def _render_move_selection(player: PokemonBattleData, forced_move, state: Battle
     else:
         use_label = f"使用 {selected_move.name.replace('-', ' ').title()} →"
     if st.button(use_label, key="use_battle_move", type="primary", use_container_width=True):
-        _resolve_player_turn(state, selected_move)
+        _submit_move_via_session(selected_move)
     if st.button("← 返回", key="move_back", use_container_width=True):
         st.session_state.battle_interaction_mode = "main"
         st.rerun()
@@ -564,7 +460,7 @@ def _render_pokemon_switch_selection(team, hps, active_idx: int, state: BattleSt
                     st.caption("无法上场")
                 else:
                     if st.button("替换上场", key=f"switch_to_{idx}", use_container_width=True):
-                        _perform_manual_switch(state, idx)
+                        _submit_switch_via_session(idx)
     if st.button("← 返回", key="switch_back", use_container_width=True):
         st.session_state.battle_interaction_mode = "main"
         st.rerun()
@@ -599,7 +495,7 @@ def _render_forced_switch_selection(team, hps, state: BattleState) -> None:
                     st.markdown(badge, unsafe_allow_html=True)
             with action_col:
                 if st.button("替换上场", key=f"forced_switch_to_{idx}", use_container_width=True):
-                    _perform_forced_switch(state, idx)
+                    _submit_switch_via_session(idx)
 
 
 def _group_log_by_turn(log, turns):
@@ -652,259 +548,67 @@ def _render_battle_log() -> None:
 
 
 # ---------------------------------------------------------------------------
-# Action handlers
+# Action handlers (delegate to BattleSession)
 # ---------------------------------------------------------------------------
 
-def _finalize_resolved_turn(state: BattleState, logs, recording: bool,
-                            needs_player_switch: bool) -> None:
-    """Persist a resolved turn and transition to presentation / result / next turn.
+def _get_session() -> BattleSession:
+    """Return the active BattleSession, keeping its mode in sync with the UI."""
+    session = st.session_state.get("battle_session")
+    if session is None:
+        raise RuntimeError("BattleSession has not been created yet.")
+    session.mode = st.session_state.get("battle_mode", session.mode)
+    return session
 
-    When ``needs_player_switch`` is True (normal-speed mode and the player's
-    active fainted but reserves remain), the turn is *not* finalized yet: the
-    active recorder is kept open, the player is asked to pick a substitute, and
-    the switch-in + turn end are appended once that choice is made.
-    """
-    player_team = st.session_state.player_team
-    opponent_team = st.session_state.opponent_team
-    player_hps = st.session_state.player_team_hps
-    opponent_hps = st.session_state.opponent_team_hps
 
-    st.session_state.last_turn_summary = logs
-    st.session_state.battle_log.extend(logs)
-    st.session_state.battle_log_turns.extend([state.turn_count] * len(logs))
-    st.session_state.player = player_team[state.player_idx]["pokemon"]
-    st.session_state.opponent = opponent_team[state.opponent_idx]["pokemon"]
-    st.session_state.battle_state = state
-    st.session_state.player_team_hps = player_hps
-    st.session_state.opponent_team_hps = opponent_hps
+def _sync_ui_from_session(session: BattleSession) -> None:
+    """Mirror the session's authoritative state into the flat session keys."""
+    st.session_state.player_team = session.player_team
+    st.session_state.opponent_team = session.opponent_team
+    st.session_state.player_team_hps = session.player_team_hps
+    st.session_state.opponent_team_hps = session.opponent_team_hps
+    st.session_state.battle_state = session.state
+    st.session_state.battle_log = session.battle_log
+    st.session_state.battle_log_turns = session.battle_log_turns
+    st.session_state.last_turn_summary = session.last_turn_summary
+    st.session_state.player = session.player_team[session.state.player_idx]["pokemon"]
+    st.session_state.opponent = session.opponent_team[session.state.opponent_idx]["pokemon"]
+    st.session_state["battle_selected_move"] = st.session_state.player.moves[0].name
+    st.session_state.pending_player_switch = (
+        session.status is SessionStatus.WAITING_FOR_SWITCH
+    )
+    st.session_state.battle_interaction_mode = (
+        "forced_switch"
+        if session.status is SessionStatus.WAITING_FOR_SWITCH
+        else "main"
+    )
 
-    if recording and needs_player_switch:
-        st.session_state.pending_player_switch = True
-        st.session_state.battle_interaction_mode = "forced_switch"
-        # The recorder stays open so the switch-in + turn end can be appended.
+
+def _handle_turn_result(result) -> None:
+    """Transition to the forced-switch picker, presentation, or the result screen."""
+    if result.needs_switch:
+        st.rerun()
+    elif st.session_state.get("battle_mode") == "normal":
+        start_presentation(result.events, result.turn)
+        st.rerun()
+    elif result.winner is not None:
+        st.session_state.screen = "result"
+        st.rerun()
+    else:
         st.rerun()
 
-    events = []
-    if recording:
-        recorder = active_recorder()
-        if recorder is not None:
-            recorder.finalize(
-                TURN_END,
-                text=f"第 {state.turn_count} 回合结束",
-                hp_player=state.player_hp,
-                hp_opponent=state.opponent_hp,
-            )
-            if state.winner is not None:
-                recorder.finalize(
-                    BATTLE_END,
-                    text="🏁 战斗结束！" if state.winner == "player" else "🏁 战斗结束……",
-                    hp_player=state.player_hp,
-                    hp_opponent=state.opponent_hp,
-                )
-        events = stop_recording()
 
-    st.session_state.battle_interaction_mode = "main"
-    if recording:
-        start_presentation(events, state.turn_count)
-    elif state.winner is not None:
-        st.session_state.screen = "result"
-    else:
-        state.turn_count += 1
-        st.session_state.battle_state = state
-    st.rerun()
+def _submit_move_via_session(selected_move) -> None:
+    session = _get_session()
+    result = session.submit_move(selected_move)
+    _sync_ui_from_session(session)
+    _handle_turn_result(result)
 
 
-def _resolve_player_turn(state: BattleState, selected_move: Move) -> None:
-    """Execute the player's chosen move and update all battle state."""
-    player_team = st.session_state.player_team
-    opponent_team = st.session_state.opponent_team
-    player_hps = st.session_state.player_team_hps
-    opponent_hps = st.session_state.opponent_team_hps
-    pi = state.player_idx
-    oi = state.opponent_idx
-    player = player_team[pi]["pokemon"]
-    opponent = opponent_team[oi]["pokemon"]
-
-    recording = st.session_state.get("battle_mode") == "normal"
-    if recording:
-        begin_recording(player, opponent, state.player_hp, state.opponent_hp)
-
-    try:
-        opponent_move = _choose_opponent_move(opponent)
-    except ValueError as exc:
-        if recording:
-            stop_recording()
-        st.error(str(exc))
-        return
-
-    summary_lines = execute_turn(
-        state=state,
-        player=player,
-        opponent=opponent,
-        player_move=selected_move,
-        opponent_move=opponent_move,
-    )
-    summary_lines += apply_end_of_turn_effects(
-        state=state,
-        player=player,
-        opponent=opponent,
-    )
-
-    player_hps[pi] = state.player_hp
-    opponent_hps[oi] = state.opponent_hp
-
-    knockout_logs, needs_player_switch = _handle_knockouts(
-        state, player_team, opponent_team, player_hps, opponent_hps,
-        player_choice=recording,
-    )
-    summary_lines += knockout_logs
-
-    # Reset the move selection to the active Pokémon's first move.
-    active = player_team[state.player_idx]["pokemon"]
-    st.session_state["battle_selected_move"] = active.moves[0].name
-
-    _finalize_resolved_turn(state, summary_lines, recording, needs_player_switch)
-
-
-def _perform_manual_switch(state: BattleState, new_idx: int) -> None:
-    """Switch the active player Pokémon to a healthy benched teammate.
-
-    A manual switch costs the player's action for the turn: the outgoing Pokémon
-    is benched (its transient state is cleared), the replacement enters and
-    triggers entry hazards and entry abilities, and the opponent then attacks
-    the replacement. The replacement does not attack this turn.
-    """
-    player_team = st.session_state.player_team
-    opponent_team = st.session_state.opponent_team
-    player_hps = st.session_state.player_team_hps
-    opponent_hps = st.session_state.opponent_team_hps
-    old_idx = state.player_idx
-    oi = state.opponent_idx
-    if new_idx == old_idx or player_hps[new_idx] <= 0:
-        return
-
-    old_pokemon = player_team[old_idx]["pokemon"]
-    new_pokemon = player_team[new_idx]["pokemon"]
-    opponent = opponent_team[oi]["pokemon"]
-
-    recording = st.session_state.get("battle_mode") == "normal"
-    if recording:
-        begin_recording(old_pokemon, opponent, state.player_hp, state.opponent_hp)
-
-    # The replacement inherits the side's entry hazards and shared field effects
-    # (weather/terrain/screens), exactly like the engine's switch path.
-    new_pokemon.side_conditions = old_pokemon.side_conditions
-    new_pokemon.battle_effects = old_pokemon.battle_effects
-    _record(SWITCH_OUT, actor="player", text=f"Come back, {title_name(old_pokemon)}!")
-    _reset_on_switch_out(old_pokemon)
-
-    state.player_idx = new_idx
-    state.player_hp = int(player_hps[new_idx])
-    recorder = active_recorder()
-    if recorder is not None:
-        recorder.remap(player=new_pokemon)
-    _record(SWITCH_IN, actor="player", text=f"Go! {title_name(new_pokemon)}!",
-            hp_updates={"player": state.player_hp})
-
-    logs = [
-        f"Come back, {title_name(old_pokemon)}!",
-        f"Go! {title_name(new_pokemon)}!",
-    ]
-
-    # Entry hazards and entry abilities fire on the incoming Pokémon.
-    state.player_hp, hazard_logs = _apply_entry_hazards(new_pokemon, state.player_hp)
-    logs.extend(hazard_logs)
-    logs.extend(_apply_entry_abilities(new_pokemon, opponent))
-
-    try:
-        opponent_move = _choose_opponent_move(opponent)
-    except ValueError as exc:
-        if recording:
-            stop_recording()
-        st.error(str(exc))
-        return
-
-    # The opponent acts this turn and its move targets the newly switched-in
-    # Pokémon (the replacement itself does not attack).
-    if state.opponent_hp > 0 and state.player_hp > 0:
-        state.opponent_hp, state.player_hp, attack_logs = _perform_attack(
-            opponent, new_pokemon, opponent_move, state.opponent_hp, state.player_hp
-        )
-        logs.extend(attack_logs)
-
-    logs += apply_end_of_turn_effects(state=state, player=new_pokemon, opponent=opponent)
-
-    player_hps[new_idx] = state.player_hp
-    opponent_hps[oi] = state.opponent_hp
-
-    knockout_logs, needs_player_switch = _handle_knockouts(
-        state, player_team, opponent_team, player_hps, opponent_hps,
-        player_choice=recording,
-    )
-    logs += knockout_logs
-
-    _finalize_resolved_turn(state, logs, recording, needs_player_switch)
-
-
-def _perform_forced_switch(state: BattleState, new_idx: int) -> None:
-    """Switch in the player-chosen substitute after their active fainted.
-
-    The turn has already been resolved (the engine ran and the knockout was
-    detected); this only appends the switch-in event, re-points the active
-    Pokémon, and finalizes the turn end (and battle end if the winner is now
-    known) before starting presentation.
-    """
-    player_team = st.session_state.player_team
-    opponent_team = st.session_state.opponent_team
-    player_hps = st.session_state.player_team_hps
-    opponent_hps = st.session_state.opponent_team_hps
-    if new_idx == state.player_idx or player_hps[new_idx] <= 0:
-        return
-
-    new_pokemon = player_team[new_idx]["pokemon"]
-    state.player_idx = new_idx
-    state.player_hp = int(player_hps[new_idx])
-
-    recorder = active_recorder()
-    if recorder is not None:
-        recorder.remap(player=new_pokemon)
-    _record(SWITCH_IN, actor="player",
-            text=f"Go! {title_name(new_pokemon)}!",
-            hp_updates={"player": state.player_hp})
-
-    # Finalize the turn now that the replacement is known.
-    if recorder is not None:
-        recorder.finalize(
-            TURN_END,
-            text=f"第 {state.turn_count} 回合结束",
-            hp_player=state.player_hp,
-            hp_opponent=state.opponent_hp,
-        )
-        if state.winner is not None:
-            recorder.finalize(
-                BATTLE_END,
-                text="🏁 战斗结束！" if state.winner == "player" else "🏁 战斗结束……",
-                hp_player=state.player_hp,
-                hp_opponent=state.opponent_hp,
-            )
-    events = stop_recording()
-
-    switch_log = f"Go! {title_name(new_pokemon)}!"
-    st.session_state.battle_log.append(switch_log)
-    st.session_state.battle_log_turns.append(state.turn_count)
-    st.session_state.last_turn_summary.append(switch_log)
-
-    st.session_state.player = new_pokemon
-    st.session_state.opponent = opponent_team[state.opponent_idx]["pokemon"]
-    st.session_state["battle_selected_move"] = new_pokemon.moves[0].name
-    st.session_state.pending_player_switch = False
-    st.session_state.battle_interaction_mode = "main"
-    st.session_state.battle_state = state
-    st.session_state.player_team_hps = player_hps
-    st.session_state.opponent_team_hps = opponent_hps
-
-    start_presentation(events, state.turn_count)
-    st.rerun()
+def _submit_switch_via_session(pokemon_index: int) -> None:
+    session = _get_session()
+    result = session.submit_switch(pokemon_index)
+    _sync_ui_from_session(session)
+    _handle_turn_result(result)
 
 
 # ---------------------------------------------------------------------------
@@ -1093,9 +797,6 @@ def render_battle_screen() -> None:
     oi = state.opponent_idx
     player: PokemonBattleData = player_team[pi]["pokemon"]
     opponent: PokemonBattleData = opponent_team[oi]["pokemon"]
-
-    state.player_hp = int(player_hps[pi])
-    state.opponent_hp = int(opponent_hps[oi])
 
     # Normal-speed playback view replaces the interaction panel while active.
     if st.session_state.get("presentation") is not None:

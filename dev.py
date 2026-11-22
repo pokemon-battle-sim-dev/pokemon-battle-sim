@@ -1,0 +1,273 @@
+#!/usr/bin/env python3
+"""Pokémon Battle Simulator — 一键启动所有服务。
+
+用法:
+    python dev.py                    # 启动 PokéAPI + FastAPI + Streamlit + React
+    python dev.py --skip pokeapi     # 跳过 PokéAPI（假设它已在运行）
+    python dev.py --skip streamlit   # 跳过 Streamlit（只用 React 版）
+    python dev.py --reload           # FastAPI 加 --reload（改后端代码自动生效）
+
+服务与端口:
+    PokéAPI    http://localhost/api/v2   (Docker, 需要 docker compose)
+    FastAPI    http://127.0.0.1:8001    (后端 API, 交互文档 /docs)
+    Streamlit  http://localhost:8501    (原版 Streamlit UI)
+    React      http://localhost:5173    (新版 React UI)
+
+所有服务的日志写入 logs/ 目录。全部就绪后按 Ctrl+C 停止所有服务。
+
+说明:
+    - 本脚本会自动定位 conda 环境 ``pokemon-battle`` 的 Python 解释器来运行
+      FastAPI 和 Streamlit（依赖安装在该环境中）。
+    - 如果某个端口已被占用（服务已在运行），会跳过启动并提示，不会重复拉起。
+"""
+
+import argparse
+import os
+import subprocess
+import sys
+import time
+import urllib.error
+import urllib.request
+
+ROOT = os.path.dirname(os.path.abspath(__file__))
+FRONTEND_DIR = os.path.join(ROOT, "frontend")
+LOGS_DIR = os.path.join(ROOT, "logs")
+CONDA_ENV = "pokemon-battle"
+# PokéAPI 的 docker-compose 在项目目录的兄弟目录（README 里的部署方式）。
+POKEAPI_DIR = os.path.normpath(os.path.join(ROOT, "..", "pokeapi"))
+
+SERVICES = {
+    "pokeapi": {"url": "http://localhost/api/v2/pokemon?limit=1", "port": 80},
+    "fastapi": {"url": "http://127.0.0.1:8001/health", "port": 8001},
+    "streamlit": {"url": "http://localhost:8501/_stcore/health", "port": 8501},
+    "react": {"url": "http://localhost:5173/", "port": 5173},
+}
+
+
+def log(msg: str) -> None:
+    stamp = time.strftime("%H:%M:%S")
+    print(f"[{stamp}] {msg}", flush=True)
+
+
+def find_env_python() -> str:
+    """定位 conda 环境 ``pokemon-battle`` 的 Python 解释器。
+
+    依赖 (fastapi/uvicorn/streamlit) 装在该环境，而不是当前 shell 的 python。
+    """
+    exe = sys.executable.lower().replace("\\", "/")
+    if f"envs/{CONDA_ENV}/" in exe:
+        return sys.executable
+
+    # 通过 conda 找 base 目录，再拼出 env 的 python 路径。
+    try:
+        base = subprocess.run(
+            ["conda", "info", "--base"],
+            capture_output=True, text=True, timeout=15,
+        ).stdout.strip()
+    except Exception:
+        base = ""
+    if base:
+        if os.name == "nt":
+            candidate = os.path.join(base, "envs", CONDA_ENV, "python.exe")
+        else:
+            candidate = os.path.join(base, "envs", CONDA_ENV, "bin", "python")
+        if os.path.exists(candidate):
+            return candidate
+
+    # 回退：当前解释器（可能缺依赖，会在启动日志里暴露）。
+    return sys.executable
+
+
+def http_ok(url: str, timeout: float = 3.0) -> bool:
+    try:
+        req = urllib.request.Request(url, method="GET")
+        with urllib.request.urlopen(req, timeout=timeout) as r:
+            return r.status < 500
+    except Exception:
+        return False
+
+
+def tail(path: str, n: int = 12) -> str:
+    try:
+        with open(path, "r", encoding="utf-8", errors="replace") as f:
+            lines = f.readlines()
+        return "".join(lines[-n:]).rstrip()
+    except OSError:
+        return ""
+
+
+def kill_tree(proc: subprocess.Popen) -> None:
+    if proc.poll() is not None:
+        return
+    try:
+        if os.name == "nt":
+            subprocess.run(
+                ["taskkill", "/PID", str(proc.pid), "/T", "/F"],
+                capture_output=True, timeout=10,
+            )
+        else:
+            import signal
+            os.killpg(os.getpgid(proc.pid), signal.SIGTERM)
+    except Exception:
+        try:
+            proc.kill()
+        except Exception:
+            pass
+
+
+def start_process(name: str, cmd, cwd: str, procs: dict) -> None:
+    os.makedirs(LOGS_DIR, exist_ok=True)
+    log_path = os.path.join(LOGS_DIR, f"{name}.log")
+    log_file = open(log_path, "w", encoding="utf-8", buffering=1)
+    kwargs = dict(
+        stdout=log_file, stderr=subprocess.STDOUT, cwd=cwd,
+    )
+    if os.name == "nt":
+        kwargs["creationflags"] = subprocess.CREATE_NEW_PROCESS_GROUP
+    else:
+        kwargs["start_new_session"] = True
+
+    proc = subprocess.Popen(cmd, **kwargs)
+    log_file.close()  # 子进程持有自己的句柄
+    procs[name] = proc
+    log(f"{name} 启动中 (pid={proc.pid}) → 日志 logs/{name}.log")
+
+
+def ensure_pokeapi() -> bool:
+    if http_ok(SERVICES["pokeapi"]["url"], timeout=3):
+        log("PokéAPI 已在运行")
+        return True
+    compose = os.path.join(POKEAPI_DIR, "docker-compose.yml")
+    if not os.path.exists(compose):
+        log("未找到 PokéAPI 的 docker-compose.yml（预期在 ../pokeapi），跳过 PokéAPI 启动")
+        return False
+    log("PokéAPI 未运行，启动 docker compose…")
+    subprocess.run(["docker", "compose", "up", "-d"], cwd=POKEAPI_DIR)
+    log("等待 PokéAPI 就绪（首次启动可能较慢）…")
+    for _ in range(90):
+        if http_ok(SERVICES["pokeapi"]["url"], timeout=3):
+            log("PokéAPI 就绪")
+            return True
+        time.sleep(2)
+    log("PokéAPI 启动超时，请查看 docker compose 日志")
+    return False
+
+
+def build_commands(args) -> dict:
+    """构造各服务的启动命令。返回 {name: (cmd, cwd)}。"""
+    py = find_env_python()
+    cmds = {}
+
+    # FastAPI
+    uvicorn = [py, "-m", "uvicorn", "src.server.app:app",
+               "--host", "127.0.0.1", "--port", "8001"]
+    if args.reload:
+        uvicorn.append("--reload")
+    cmds["fastapi"] = (uvicorn, ROOT)
+
+    # Streamlit
+    streamlit = [py, "-m", "streamlit", "run", "app.py",
+                 "--server.port", "8501", "--server.headless", "true"]
+    cmds["streamlit"] = (streamlit, ROOT)
+
+    # React (npm 是 .cmd/.sh，需要 shell)
+    npm = "npm.cmd" if os.name == "nt" else "npm"
+    cmds["react"] = (f"{npm} run dev", FRONTEND_DIR)
+
+    return cmds
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description="一键启动 Pokémon Battle 项目")
+    parser.add_argument(
+        "--skip", default="",
+        help="要跳过的服务，逗号分隔（可选: pokeapi,fastapi,streamlit,react）",
+    )
+    parser.add_argument("--reload", action="store_true", help="FastAPI 加 --reload（热重载）")
+    args = parser.parse_args()
+
+    skip = {s.strip().lower() for s in args.skip.split(",") if s.strip()}
+    os.makedirs(LOGS_DIR, exist_ok=True)
+
+    banner = "=" * 62
+    print(banner)
+    print("  Pokémon Battle Simulator — 一键启动")
+    print(banner)
+
+    procs: dict = {}
+    try:
+        # 1) PokéAPI（Docker）
+        if "pokeapi" not in skip:
+            ensure_pokeapi()
+        else:
+            log("跳过 PokéAPI（--skip pokeapi）")
+
+        # 2) FastAPI / Streamlit / React
+        cmds = build_commands(args)
+        for name, (cmd, cwd) in cmds.items():
+            if name in skip:
+                log(f"跳过 {name}（--skip）")
+                continue
+            if http_ok(SERVICES[name]["url"], timeout=2):
+                log(f"{name} 已在运行，跳过启动")
+                continue
+            start_process(name, cmd, cwd, procs)
+
+        if not procs:
+            print("没有需要启动的服务（可能都已运行或全部被跳过）。")
+            return
+
+        # 3) 健康检查
+        print("\n等待服务就绪…")
+        pending = dict(procs)
+        deadline = time.time() + 60
+        while pending and time.time() < deadline:
+            time.sleep(1)
+            for name in list(pending):
+                if http_ok(SERVICES[name]["url"], timeout=2):
+                    log(f"✓ {name} 就绪")
+                    del pending[name]
+                elif pending[name].poll() is not None:
+                    log(f"✗ {name} 启动失败，日志尾部：\n{tail(os.path.join(LOGS_DIR, name + '.log'))}")
+                    del pending[name]
+
+        # 4) 汇总
+        print("\n" + banner)
+        print("  服务地址")
+        print(banner)
+        urls = [
+            ("pokeapi", "PokéAPI", "http://localhost/api/v2"),
+            ("fastapi", "FastAPI", "http://127.0.0.1:8001  (交互文档 /docs)"),
+            ("streamlit", "Streamlit", "http://localhost:8501"),
+            ("react", "React", "http://localhost:5173"),
+        ]
+        for key, label, u in urls:
+            mark = "✓" if http_ok(SERVICES[key]["url"], timeout=2) else "·"
+            print(f"  {mark} {label:<10} {u}")
+        print(banner)
+        print("  日志目录: logs/   按 Ctrl+C 停止所有服务")
+        print(banner)
+
+        # 5) 前台等待，Ctrl+C 关闭
+        while True:
+            for name, p in list(procs.items()):
+                if p.poll() is not None:
+                    log(f"⚠ {name} 已退出 (exit={p.returncode})，日志尾部：\n{tail(os.path.join(LOGS_DIR, name + '.log'))}")
+                    del procs[name]
+            if not procs:
+                log("所有子服务已退出。")
+                return
+            time.sleep(2)
+    except KeyboardInterrupt:
+        pass
+    finally:
+        if procs:
+            log("正在停止所有服务…")
+            for name, p in procs.items():
+                kill_tree(p)
+                log(f"已停止 {name}")
+            log("全部停止。日志保留在 logs/。")
+
+
+if __name__ == "__main__":
+    main()

@@ -5,8 +5,11 @@ Purpose: Handle accuracy checks, status application, and turn-end effects.
 
 from __future__ import annotations
 
-import random
 from typing import List, Tuple
+
+from src.rng import RngProxy
+
+random = RngProxy()
 
 from src.battle_events import (
     record_stat_change,

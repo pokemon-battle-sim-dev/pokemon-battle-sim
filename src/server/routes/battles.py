@@ -1,0 +1,259 @@
+"""Battle HTTP routes.
+
+Every state-mutating request acquires the battle's own ``asyncio.Lock`` (see
+``BattleSessionManager``) so concurrent requests on one battle serialize, while
+different battles stay parallel. Read endpoints acquire the same lock to return
+a consistent snapshot.
+
+Errors use a uniform JSON envelope ``{"detail": {"code", "message"}}``. Expected
+business errors (``ValueError`` from ``BattleSession``) map to 400/409; unknown
+battles map to 404; anything unexpected maps to a generic 500 and is logged.
+"""
+
+from __future__ import annotations
+
+from typing import List, Optional
+
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
+
+from src.models import PokemonBattleData
+from src.server import dto
+from src.server.schemas import (
+    BattleEventsResponse,
+    BattleResultResponse,
+    BattleStateResponse,
+    CreateBattleRequest,
+    CreateBattleResponse,
+    ModeUpdateRequest,
+    MoveRequest,
+    SwitchRequest,
+    TurnActionResponse,
+)
+from src.server.session_manager import BattleSessionManager, UnknownBattleError
+
+router = APIRouter()
+
+
+# ---------------------------------------------------------------------------
+# Dependencies / helpers
+# ---------------------------------------------------------------------------
+def get_manager(request: Request) -> BattleSessionManager:
+    return request.app.state.manager
+
+
+def _http_error(status_code: int, code: str, message: str) -> HTTPException:
+    return HTTPException(status_code=status_code, detail={"code": code, "message": message})
+
+
+def _map_value_error(exc: ValueError) -> HTTPException:
+    """Translate a ``ValueError`` from ``BattleSession`` to a typed HTTP error."""
+    msg = str(exc)
+    if "already finished" in msg:
+        return _http_error(409, "BATTLE_FINISHED", "The battle is already finished.")
+    if "not been initialized" in msg:
+        return _http_error(409, "INVALID_STATE", "The battle has not been initialized.")
+    if "substitute must be chosen" in msg:
+        return _http_error(409, "SWITCH_REQUIRED", "A substitute must be chosen before acting.")
+    if "invalid move index" in msg or "unknown move" in msg or "invalid move specifier" in msg:
+        return _http_error(400, "INVALID_MOVE", "The selected move is invalid.")
+    if "invalid team index" in msg or "active Pokémon" in msg or "fainted" in msg:
+        return _http_error(400, "INVALID_SWITCH", "The switch target is invalid.")
+    if "unknown battle mode" in msg:
+        return _http_error(422, "INVALID_MODE", "The battle mode is invalid.")
+    return _http_error(409, "INVALID_STATE", msg)
+
+
+def _reconstruct_team(entries) -> List[dict]:
+    """Rebuild ``{"id", "pokemon": PokemonBattleData}`` from request entries."""
+    return [
+        {"id": entry.id, "pokemon": PokemonBattleData.from_dict(entry.pokemon)}
+        for entry in entries
+    ]
+
+
+def _latest_sequence(session) -> int:
+    """Return the highest event sequence currently assigned (``-1`` if none).
+
+    ``session._event_sequence`` is the authoritative next-to-assign counter, so
+    the last assigned sequence is ``_event_sequence - 1``. This reads the real
+    cursor without re-generating any sequence in the API layer.
+    """
+    return session._event_sequence - 1
+
+
+# ---------------------------------------------------------------------------
+# Routes
+# ---------------------------------------------------------------------------
+@router.post("/battles", response_model=CreateBattleResponse, status_code=201)
+async def create_battle(
+    req: CreateBattleRequest,
+    manager: BattleSessionManager = Depends(get_manager),
+):
+    player_team = _reconstruct_team(req.player_team)
+    opponent_team = _reconstruct_team(req.opponent_team)
+    try:
+        battle_id = manager.create_session(
+            player_team, opponent_team, mode=req.mode
+        )
+    except ValueError as exc:
+        raise _map_value_error(exc)
+    session = manager.get_session(battle_id)
+    return {"battle_id": battle_id, "status": session.status.value}
+
+
+@router.get("/battles/{battle_id}", response_model=BattleStateResponse)
+async def get_battle_state(
+    battle_id: str,
+    manager: BattleSessionManager = Depends(get_manager),
+):
+    try:
+        lock = manager.get_lock(battle_id)
+    except UnknownBattleError:
+        raise _http_error(404, "BATTLE_NOT_FOUND", "Battle not found.")
+    async with lock:
+        try:
+            session = manager.get_session(battle_id)
+        except UnknownBattleError:
+            raise _http_error(404, "BATTLE_NOT_FOUND", "Battle not found.")
+        return dto.session_state_dict(battle_id, session)
+
+
+@router.patch("/battles/{battle_id}/mode")
+async def update_battle_mode(
+    battle_id: str,
+    req: ModeUpdateRequest,
+    manager: BattleSessionManager = Depends(get_manager),
+):
+    if req.mode not in ("fast", "normal"):
+        raise _http_error(422, "INVALID_MODE", "The battle mode is invalid.")
+    try:
+        lock = manager.get_lock(battle_id)
+    except UnknownBattleError:
+        raise _http_error(404, "BATTLE_NOT_FOUND", "Battle not found.")
+    async with lock:
+        try:
+            session = manager.get_session(battle_id)
+        except UnknownBattleError:
+            raise _http_error(404, "BATTLE_NOT_FOUND", "Battle not found.")
+        session.mode = req.mode
+        return {"battle_id": battle_id, "mode": session.mode}
+
+
+@router.post("/battles/{battle_id}/moves", response_model=TurnActionResponse)
+async def submit_move(
+    battle_id: str,
+    req: MoveRequest,
+    manager: BattleSessionManager = Depends(get_manager),
+):
+    try:
+        lock = manager.get_lock(battle_id)
+    except UnknownBattleError:
+        raise _http_error(404, "BATTLE_NOT_FOUND", "Battle not found.")
+    async with lock:
+        try:
+            session = manager.get_session(battle_id)
+        except UnknownBattleError:
+            raise _http_error(404, "BATTLE_NOT_FOUND", "Battle not found.")
+
+        # API-level pre-validation (0-PP must never consume a turn).
+        active = session.player_team[session.state.player_idx]["pokemon"]
+        if not (0 <= req.move_index < len(active.moves)):
+            raise _http_error(400, "INVALID_MOVE", "The selected move is invalid.")
+        if active.moves[req.move_index].current_pp <= 0:
+            raise _http_error(400, "NO_PP", "The selected move has no PP left.")
+
+        actions = session.get_available_actions()
+        if not actions["move"]:
+            if actions["finished"]:
+                raise _http_error(409, "BATTLE_FINISHED", "The battle is already finished.")
+            raise _http_error(409, "SWITCH_REQUIRED", "A substitute must be chosen before acting.")
+
+        try:
+            result = session.submit_move(req.move_index)
+        except ValueError as exc:
+            raise _map_value_error(exc)
+        return dto.turn_result_dict(result)
+
+
+@router.post("/battles/{battle_id}/switch", response_model=TurnActionResponse)
+async def submit_switch(
+    battle_id: str,
+    req: SwitchRequest,
+    manager: BattleSessionManager = Depends(get_manager),
+):
+    try:
+        lock = manager.get_lock(battle_id)
+    except UnknownBattleError:
+        raise _http_error(404, "BATTLE_NOT_FOUND", "Battle not found.")
+    async with lock:
+        try:
+            session = manager.get_session(battle_id)
+        except UnknownBattleError:
+            raise _http_error(404, "BATTLE_NOT_FOUND", "Battle not found.")
+        try:
+            # Switch rules are decided by BattleSession (valid target, fainted,
+            # WAITING_FOR_SWITCH, finished) — not re-implemented here.
+            result = session.submit_switch(req.target_index)
+        except ValueError as exc:
+            raise _map_value_error(exc)
+        return dto.turn_result_dict(result)
+
+
+@router.get("/battles/{battle_id}/events", response_model=BattleEventsResponse)
+async def get_battle_events(
+    battle_id: str,
+    after_sequence: Optional[int] = Query(default=None, ge=0),
+    manager: BattleSessionManager = Depends(get_manager),
+):
+    try:
+        lock = manager.get_lock(battle_id)
+    except UnknownBattleError:
+        raise _http_error(404, "BATTLE_NOT_FOUND", "Battle not found.")
+    async with lock:
+        try:
+            session = manager.get_session(battle_id)
+        except UnknownBattleError:
+            raise _http_error(404, "BATTLE_NOT_FOUND", "Battle not found.")
+        events = session.get_events(after_sequence=after_sequence)
+        return {
+            "events": [e.to_dict() for e in events],
+            "latest_sequence": _latest_sequence(session),
+        }
+
+
+@router.get("/battles/{battle_id}/result", response_model=BattleResultResponse)
+async def get_battle_result(
+    battle_id: str,
+    manager: BattleSessionManager = Depends(get_manager),
+):
+    try:
+        lock = manager.get_lock(battle_id)
+    except UnknownBattleError:
+        raise _http_error(404, "BATTLE_NOT_FOUND", "Battle not found.")
+    async with lock:
+        try:
+            session = manager.get_session(battle_id)
+        except UnknownBattleError:
+            raise _http_error(404, "BATTLE_NOT_FOUND", "Battle not found.")
+        result = session.get_result()
+        return {
+            "battle_id": battle_id,
+            "status": session.status.value,
+            "finished": result is not None,
+            "winner": result["winner"] if result else None,
+            "turn_count": result["turn_count"] if result else None,
+            "player_alive": result["player_alive"] if result else None,
+            "opponent_alive": result["opponent_alive"] if result else None,
+        }
+
+
+@router.delete("/battles/{battle_id}", status_code=204)
+async def delete_battle(
+    battle_id: str,
+    manager: BattleSessionManager = Depends(get_manager),
+):
+    try:
+        await manager.delete_session(battle_id)
+    except UnknownBattleError:
+        raise _http_error(404, "BATTLE_NOT_FOUND", "Battle not found.")
+    return None

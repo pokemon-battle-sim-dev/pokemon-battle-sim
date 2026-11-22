@@ -21,8 +21,9 @@ Design goals:
 
 from __future__ import annotations
 
+import contextvars
 from copy import deepcopy
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, fields as dataclass_fields
 from typing import Dict, List, Optional
 
 # ---------------------------------------------------------------------------
@@ -75,6 +76,31 @@ class BattleEvent:
     stat_opponent: Optional[Dict[str, int]] = None
     status_player: Optional[str] = None
     status_opponent: Optional[str] = None
+    volatile_status_player: Optional[Dict[str, int]] = None
+    volatile_status_opponent: Optional[Dict[str, int]] = None
+    substitute_hp_player: Optional[int] = None
+    substitute_hp_opponent: Optional[int] = None
+
+    # --- Global ordering (stamped by BattleSession, not the recorder) ------
+    # ``sequence`` is a monotonically increasing, battle-wide event index so a
+    # whole battle's events can be replayed in order and fetched incrementally.
+    # ``turn`` is the turn number the event belongs to (0 = opening events).
+    sequence: int = 0
+    turn: int = 0
+
+    def to_dict(self) -> dict:
+        """Return a JSON-serializable representation of this event.
+
+        Every field is a plain str/int/dict, so the result can be passed
+        directly to ``json.dumps`` and consumed by an HTTP client.
+        """
+        return {f.name: getattr(self, f.name) for f in dataclass_fields(self)}
+
+    @classmethod
+    def from_dict(cls, data: dict) -> "BattleEvent":
+        """Rebuild an event from ``to_dict`` output (unknown keys ignored)."""
+        known = {f.name for f in dataclass_fields(cls)}
+        return cls(**{k: v for k, v in data.items() if k in known})
 
 
 class BattleEventRecorder:
@@ -158,6 +184,10 @@ class BattleEventRecorder:
             stat_opponent=deepcopy(self._opponent.stat_stages),
             status_player=self._player.status,
             status_opponent=self._opponent.status,
+            volatile_status_player=deepcopy(self._player.volatile_statuses),
+            volatile_status_opponent=deepcopy(self._opponent.volatile_statuses),
+            substitute_hp_player=self._player.substitute_hp,
+            substitute_hp_opponent=self._opponent.substitute_hp,
         )
         self.events.append(event)
         return event
@@ -184,39 +214,47 @@ class BattleEventRecorder:
 
 
 # ---------------------------------------------------------------------------
-# Module-level active recorder (mirrors the metronome catalog injection pattern)
+# Active recorder (context-scoped so concurrent battles stay isolated)
 # ---------------------------------------------------------------------------
-_active_recorder: Optional[BattleEventRecorder] = None
+# The active recorder is stored in a context variable rather than a module
+# global. ``begin_recording`` / ``stop_recording`` keep their original
+# signatures for backward compatibility, but a recorder only lives for the
+# current execution scope, so one BattleSession's events can never leak into
+# another (even in a threaded FastAPI server).
+_active_recorder: contextvars.ContextVar[Optional[BattleEventRecorder]] = (
+    contextvars.ContextVar("battle_event_recorder", default=None)
+)
 
 
 def begin_recording(player, opponent, hp_player: int, hp_opponent: int) -> BattleEventRecorder:
     """Enable event recording for the upcoming engine execution."""
-    global _active_recorder
-    _active_recorder = BattleEventRecorder(player, opponent, hp_player, hp_opponent)
-    return _active_recorder
+    recorder = BattleEventRecorder(player, opponent, hp_player, hp_opponent)
+    _active_recorder.set(recorder)
+    return recorder
 
 
 def stop_recording() -> List[BattleEvent]:
     """Stop recording and return the collected events."""
-    global _active_recorder
-    recorder = _active_recorder
-    _active_recorder = None
+    recorder = _active_recorder.get()
+    _active_recorder.set(None)
     return list(recorder.events) if recorder else []
 
 
 def active_recorder() -> Optional[BattleEventRecorder]:
-    return _active_recorder
+    return _active_recorder.get()
 
 
 def _record(type: str, **fields) -> None:
-    if _active_recorder is not None:
-        _active_recorder.record(type, **fields)
+    recorder = _active_recorder.get()
+    if recorder is not None:
+        recorder.record(type, **fields)
 
 
 def _side_of(obj) -> Optional[str]:
-    if _active_recorder is None or obj is None:
+    recorder = _active_recorder.get()
+    if recorder is None or obj is None:
         return None
-    return _active_recorder.side_of(obj)
+    return recorder.side_of(obj)
 
 
 def record_stat_change(target_obj, stat: str, delta: int) -> None:

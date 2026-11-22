@@ -237,8 +237,50 @@ Verify the API is up at:
 
 ## Running the App
 
+### 一键启动（推荐）
+
 ```bash
+python dev.py
+```
+
+`dev.py` 会一次性启动全部服务，无需手动开多个终端。它会自动：
+
+- 检测并启动本地 PokéAPI 容器（Docker Compose，项目目录旁 `../pokeapi`）。
+- 用 conda 环境 `pokemon-battle` 启动 FastAPI（`127.0.0.1:8001`）和 Streamlit（`localhost:8501`）。
+- 启动 React 前端（`localhost:5173`，自动拷贝本地图片资源）。
+- 做健康检查并打印所有服务地址；每个服务的日志写入 `logs/`。
+- 按 `Ctrl+C` 停止所有服务。
+
+可选参数：
+
+```bash
+python dev.py --skip pokeapi     # 跳过 PokéAPI（假设它已在运行）
+python dev.py --skip streamlit   # 只用 React 版，不启动 Streamlit
+python dev.py --reload           # FastAPI 加 --reload（改后端代码自动生效）
+```
+
+服务地址：
+
+| 服务 | 地址 |
+|---|---|
+| PokéAPI | http://localhost/api/v2 |
+| FastAPI | http://127.0.0.1:8001（交互文档 `/docs`） |
+| Streamlit | http://localhost:8501 |
+| React | http://localhost:5173 |
+
+> 前提：已创建 conda 环境 `pokemon-battle`（`conda create -n pokemon-battle python=3.12` 并安装 `requirements.txt`），且已安装 Node.js（用于 React）。PokéAPI 容器若未部署，`dev.py` 会尝试在 `../pokeapi` 目录执行 `docker compose up -d`。
+
+### 手动启动（各服务分开）
+
+```bash
+# Streamlit
 streamlit run app.py
+
+# FastAPI
+python -m uvicorn src.server.app:app --host 127.0.0.1 --port 8001
+
+# React
+cd frontend && npm run dev
 ```
 
 > **Note:** Streamlit caches imported modules. After editing `src/` files, restart the app for changes to take effect.

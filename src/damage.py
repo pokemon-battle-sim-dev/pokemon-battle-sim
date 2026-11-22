@@ -5,8 +5,11 @@ Purpose: Damage calculation helpers (type chart, STAB, crit, stat stages, abilit
 
 from __future__ import annotations
 
-import random
 from typing import Dict, List, Optional
+
+from src.rng import RngProxy
+
+random = RngProxy()
 
 from src.models import Move, PokemonBattleData
 
@@ -441,7 +444,8 @@ def calculate_damage(
         power *= 0.5
 
     critical_stage = min(3, max(0, int(attacker.volatile_statuses.get("critical-stage", 0))))
-    critical_chances = (0.0625, 0.125, 0.5, 1.0)
+    # Gen 8/9 critical-hit rates: +0 = 1/24, +1 = 1/8, +2 = 1/2, +3 = 100%.
+    critical_chances = (1 / 24, 1 / 8, 1 / 2, 1.0)
     critical = (
         effects.get("lucky-chant", 0) <= 0
         and (

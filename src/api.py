@@ -301,6 +301,8 @@ def normalize_pokemon_profile(data: Dict) -> Dict:
         "id": data.get("id"),
         "name": data.get("name", "unknown"),
         "weight": data.get("weight", 0),
+        "height": data.get("height", 0),
+        "base_experience": data.get("base_experience", 0),
         "stats": stats,
         "types": types or ["normal"],
         "abilities": list(dict.fromkeys(abilities)) or ["unknown"],
@@ -313,13 +315,25 @@ def normalize_pokemon_profile(data: Dict) -> Dict:
 def load_pokedex_catalog(
     limit: int = 151,
     base_url: str = POKEAPI_BASE_URL,
+    progress_callback=None,
 ) -> Dict:
-    """Load compact Pokémon profiles and metadata for the local move index."""
+    """Load compact Pokémon profiles and metadata for the local move index.
+
+    ``progress_callback`` (optional) is called as ``callback(step, total_steps,
+    message)`` after each coarse phase so callers (e.g. the FastAPI cache
+    endpoint) can report real, non-fabricated progress.
+    """
+    def report(step: int, total: int, message: str) -> None:
+        if progress_callback is not None:
+            progress_callback(step, total, message)
+
     base_url = base_url.rstrip("/")
+    report(1, 3, "连接本地 PokéAPI 并读取宝可梦索引")
     names = get_pokemon_choices(limit=limit, base_url=base_url)
     if not names:
         return {"names": [], "pokemon": {}, "moves": {}, "missing_pokemon": [], "missing_moves": []}
 
+    report(2, 3, "并发读取宝可梦、特性和招式资料")
     pokemon_data: Dict[str, Dict] = {}
     with ThreadPoolExecutor(max_workers=POKEAPI_FETCH_WORKERS) as executor:
         futures = {
@@ -335,6 +349,7 @@ def load_pokedex_catalog(
             if data:
                 pokemon_data[name] = normalize_pokemon_profile(data)
 
+    report(3, 3, "建立招式索引并校验缓存")
     learnable_move_names = {
         move_name
         for profile in pokemon_data.values()
@@ -717,6 +732,7 @@ def get_pokemon_details(
         ability=ability,
         stats=stats,
         max_hp=max_hp,
+        current_hp=max_hp,
         moves=parsed_moves,
         nickname=(nickname.strip() if nickname else None),
         nature=nature_style,

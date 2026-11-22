@@ -10,6 +10,9 @@ _SESSION_DEFAULTS = {
     "player": None,
     "opponent": None,
     "battle_state": None,
+    # The active BattleSession (owns the authoritative battle state). The UI is
+    # only a client that submits actions and renders the session's state/events.
+    "battle_session": None,
     "battle_log": [],
     "last_turn_summary": [],
     # Parallel to ``battle_log``: the turn number each log line was produced in.
@@ -71,6 +74,7 @@ def reset_game() -> None:
     st.session_state.player = None
     st.session_state.opponent = None
     st.session_state.battle_state = None
+    st.session_state.battle_session = None
     st.session_state.battle_log = []
     st.session_state.last_turn_summary = []
     st.session_state.battle_log_turns = []

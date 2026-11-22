@@ -31,6 +31,7 @@ from src.battle import (
     execute_switch_turn,
 )
 from src.models import BattleState, Move, PokemonBattleData, ReservePokemon, Stats
+from src.party import party_from_pokemon
 
 
 def make_move(
@@ -102,6 +103,26 @@ def attack(user, target, move, *, user_hp=1000, target_hp=1000, force_hit=True):
     )
 
 
+def attack_switch(user, target, move, *, user_hp=1000, target_hp=1000, force_hit=True):
+    """Resolve one attack and return the (possibly switched) active members.
+
+    Returns ``(new_user, new_target, user_hp, target_hp, logs)`` where
+    ``new_user``/``new_target`` are the active members *after* any switch the
+    move caused (team-index model).
+    """
+    user_party = party_from_pokemon(user)
+    target_party = party_from_pokemon(target)
+    user_idx = [0]
+    target_idx = [0]
+    uhp, thp, logs = _perform_attack(
+        user, target, move, user_hp, target_hp,
+        force_hit=force_hit, force_effect=True, ignore_status_restrictions=True,
+        attacker_party=user_party, defender_party=target_party,
+        attacker_idx=user_idx, defender_idx=target_idx,
+    )
+    return user_party.pokemon_at(user_idx[0]), target_party.pokemon_at(target_idx[0]), uhp, thp, logs
+
+
 class ManualSwitchTests(unittest.TestCase):
     """A manual switch consumes the turn and lets the opponent act."""
 
@@ -112,10 +133,14 @@ class ManualSwitchTests(unittest.TestCase):
         opponent = make_pokemon("opponent", moves=[make_move("tackle", damage_class="physical", power=40)])
         state = BattleState(player_hp=500, opponent_hp=500, turn_count=1, winner=None)
 
-        logs = execute_switch_turn(state, player, opponent, 0, opponent.moves[0])
+        player_party = party_from_pokemon(player)  # [player, replacement]
+        player_idx = [0]
+        logs = execute_switch_turn(state, player, opponent, 1, opponent.moves[0],
+                                   player_party=player_party, player_idx=player_idx)
 
-        self.assertEqual(player.name, "replacement")
-        self.assertTrue(any("entered" in line for line in logs))
+        self.assertEqual(player_idx[0], 1)
+        self.assertEqual(player_party.pokemon_at(player_idx[0]).name, "replacement")
+        self.assertTrue(any("Go!" in line for line in logs))
 
     def test_manual_switch_lets_opponent_attack_the_replacement(self):
         """The opponent attacks the newly switched-in Pokémon."""
@@ -124,9 +149,12 @@ class ManualSwitchTests(unittest.TestCase):
         opponent = make_pokemon("opponent", moves=[make_move("tackle", damage_class="physical", power=40)])
         state = BattleState(player_hp=500, opponent_hp=500, turn_count=1, winner=None)
 
-        logs = execute_switch_turn(state, player, opponent, 0, opponent.moves[0])
+        player_party = party_from_pokemon(player)  # [player, replacement]
+        player_idx = [0]
+        logs = execute_switch_turn(state, player, opponent, 1, opponent.moves[0],
+                                   player_party=player_party, player_idx=player_idx)
 
-        self.assertEqual(player.name, "replacement")
+        self.assertEqual(player_party.pokemon_at(player_idx[0]).name, "replacement")
         # The opponent attacked the replacement (its HP dropped below 300).
         self.assertLess(state.player_hp, 300)
         self.assertTrue(any("used Tackle" in line for line in logs))
@@ -139,10 +167,14 @@ class ManualSwitchTests(unittest.TestCase):
         opponent = make_pokemon("opponent", moves=[make_move("tackle", damage_class="physical", power=40)])
         state = BattleState(player_hp=500, opponent_hp=500, turn_count=1, winner=None)
 
-        execute_switch_turn(state, player, opponent, 0, opponent.moves[0])
+        player_party = party_from_pokemon(player)  # [player, replacement]
+        player_idx = [0]
+        execute_switch_turn(state, player, opponent, 1, opponent.moves[0],
+                            player_party=player_party, player_idx=player_idx)
 
         # The replacement's move PP is untouched — it did not act this turn.
-        self.assertEqual(player.moves[0].current_pp, player.moves[0].pp)
+        switched = player_party.pokemon_at(player_idx[0])
+        self.assertEqual(switched.moves[0].current_pp, switched.moves[0].pp)
 
     def test_manual_switch_blocked_by_ingrain(self):
         """A Pokémon rooted by Ingrain cannot switch out."""
@@ -152,17 +184,23 @@ class ManualSwitchTests(unittest.TestCase):
         opponent = make_pokemon("opponent", moves=[make_move("tackle", damage_class="physical", power=40)])
         state = BattleState(player_hp=500, opponent_hp=500, turn_count=1, winner=None)
 
-        logs = execute_switch_turn(state, player, opponent, 0, opponent.moves[0])
+        player_party = party_from_pokemon(player)  # [player, replacement]
+        player_idx = [0]
+        logs = execute_switch_turn(state, player, opponent, 1, opponent.moves[0],
+                                   player_party=player_party, player_idx=player_idx)
 
-        self.assertEqual(player.name, "player")
+        self.assertEqual(player_idx[0], 0)
+        self.assertEqual(player_party.pokemon_at(player_idx[0]).name, "player")
         self.assertTrue(any("Ingrain" in line for line in logs))
 
     def test_switch_to_fainted_reserve_fails(self):
         """A fainted reserve cannot be switched in."""
         active = make_pokemon("active")
         active.reserves = [ReservePokemon(make_pokemon("fainted", hp=400), 0)]
-        hp, logs = _switch_active(active, 500, 0)
-        self.assertEqual(active.name, "active")
+        party = party_from_pokemon(active)  # [active, fainted]
+        new_idx, hp, logs = _switch_active(party, 0, 1, active_hp=500)
+        self.assertEqual(new_idx, 0)
+        self.assertEqual(party.pokemon_at(new_idx).name, "active")
         self.assertTrue(any("fainted" in line for line in logs))
 
 
@@ -175,8 +213,8 @@ class ForceSwitchMoveTests(unittest.TestCase):
         user = make_pokemon("user", moves=[move])
         target = make_pokemon("target")
         target.reserves = [ReservePokemon(make_pokemon("replacement", hp=400), 300)]
-        attack(user, target, move)
-        self.assertEqual(target.name, "replacement")
+        _, new_target, _, _, _ = attack_switch(user, target, move)
+        self.assertEqual(new_target.name, "replacement")
 
     def test_whirlwind_forces_target_switch(self):
         """Whirlwind forces the target to switch out."""
@@ -184,8 +222,8 @@ class ForceSwitchMoveTests(unittest.TestCase):
         user = make_pokemon("user", moves=[move])
         target = make_pokemon("target")
         target.reserves = [ReservePokemon(make_pokemon("replacement", hp=400), 300)]
-        attack(user, target, move)
-        self.assertEqual(target.name, "replacement")
+        _, new_target, _, _, _ = attack_switch(user, target, move)
+        self.assertEqual(new_target.name, "replacement")
 
     def test_dragon_tail_damages_then_forces_switch(self):
         """Dragon Tail deals damage before forcing the switch."""
@@ -193,11 +231,18 @@ class ForceSwitchMoveTests(unittest.TestCase):
         user = make_pokemon("user", moves=[move])
         target = make_pokemon("target", hp=1000)
         target.reserves = [ReservePokemon(make_pokemon("replacement", hp=400), 300)]
-        attack(user, target, move)
-        self.assertEqual(target.name, "replacement")
+        target_party = party_from_pokemon(target)  # [target, replacement]
+        target_idx = [0]
+        _, _, _ = _perform_attack(
+            user, target, move, 1000, 1000,
+            force_hit=True, force_effect=True, ignore_status_restrictions=True,
+            defender_party=target_party, defender_idx=target_idx,
+        )
+        self.assertEqual(target_idx[0], 1)
+        self.assertEqual(target_party.pokemon_at(target_idx[0]).name, "replacement")
         # The outgoing Pokémon (now benched) took damage.
-        outgoing = target.reserves[-1]
-        self.assertEqual(outgoing.pokemon.name, "target")
+        outgoing = target_party.pokemon_at(0)
+        self.assertEqual(outgoing.name, "target")
         self.assertLess(outgoing.current_hp, 1000)
 
     def test_circle_throw_damages_then_forces_switch(self):
@@ -206,8 +251,8 @@ class ForceSwitchMoveTests(unittest.TestCase):
         user = make_pokemon("user", moves=[move])
         target = make_pokemon("target", hp=1000)
         target.reserves = [ReservePokemon(make_pokemon("replacement", hp=400), 300)]
-        attack(user, target, move)
-        self.assertEqual(target.name, "replacement")
+        _, new_target, _, _, _ = attack_switch(user, target, move)
+        self.assertEqual(new_target.name, "replacement")
 
     def test_dragon_tail_miss_does_not_switch(self):
         """A missed Dragon Tail does not force a switch."""
@@ -216,8 +261,8 @@ class ForceSwitchMoveTests(unittest.TestCase):
         target = make_pokemon("target")
         target.reserves = [ReservePokemon(make_pokemon("replacement", hp=400), 300)]
         with patch("src.effects.random.randint", return_value=100):
-            attack(user, target, move, force_hit=False)
-        self.assertEqual(target.name, "target")
+            _, new_target, _, _, _ = attack_switch(user, target, move, force_hit=False)
+        self.assertEqual(new_target.name, "target")
 
     def test_circle_throw_miss_does_not_switch(self):
         """A missed Circle Throw does not force a switch."""
@@ -226,8 +271,8 @@ class ForceSwitchMoveTests(unittest.TestCase):
         target = make_pokemon("target")
         target.reserves = [ReservePokemon(make_pokemon("replacement", hp=400), 300)]
         with patch("src.effects.random.randint", return_value=100):
-            attack(user, target, move, force_hit=False)
-        self.assertEqual(target.name, "target")
+            _, new_target, _, _, _ = attack_switch(user, target, move, force_hit=False)
+        self.assertEqual(new_target.name, "target")
 
     def test_dragon_tail_ko_does_not_switch(self):
         """Dragon Tail does not force a switch when it knocks out the target."""
@@ -235,10 +280,10 @@ class ForceSwitchMoveTests(unittest.TestCase):
         user = make_pokemon("user", moves=[move])
         target = make_pokemon("target", hp=1000)
         target.reserves = [ReservePokemon(make_pokemon("replacement", hp=400), 300)]
-        _, target_hp, logs = attack(user, target, move, target_hp=1)
+        _, new_target, _, target_hp, logs = attack_switch(user, target, move, target_hp=1)
         self.assertEqual(target_hp, 0)
-        self.assertEqual(target.name, "target")
-        self.assertFalse(any("entered" in line for line in logs))
+        self.assertEqual(new_target.name, "target")
+        self.assertFalse(any("Go!" in line for line in logs))
 
     def test_force_switch_with_no_reserve_fails(self):
         """A forced switch fails when the target has no conscious reserve."""
@@ -246,8 +291,8 @@ class ForceSwitchMoveTests(unittest.TestCase):
         user = make_pokemon("user", moves=[move])
         target = make_pokemon("target")
         target.reserves = []
-        _, _, logs = attack(user, target, move)
-        self.assertEqual(target.name, "target")
+        _, new_target, _, _, logs = attack_switch(user, target, move)
+        self.assertEqual(new_target.name, "target")
         self.assertTrue(any("no available replacement" in line for line in logs))
 
 
@@ -260,8 +305,8 @@ class ForceSwitchRestrictionTests(unittest.TestCase):
         user = make_pokemon("user", moves=[move])
         target = make_pokemon("target", ability="suction-cups")
         target.reserves = [ReservePokemon(make_pokemon("replacement", hp=400), 300)]
-        _, _, logs = attack(user, target, move)
-        self.assertEqual(target.name, "target")
+        _, new_target, _, _, logs = attack_switch(user, target, move)
+        self.assertEqual(new_target.name, "target")
         self.assertTrue(any("Suction Cups" in line for line in logs))
 
     def test_ingrain_blocks_forced_switch(self):
@@ -271,8 +316,8 @@ class ForceSwitchRestrictionTests(unittest.TestCase):
         target = make_pokemon("target")
         target.volatile_statuses["ingrain"] = 1
         target.reserves = [ReservePokemon(make_pokemon("replacement", hp=400), 300)]
-        _, _, logs = attack(user, target, move)
-        self.assertEqual(target.name, "target")
+        _, new_target, _, _, logs = attack_switch(user, target, move)
+        self.assertEqual(new_target.name, "target")
         self.assertTrue(any("Ingrain" in line for line in logs))
 
     def test_soundproof_blocks_roar(self):
@@ -281,8 +326,8 @@ class ForceSwitchRestrictionTests(unittest.TestCase):
         user = make_pokemon("user", moves=[move])
         target = make_pokemon("target", ability="soundproof")
         target.reserves = [ReservePokemon(make_pokemon("replacement", hp=400), 300)]
-        _, _, logs = attack(user, target, move)
-        self.assertEqual(target.name, "target")
+        _, new_target, _, _, logs = attack_switch(user, target, move)
+        self.assertEqual(new_target.name, "target")
         self.assertTrue(any("Soundproof" in line for line in logs))
 
     def test_soundproof_does_not_block_whirlwind(self):
@@ -291,8 +336,8 @@ class ForceSwitchRestrictionTests(unittest.TestCase):
         user = make_pokemon("user", moves=[move])
         target = make_pokemon("target", ability="soundproof")
         target.reserves = [ReservePokemon(make_pokemon("replacement", hp=400), 300)]
-        attack(user, target, move)
-        self.assertEqual(target.name, "replacement")
+        _, new_target, _, _, _ = attack_switch(user, target, move)
+        self.assertEqual(new_target.name, "replacement")
 
     def test_substitute_blocks_dragon_tail_switch(self):
         """Dragon Tail's phazing effect fails against a Substitute."""
@@ -301,9 +346,9 @@ class ForceSwitchRestrictionTests(unittest.TestCase):
         target = make_pokemon("target", hp=1000)
         target.substitute_hp = 100
         target.reserves = [ReservePokemon(make_pokemon("replacement", hp=400), 300)]
-        _, _, logs = attack(user, target, move)
-        self.assertEqual(target.name, "target")
-        self.assertFalse(any("entered" in line for line in logs))
+        _, new_target, _, _, logs = attack_switch(user, target, move)
+        self.assertEqual(new_target.name, "target")
+        self.assertFalse(any("Go!" in line for line in logs))
 
 
 class PivotMoveTests(unittest.TestCase):
@@ -315,9 +360,9 @@ class PivotMoveTests(unittest.TestCase):
         user = make_pokemon("user", moves=[move])
         user.reserves = [ReservePokemon(make_pokemon("replacement", hp=400), 300)]
         target = make_pokemon("target", hp=1000)
-        _, target_hp, _ = attack(user, target, move)
-        self.assertEqual(user.name, "replacement")
-        self.assertEqual(target.name, "target")
+        new_user, new_target, _, target_hp, _ = attack_switch(user, target, move)
+        self.assertEqual(new_user.name, "replacement")
+        self.assertEqual(new_target.name, "target")
         self.assertLess(target_hp, 1000)
 
     def test_volt_switch_switches_user_out(self):
@@ -326,8 +371,8 @@ class PivotMoveTests(unittest.TestCase):
         user = make_pokemon("user", moves=[move])
         user.reserves = [ReservePokemon(make_pokemon("replacement", hp=400), 300)]
         target = make_pokemon("target", hp=1000)
-        _, target_hp, _ = attack(user, target, move)
-        self.assertEqual(user.name, "replacement")
+        new_user, _, _, target_hp, _ = attack_switch(user, target, move)
+        self.assertEqual(new_user.name, "replacement")
         self.assertLess(target_hp, 1000)
 
     def test_flip_turn_switches_user_out(self):
@@ -336,8 +381,8 @@ class PivotMoveTests(unittest.TestCase):
         user = make_pokemon("user", moves=[move])
         user.reserves = [ReservePokemon(make_pokemon("replacement", hp=400), 300)]
         target = make_pokemon("target", hp=1000)
-        _, target_hp, _ = attack(user, target, move)
-        self.assertEqual(user.name, "replacement")
+        new_user, _, _, target_hp, _ = attack_switch(user, target, move)
+        self.assertEqual(new_user.name, "replacement")
         self.assertLess(target_hp, 1000)
 
     def test_pivot_move_does_not_switch_opponent(self):
@@ -347,17 +392,17 @@ class PivotMoveTests(unittest.TestCase):
         user.reserves = [ReservePokemon(make_pokemon("replacement", hp=400), 300)]
         target = make_pokemon("target", hp=1000)
         target.reserves = [ReservePokemon(make_pokemon("foe-replacement", hp=400), 300)]
-        attack(user, target, move)
-        self.assertEqual(user.name, "replacement")
-        self.assertEqual(target.name, "target")
+        new_user, new_target, _, _, _ = attack_switch(user, target, move)
+        self.assertEqual(new_user.name, "replacement")
+        self.assertEqual(new_target.name, "target")
 
     def test_pivot_move_with_no_reserve_does_not_switch(self):
         """A pivot move deals damage but does not switch without a reserve."""
         move = make_move("u-turn", move_type="bug", damage_class="physical", power=70)
         user = make_pokemon("user", moves=[move])
         target = make_pokemon("target", hp=1000)
-        _, target_hp, _ = attack(user, target, move)
-        self.assertEqual(user.name, "user")
+        new_user, _, _, target_hp, _ = attack_switch(user, target, move)
+        self.assertEqual(new_user.name, "user")
         self.assertLess(target_hp, 1000)
 
     def test_pivot_move_does_not_switch_when_user_fainted(self):
@@ -368,8 +413,8 @@ class PivotMoveTests(unittest.TestCase):
         target = make_pokemon("target", hp=1000)
         # The user enters the resolution already at 0 HP (e.g. a prior KO) —
         # the switch is gated on the user still being alive.
-        attack(user, target, move, user_hp=0)
-        self.assertEqual(user.name, "user")
+        new_user, _, _, _, _ = attack_switch(user, target, move, user_hp=0)
+        self.assertEqual(new_user.name, "user")
 
     def test_parting_shot_lowers_stats_and_switches_user(self):
         """Parting Shot lowers the target's stats then switches the user out."""
@@ -380,8 +425,8 @@ class PivotMoveTests(unittest.TestCase):
         user = make_pokemon("user", moves=[move])
         user.reserves = [ReservePokemon(make_pokemon("replacement", hp=400), 300)]
         target = make_pokemon("target")
-        attack(user, target, move)
-        self.assertEqual(user.name, "replacement")
+        new_user, _, _, _, _ = attack_switch(user, target, move)
+        self.assertEqual(new_user.name, "replacement")
         self.assertEqual(target.stat_stages["attack"], -1)
         self.assertEqual(target.stat_stages["sp_attack"], -1)
 
@@ -394,11 +439,11 @@ class PivotMoveTests(unittest.TestCase):
         user.volatile_statuses["flinch"] = 1  # NOT transferable
         user.reserves = [ReservePokemon(make_pokemon("replacement", hp=400), 300)]
         target = make_pokemon("target")
-        attack(user, target, move)
-        self.assertEqual(user.name, "replacement")
-        self.assertEqual(user.stat_stages["attack"], 2)
-        self.assertIn("leech-seed", user.volatile_statuses)
-        self.assertNotIn("flinch", user.volatile_statuses)
+        new_user, _, _, _, _ = attack_switch(user, target, move)
+        self.assertEqual(new_user.name, "replacement")
+        self.assertEqual(new_user.stat_stages["attack"], 2)
+        self.assertIn("leech-seed", new_user.volatile_statuses)
+        self.assertNotIn("flinch", new_user.volatile_statuses)
 
 
 class EntryEffectTests(unittest.TestCase):
@@ -409,7 +454,8 @@ class EntryEffectTests(unittest.TestCase):
         active = make_pokemon("active")
         active.side_conditions["stealth-rock"] = 1
         active.reserves = [ReservePokemon(make_pokemon("replacement", types=["fire"], hp=400), 300)]
-        new_hp, logs = _switch_active(active, 500, 0)
+        party = party_from_pokemon(active)  # [active, replacement]
+        new_idx, new_hp, logs = _switch_active(party, 0, 1, active_hp=500)
         self.assertEqual(new_hp, 200)
         self.assertTrue(any("Stealth Rock" in line for line in logs))
 
@@ -418,7 +464,8 @@ class EntryEffectTests(unittest.TestCase):
         active = make_pokemon("active")
         active.side_conditions["spikes"] = 1
         active.reserves = [ReservePokemon(make_pokemon("replacement", types=["normal"], hp=400), 300)]
-        new_hp, logs = _switch_active(active, 500, 0)
+        party = party_from_pokemon(active)  # [active, replacement]
+        _, new_hp, logs = _switch_active(party, 0, 1, active_hp=500)
         self.assertLess(new_hp, 300)
         self.assertTrue(any("Spikes" in line for line in logs))
 
@@ -428,8 +475,9 @@ class EntryEffectTests(unittest.TestCase):
         active.side_conditions["toxic-spikes"] = 1
         replacement = make_pokemon("replacement", types=["normal"], hp=400)
         active.reserves = [ReservePokemon(replacement, 300)]
-        _, logs = _switch_active(active, 500, 0)
-        self.assertEqual(active.status, "poison")
+        party = party_from_pokemon(active)  # [active, replacement]
+        _, _, logs = _switch_active(party, 0, 1, active_hp=500)
+        self.assertEqual(party.pokemon_at(1).status, "poison")
         self.assertTrue(any("poisoned" in line for line in logs))
 
     def test_sticky_web_lowers_speed_on_entry(self):
@@ -437,8 +485,9 @@ class EntryEffectTests(unittest.TestCase):
         active = make_pokemon("active")
         active.side_conditions["sticky-web"] = 1
         active.reserves = [ReservePokemon(make_pokemon("replacement", types=["normal"], hp=400), 300)]
-        _, _ = _switch_active(active, 500, 0)
-        self.assertEqual(active.stat_stages["speed"], -1)
+        party = party_from_pokemon(active)  # [active, replacement]
+        _switch_active(party, 0, 1, active_hp=500)
+        self.assertEqual(party.pokemon_at(1).stat_stages["speed"], -1)
 
     def test_entry_hazard_ko_leaves_incoming_fainted(self):
         """If entry hazards knock out the incoming Pokémon, its HP is 0."""
@@ -446,7 +495,8 @@ class EntryEffectTests(unittest.TestCase):
         active.side_conditions["stealth-rock"] = 1
         # A Fire-type at 1 HP is KO'd by Stealth Rock on entry.
         active.reserves = [ReservePokemon(make_pokemon("replacement", types=["fire"], hp=400), 1)]
-        new_hp, _ = _switch_active(active, 500, 0)
+        party = party_from_pokemon(active)  # [active, replacement]
+        _, new_hp, _ = _switch_active(party, 0, 1, active_hp=500)
         self.assertEqual(new_hp, 0)
 
     def test_intimidate_lowers_opponent_attack_on_entry(self):
@@ -455,7 +505,8 @@ class EntryEffectTests(unittest.TestCase):
         replacement = make_pokemon("replacement", ability="intimidate", hp=400)
         active.reserves = [ReservePokemon(replacement, 300)]
         opponent = make_pokemon("opponent")
-        _switch_active(active, 500, 0, opponent=opponent)
+        party = party_from_pokemon(active)  # [active, replacement]
+        _switch_active(party, 0, 1, active_hp=500, opponent=opponent)
         self.assertEqual(opponent.stat_stages["attack"], -1)
 
 
@@ -469,9 +520,9 @@ class TurnOrderTests(unittest.TestCase):
         target = make_pokemon("target")
         replacement = make_pokemon("replacement", hp=400, moves=[make_move("tackle", damage_class="physical", power=40)])
         target.reserves = [ReservePokemon(replacement, 300)]
-        attack(user, target, move)
+        _, new_target, _, _, _ = attack_switch(user, target, move)
         # The replacement never used its move (PP untouched).
-        self.assertEqual(target.moves[0].current_pp, target.moves[0].pp)
+        self.assertEqual(new_target.moves[0].current_pp, new_target.moves[0].pp)
 
     def test_switch_clears_transient_state_of_outgoing(self):
         """Switching out clears the outgoing Pokémon's stat stages and volatiles."""
@@ -479,10 +530,11 @@ class TurnOrderTests(unittest.TestCase):
         active.stat_stages["attack"] = 2
         active.volatile_statuses["confusion"] = 2
         active.reserves = [ReservePokemon(make_pokemon("replacement", hp=400), 300)]
-        _switch_active(active, 500, 0)
-        outgoing = active.reserves[-1]
-        self.assertEqual(outgoing.pokemon.stat_stages["attack"], 0)
-        self.assertEqual(outgoing.pokemon.volatile_statuses, {})
+        party = party_from_pokemon(active)  # [active, replacement]
+        _switch_active(party, 0, 1, active_hp=500)
+        outgoing = party.pokemon_at(0)
+        self.assertEqual(outgoing.stat_stages["attack"], 0)
+        self.assertEqual(outgoing.volatile_statuses, {})
 
 
 if __name__ == "__main__":

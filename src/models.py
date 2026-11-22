@@ -5,7 +5,7 @@ Purpose: Typed models for battle simulator.
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import asdict, dataclass, field, fields as dataclass_fields, replace
 from typing import Dict, List, Optional
 
 
@@ -18,6 +18,13 @@ class Stats:
     sp_attack: int
     sp_defense: int
     speed: int
+
+    def to_dict(self) -> dict:
+        return asdict(self)
+
+    @classmethod
+    def from_dict(cls, data: dict) -> "Stats":
+        return cls(**data)
 
 
 @dataclass
@@ -49,6 +56,14 @@ class Move:
     # a damage-then-force-switch effect).
     meta_category: Optional[str] = None
 
+    def to_dict(self) -> dict:
+        return asdict(self)
+
+    @classmethod
+    def from_dict(cls, data: dict) -> "Move":
+        known = {f.name for f in dataclass_fields(cls)}
+        return cls(**{k: v for k, v in data.items() if k in known})
+
 
 @dataclass
 class TransformSnapshot:
@@ -70,6 +85,18 @@ class TransformSnapshot:
     moves: List["Move"]
     stat_stages: Dict[str, int]
 
+    def to_dict(self) -> dict:
+        return asdict(self)
+
+    @classmethod
+    def from_dict(cls, data: dict) -> "TransformSnapshot":
+        data = dict(data)
+        if data.get("stats"):
+            data["stats"] = Stats.from_dict(data["stats"])
+        data["moves"] = [Move.from_dict(m) for m in data.get("moves") or []]
+        known = {f.name for f in dataclass_fields(cls)}
+        return cls(**{k: v for k, v in data.items() if k in known})
+
 
 @dataclass
 class PokemonBattleData:
@@ -81,6 +108,11 @@ class PokemonBattleData:
     stats: Stats
     max_hp: int
     moves: List[Move]
+    # The Pokémon's single persistent current HP. This is the authoritative
+    # battle HP for this individual (0 means fainted); it replaces the three
+    # previously-parallel HP views (BattleState.active HP, player_team_hps,
+    # reserves[].current_hp). ``max_hp`` is still the maximum.
+    current_hp: int = 0
     nickname: Optional[str] = None
     nature: str = "neutral"  # 性格倾向（nature_style），如 "offense (+Atk, -Def)"
     base_stats: Optional[Dict[str, int]] = None  # 基础能力值（PokéAPI base stats，键为 PokéAPI 标准名）
@@ -157,12 +189,52 @@ class PokemonBattleData:
     # Out, which doubles in power if a stat was lowered this turn).
     stat_lowered_this_turn: bool = False
 
+    def to_dict(self) -> dict:
+        # ``reserves`` forms an object cycle between teammates (each reserve
+        # points back at another team member), which ``asdict`` cannot handle.
+        # Drop it here — it is rebuilt by ``BattleSession`` from the full team.
+        return asdict(replace(self, reserves=[]))
+
+    @classmethod
+    def from_dict(cls, data: dict) -> "PokemonBattleData":
+        data = dict(data)
+        # ``reserves`` is always empty in the serialized form and is rebuilt by
+        # ``BattleSession.from_dict``; ignore any residual value.
+        data["reserves"] = []
+        # Backward-compatible default: data without an explicit ``current_hp``
+        # (older snapshots / hand-built dicts) starts at full HP.
+        if data.get("current_hp") is None:
+            data["current_hp"] = data.get("max_hp", 0)
+        if data.get("stats"):
+            data["stats"] = Stats.from_dict(data["stats"])
+        data["moves"] = [Move.from_dict(m) for m in data.get("moves") or []]
+        if data.get("transform_snapshot"):
+            data["transform_snapshot"] = TransformSnapshot.from_dict(data["transform_snapshot"])
+        data["reserves"] = [
+            ReservePokemon.from_dict(r) for r in data.get("reserves") or []
+        ]
+        if data.get("last_used_move"):
+            data["last_used_move"] = Move.from_dict(data["last_used_move"])
+        if data.get("selected_move"):
+            data["selected_move"] = Move.from_dict(data["selected_move"])
+        known = {f.name for f in dataclass_fields(cls)}
+        return cls(**{k: v for k, v in data.items() if k in known})
+
 
 @dataclass
 class ReservePokemon:
     """A benched Pokémon and its current HP, for optional switching mechanics."""
     pokemon: PokemonBattleData
     current_hp: int
+
+    def to_dict(self) -> dict:
+        return asdict(self)
+
+    @classmethod
+    def from_dict(cls, data: dict) -> "ReservePokemon":
+        data = dict(data)
+        data["pokemon"] = PokemonBattleData.from_dict(data["pokemon"])
+        return cls(**data)
 
 
 @dataclass
@@ -175,6 +247,13 @@ class BattleState:
     # Index of the currently active Pokémon in each side's team (0-based).
     player_idx: int = 0
     opponent_idx: int = 0
+
+    def to_dict(self) -> dict:
+        return asdict(self)
+
+    @classmethod
+    def from_dict(cls, data: dict) -> "BattleState":
+        return cls(**data)
 
 
 def display_name(pokemon: "PokemonBattleData") -> str:
@@ -199,7 +278,24 @@ def reset_for_battle(pokemon: "PokemonBattleData") -> "PokemonBattleData":
     from copy import deepcopy
 
     fresh = deepcopy(pokemon)
+    # If the Pokémon ended the previous battle still transformed (never switched
+    # out to trigger `_restore_transform`), its copied species data — moves,
+    # types, ability, stats, base stats and weight — must be reverted to the
+    # pre-Transform originals before the snapshot is discarded. Without this, a
+    # Ditto that transformed (or Imposter auto-transformed) and then ended the
+    # battle would permanently keep the target's moveset and lose "transform".
+    # Stat stages are NOT restored here: they are reset to zero below, matching
+    # the normal new-battle rule that transient boosts never carry over.
+    snapshot = fresh.transform_snapshot
+    if snapshot is not None:
+        fresh.moves = deepcopy(snapshot.moves)
+        fresh.types = list(snapshot.types)
+        fresh.ability = snapshot.ability
+        fresh.stats = deepcopy(snapshot.stats)
+        fresh.base_stats = deepcopy(snapshot.base_stats)
+        fresh.weight = snapshot.weight
     fresh.status = None
+    fresh.current_hp = fresh.max_hp
     fresh.volatile_statuses = {}
     fresh.stat_stages = {key: 0 for key in fresh.stat_stages}
     for move in fresh.moves:
