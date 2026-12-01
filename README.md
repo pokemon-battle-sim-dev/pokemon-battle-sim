@@ -20,9 +20,10 @@ A single-player Pokémon battle simulator built with **Python** (FastAPI + Strea
 6. [Move Implementation & Test Coverage](#move-implementation--test-coverage)
 7. [SetUp](#setup)
 8. [Running the App](#running-the-app)
-9. [Running the Tests](#running-the-tests)
-10. [References](#references)
-11. [AI Acknowledgement](#ai-acknowledgement)
+9. [Deployment (Docker Compose)](#deployment-docker-compose)
+10. [Running the Tests](#running-the-tests)
+11. [References](#references)
+12. [AI Acknowledgement](#ai-acknowledgement)
 
 ---
 
@@ -88,6 +89,12 @@ pokemon-battle-sim/
 ├── requirements.txt           # pip dependencies
 ├── environment.yml            # conda environment definition
 ├── AI_USAGE.md                # AI-usage record (per-file AI generation)
+├── docker-compose.yml         # One-command containerised deployment (db/cache/pokeapi/backend/frontend/streamlit)
+├── backend/Dockerfile         # FastAPI + Streamlit backend image
+├── frontend/Dockerfile        # React build + nginx image
+├── deploy/nginx.conf          # nginx reverse proxy (React SPA + /api → backend)
+├── .dockerignore              # Docker build exclusions
+├── .env.example               # Deployment environment variables
 ├── src/                       # Python backend (engine + session + server + Streamlit UI)
 │   ├── api.py                 # PokéAPI client: fetch + parse Pokémon/move data
 │   ├── models.py              # Typed dataclasses (Move, PokemonBattleData, BattleState, ...)
@@ -141,6 +148,11 @@ pokemon-battle-sim/
 | `dev.py` | Yichen Wu | One-command launcher for all services |
 | `requirements.txt` / `environment.yml` | Yichen Wu | Python / conda dependencies |
 | `AI_USAGE.md` | Yichen Wu | AI-usage record (per-file AI generation) |
+| `docker-compose.yml` | Yichen Wu | One-command containerised deployment (6 services) |
+| `backend/Dockerfile` | Yichen Wu | Backend image (FastAPI + Streamlit, single worker) |
+| `frontend/Dockerfile` | Yichen Wu | Frontend image (React build served by nginx) |
+| `deploy/nginx.conf` | Yichen Wu | nginx reverse proxy (React SPA + `/api` → backend) |
+| `.dockerignore` / `.env.example` | Yichen Wu | Docker build exclusions / deployment env template |
 | `src/api.py` | Yichen Wu | PokéAPI client: fetch + parse Pokémon and move data |
 | `src/models.py` | Yichen Wu | Typed dataclasses (`Move`, `PokemonBattleData`, `BattleState`, …) |
 | `src/damage.py` | Yichen Wu | Damage formula, type chart, stat-stage multipliers |
@@ -338,6 +350,115 @@ cd frontend && npm run dev
 ```
 
 > **Note:** Streamlit caches imported modules. After editing `src/` files, restart the app for changes to take effect.
+
+---
+
+## Deployment (Docker Compose)
+
+Besides the development workflow above, the project ships a one-command
+**containerised deployment** (`docker-compose.yml`) that runs the whole app as a
+single stack: database, cache, PokéAPI, FastAPI backend, React frontend (served
+by nginx) and the legacy Streamlit UI. It needs only **Docker + Docker Compose**
+on the host — no conda environment or Node.js.
+
+### Development stack vs. containerised stack
+
+| | Development (`python dev.py`) | Containerised (`docker compose`) |
+|---|---|---|
+| Start command | `python dev.py` | `docker compose up -d --build` |
+| Runtime required | conda env + Node.js + Docker | Docker only |
+| Units | 4 independent processes | 6 containers |
+| React | Vite dev server (`:5173`, hot reload) | static build served by nginx |
+| Entry point | separate ports (80 / 8001 / 8501 / 5173) | single port `80` (+ Streamlit `8501`) |
+| Best for | day-to-day development / debugging | deployment, sharing with others |
+
+### Container images
+
+| Image | Source | Service | Purpose |
+|---|---|---|---|
+| `postgres:18.4-alpine3.24` | Docker Hub | `db` | PokéAPI database |
+| `redis:8.6.4-alpine` | Docker Hub | `cache` | PokéAPI cache |
+| `pokeapi/pokeapi:master` | Docker Hub | `pokeapi` | PokéAPI Django app |
+| `pokemon-battle-sim-backend` | local build (`backend/Dockerfile`) | `backend` | FastAPI API (**single worker**) |
+| `pokemon-battle-sim-frontend` | local build (`frontend/Dockerfile`) | `frontend` | React build + nginx reverse proxy |
+| `pokemon-battle-sim-streamlit` | local build (reuses `backend/Dockerfile`) | `streamlit` | legacy Streamlit UI |
+
+### Start / stop the containerised stack
+
+```bash
+# build + start everything
+docker compose up -d --build
+
+# check status / logs
+docker compose ps
+docker compose logs -f backend
+
+# stop (containers only — data volumes are kept)
+docker compose stop
+```
+
+Service addresses:
+
+| Service | Address |
+|---|---|
+| React game | http://localhost/ |
+| FastAPI API | http://localhost/api/v1/... |
+| Streamlit (legacy) | http://localhost:8501 |
+
+### Data volumes & switching between the two stacks
+
+The containerised stack **reuses the official PokéAPI data volumes**
+(`pokeapi_pg_data`, `pokeapi_redis_data`), so the game data imported once stays
+available — no re-import. Because both stacks share those volumes and port 80,
+**the official PokéAPI stack and the containerised stack cannot run at the same
+time**. To switch:
+
+```bash
+# switch FROM the official PokéAPI stack TO the containerised stack
+cd ../pokeapi && docker compose stop
+# (optional) stop auto-restart so it won't relaunch on a Docker/OS restart:
+docker update --restart=no pokeapi-db-1 pokeapi-cache-1 pokeapi-app-1 pokeapi-web-1 pokeapi-graphql-engine-1
+cd ../pokemon-battle-sim && docker compose up -d --build
+
+# switch back
+cd ../pokemon-battle-sim && docker compose stop
+cd ../pokeapi && docker compose start
+```
+
+`docker compose stop` only stops containers — it never deletes the data volumes,
+so switching back and forth is always safe.
+
+### Sharing publicly (Cloudflare Tunnel)
+
+To let classmates or the examiner open the game from any network — no public IP,
+no router port-forwarding — use
+[Cloudflare Tunnel](https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/).
+
+**Quick share (no domain required).** One command gives a temporary public URL:
+
+```bash
+cloudflared tunnel --url http://localhost
+```
+
+This prints a random `https://<random>.trycloudflare.com` URL (HTTPS included)
+that anyone can open while the command is running. It needs **no account, no
+domain and no credit card**.
+
+Limitations of the quick tunnel (per the Cloudflare docs):
+
+| Limit | Meaning |
+|---|---|
+| URL changes every run | restarting the command issues a **new** random URL to share again |
+| 200 in-flight requests | fine for a small class demo; may return `429` under heavy load |
+| no SSE support | not used by this project (plain HTTP/JSON), so no impact |
+| no uptime / SLA | can occasionally drop; just re-run the command |
+| only while the terminal is open | closing the terminal, sleep or reboot stops the tunnel |
+
+For a **stable, permanent URL** (fixed `game.your-domain.com`, auto-restart,
+higher limits), register a domain, add it to a free Cloudflare account and run a
+*named* tunnel (`cloudflared tunnel create` → `cloudflared tunnel route dns` →
+`cloudflared tunnel run`). The quick tunnel is the fastest way to demo the
+project; the named tunnel is the upgrade path when a fixed address is needed.
 
 ---
 

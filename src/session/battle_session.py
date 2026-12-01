@@ -553,9 +553,9 @@ class BattleSession:
         self.battle_log_turns.append(state.turn_count)
         self.last_turn_summary.append(switch_log)
 
-        # Merge the earlier attack-phase events with the switch-in events.
+        # The attack-phase events (including the FAINT) were already committed
+        # by _finish_resolution; only the switch-in events remain to commit.
         turn = state.turn_count
-        self._commit_events(self._pending_turn_events, turn)
         self._pending_turn_events = []
         merged_events = self._commit_events(switch_events, turn)
 
@@ -595,12 +595,15 @@ class BattleSession:
         self.battle_log_turns.extend([turn] * len(summary))
 
         if needs_switch:
-            # Defer the player's substitute; stash the attack-phase events.
-            self._pending_turn_events = stop_recording()
+            # The player must choose a substitute, but the attack-phase events
+            # (including the FAINT) are still returned so normal-speed playback
+            # can animate the knockout before the substitute prompt appears.
+            # Fast mode simply applies them at once, exactly as before.
+            events = self._commit_events(stop_recording(), turn)
             self._needs_switch = True
             self._status = SessionStatus.WAITING_FOR_SWITCH
             return TurnResult(
-                turn=turn, logs=summary, events=[], winner=state.winner,
+                turn=turn, logs=summary, events=events, winner=state.winner,
                 needs_switch=True, status=self._status,
             )
 

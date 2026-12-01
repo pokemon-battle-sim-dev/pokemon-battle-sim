@@ -1664,21 +1664,29 @@ def _perform_attack(
         return attacker_hp, defender_hp, logs
 
     defender_charge = getattr(defender, "charging_move", None)
+    # Only a *semi-invulnerable* charge (Fly / Dig / Dive / Bounce / Sky Drop /
+    # Phantom Force / Shadow Force) makes the defender dodge incoming moves. A
+    # plain charge (Solar Beam, Sky Attack, Razor Wind, ...) leaves the defender
+    # fully targetable, so non-piercing moves must still connect.
     piercing_moves = SEMI_INVULNERABLE_CHARGE_MOVES.get(defender_charge, set())
-    if defender_charge and chosen_move.name not in piercing_moves:
+    if defender_charge in SEMI_INVULNERABLE_CHARGE_MOVES and chosen_move.name not in piercing_moves:
         if chosen_move.name in POWER_RAMP_MOVES:
             attacker.consecutive_move = None
             attacker.consecutive_move_count = 0
         _consume_electric_charge(attacker, chosen_move)
-        logs.append(
+        miss_text = (
             f"{defender.name.title()} avoided the attack while charging "
             f"{defender_charge.replace('-', ' ').title()}!"
         )
+        logs.append(miss_text)
+        _record(MOVE_MISS, actor=_side_of(attacker), move=chosen_move.name, text=miss_text)
         return attacker_hp, defender_hp, logs
 
     if getattr(chosen_move, "is_charge_move", False) and not releasing_charge:
         attacker.charging_move = chosen_move.name
-        logs.append(f"{attacker.name.title()} began charging {chosen_move.name.replace('-', ' ').title()}!")
+        charge_text = f"{attacker.name.title()} began charging {chosen_move.name.replace('-', ' ').title()}!"
+        logs.append(charge_text)
+        _record(MOVE_HIT, actor=_side_of(attacker), move=chosen_move.name, text=charge_text)
         if chosen_move.name in CHARGE_TURN_STAT_MOVES:
             logs.extend(
                 _apply_charge_turn_stat_change(

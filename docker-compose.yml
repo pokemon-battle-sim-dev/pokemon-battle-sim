@@ -1,0 +1,90 @@
+# AI-GENERATED: This file was developed with AI assistance (WorkBuddy).
+# See README.md "AI Acknowledgement" and AI_USAGE.md for details.
+#
+# One-command deployment: db + cache + pokeapi + backend + frontend + streamlit.
+#
+# The PokéAPI data volumes are reused by exact name ("pokeapi_pg_data",
+# "pokeapi_redis_data") so a machine that already ran the official PokéAPI
+# compose keeps its imported game data. On a fresh machine the volumes are
+# created empty and must be seeded once (see README "Deployment").
+
+services:
+  db:
+    image: postgres:18.4-alpine3.24
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-pokemon}
+      POSTGRES_USER: ${POSTGRES_USER:-ash}
+      POSTGRES_DB: ${POSTGRES_DB:-pokeapi}
+    volumes:
+      # Mount path MUST match the official PokéAPI compose (/var/lib/postgresql/)
+      # so the existing pokeapi_pg_data volume stays compatible.
+      - pg_data:/var/lib/postgresql/
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-ash} -d ${POSTGRES_DB:-pokeapi}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: always
+
+  cache:
+    image: redis:8.6.4-alpine
+    volumes:
+      - redis_data:/data
+    restart: always
+
+  pokeapi:
+    image: pokeapi/pokeapi:master
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-pokemon}
+      POSTGRES_USER: ${POSTGRES_USER:-ash}
+      POSTGRES_DB: ${POSTGRES_DB:-pokeapi}
+    volumes:
+      # PokéAPI source checkout (repo sibling). Override via POKEAPI_SRC_DIR.
+      - ${POKEAPI_SRC_DIR:-../pokeapi}:/code
+      - /code/.venv/
+    depends_on:
+      db:
+        condition: service_healthy
+      cache:
+        condition: service_started
+    restart: always
+
+  backend:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    environment:
+      # Real-time access to the local PokéAPI (teacher requirement).
+      POKEAPI_BASE_URL: http://pokeapi/api/v2
+    depends_on:
+      - pokeapi
+    restart: always
+
+  frontend:
+    build:
+      context: .
+      dockerfile: frontend/Dockerfile
+    ports:
+      - "${HTTP_PORT:-80}:80"
+    depends_on:
+      - backend
+    restart: always
+
+  streamlit:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    command: ["streamlit", "run", "app.py", "--server.address", "0.0.0.0", "--server.port", "8501", "--server.headless", "true"]
+    environment:
+      POKEAPI_BASE_URL: http://pokeapi/api/v2
+    ports:
+      - "${STREAMLIT_PORT:-8501}:8501"
+    depends_on:
+      - pokeapi
+    restart: always
+
+volumes:
+  pg_data:
+    name: pokeapi_pg_data
+  redis_data:
+    name: pokeapi_redis_data

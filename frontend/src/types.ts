@@ -26,6 +26,8 @@ export interface MoveInfo {
 export interface TeamMemberInfo {
   id: string | null;
   name: string;
+  species: string;
+  transformed_into: string | null;
   level: number;
   ability: string;
   current_hp: number;

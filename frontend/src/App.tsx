@@ -5,6 +5,7 @@ import { LandingPage } from "./pages/LandingPage";
 import { PokedexPage } from "./pages/PokedexPage";
 import { TeamBuilderPage } from "./pages/TeamBuilderPage";
 import { useBootstrap } from "./hooks/useBootstrap";
+import { useImagePreload } from "./hooks/useImagePreload";
 import { TeamBuilderProvider, useTeamBuilder } from "./store/teamBuilder";
 
 type Page = "landing" | "team" | "pokedex" | "battle";
@@ -24,6 +25,7 @@ export default function App() {
 
 function AppInner() {
   const { catalog, status, error, retry } = useBootstrap();
+  const imagePreload = useImagePreload(catalog);
   const { openNewBuilder } = useTeamBuilder();
   const [page, setPage] = useState<Page>(() => (battleIdFromHash() ? "battle" : "landing"));
   const [battleId, setBattleId] = useState<string | null>(battleIdFromHash);
@@ -70,6 +72,7 @@ function AppInner() {
         catalog={catalog}
         status={status}
         error={error}
+        imagePreload={imagePreload}
         onRetry={retry}
         onStart={() => setPage("team")}
       />

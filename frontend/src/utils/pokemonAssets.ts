@@ -35,5 +35,8 @@ export function normalizeSpeciesName(name: string): string {
 export function getPokemonImage(name: string | null | undefined, variant: PokemonImageVariant = "full"): string {
   if (!name) return "";
   const key = normalizeSpeciesName(name);
-  return variant === "thumb" ? `/pokemon_thumbnails/${key}.png` : `/pokemon/${key}.png`;
+  // Full artwork is served as WebP (≈85% smaller than the 475×475 PNGs) so the
+  // initial download over a tunnel is a few MB instead of ~21 MB. Thumbnails are
+  // already tiny PNGs and stay as-is.
+  return variant === "thumb" ? `/pokemon_thumbnails/${key}.png` : `/pokemon_webp/${key}.webp`;
 }

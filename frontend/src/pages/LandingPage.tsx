@@ -1,17 +1,20 @@
 // AI-GENERATED: This file was developed with AI assistance (WorkBuddy). See README.md "AI Acknowledgement" and AI_USAGE.md for details.
 import type { PokedexCatalog } from "../types";
 import type { BootstrapError, CacheStatus } from "../hooks/useBootstrap";
+import type { ImagePreloadState } from "../hooks/useImagePreload";
 
 export function LandingPage({
   catalog,
   status,
   error,
+  imagePreload,
   onRetry,
   onStart,
 }: {
   catalog: PokedexCatalog | null;
   status: CacheStatus;
   error: BootstrapError | null;
+  imagePreload: ImagePreloadState;
   onRetry: () => void;
   onStart: () => void;
 }) {
@@ -67,6 +70,11 @@ export function LandingPage({
           <div style={{ fontWeight: 700, color: "var(--success)" }}>
             ✓ 数据加载与缓存已完成：{catalog.names.length} 只宝可梦 ·{" "}
             {Object.keys(catalog.moves).length} 种招式。
+          </div>
+          <div className="muted" style={{ marginTop: 6 }}>
+            {imagePreload.done
+              ? `✓ 图片缓存已完成：${imagePreload.total} 张本地精灵图。`
+              : `图片缓存中：${imagePreload.loaded}/${imagePreload.total} 张（后台进行，可先开始游戏）。`}
           </div>
           <button className="primary" style={{ marginTop: 12, width: "100%" }} onClick={onStart}>
             开始游戏 →

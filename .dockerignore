@@ -1,0 +1,31 @@
+# Git
+.git
+.gitignore
+.gitattributes
+
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+venv/
+env/
+*.egg-info/
+
+# Node
+frontend/node_modules/
+frontend/dist/
+# Stale full-size PNG sprites: full artwork is now served as WebP
+# (frontend/src/utils/pokemonAssets.ts -> /pokemon_webp/). Excluding the old
+# PNG dir keeps ~21 MB of unused images out of the frontend image.
+frontend/public/pokemon/
+
+# Logs / caches / local artifacts
+logs/
+screenshots/
+docs/
+.workbuddy/
+*.log
+
+# Tests (not needed inside images)
+tests/

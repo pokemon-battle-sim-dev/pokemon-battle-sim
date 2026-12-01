@@ -40,6 +40,10 @@ def pokemon_dict(entry: Dict) -> dict:
     return {
         "id": entry.get("id"),
         "name": pokemon.name,
+        # The sprite/display key must reflect a post-Transform form (Ditto ->
+        # target species) while ``name`` keeps the original identity.
+        "species": pokemon.transformed_into or pokemon.name,
+        "transformed_into": pokemon.transformed_into,
         "level": pokemon.level,
         "ability": pokemon.ability,
         "current_hp": pokemon.current_hp,

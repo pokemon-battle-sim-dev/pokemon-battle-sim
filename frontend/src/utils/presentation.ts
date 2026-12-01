@@ -27,9 +27,11 @@ export interface Presentation {
 }
 
 export function fromMember(m: TeamMemberInfo): ActiveView {
+  // ``species`` reflects a post-Transform form (Ditto -> target); fall back to
+  // ``name`` for non-transformed members and older payloads without the field.
   return {
-    name: m.name,
-    species: m.name,
+    name: m.species ?? m.name,
+    species: m.species ?? m.name,
     current_hp: m.current_hp,
     max_hp: m.max_hp,
     status: m.status,
