@@ -18,14 +18,15 @@ A single-player Pokémon battle simulator built with **Python** (FastAPI + Strea
 3. [Features](#features)
 4. [Project Structure](#project-structure)
 5. [File Overview](#file-overview)
-6. [Core Modules](#core-modules)
-7. [Move Implementation & Test Coverage](#move-implementation--test-coverage)
-8. [Setup](#setup)
-9. [Running the App](#running-the-app)
-10. [Deployment (Docker Compose)](#deployment-docker-compose)
-11. [Running the Tests](#running-the-tests)
-12. [References](#references)
-13. [AI Acknowledgement](#ai-acknowledgement)
+6. [Code Metrics](#code-metrics)
+7. [Core Modules](#core-modules)
+8. [Move Implementation & Test Coverage](#move-implementation--test-coverage)
+9. [Setup](#setup)
+10. [Running the App](#running-the-app)
+11. [Deployment (Docker Compose)](#deployment-docker-compose)
+12. [Running the Tests](#running-the-tests)
+13. [References](#references)
+14. [AI Acknowledgement](#ai-acknowledgement)
 
 ---
 
@@ -116,6 +117,7 @@ pokemon-battle-sim/
 ├── AI_USAGE.md                # AI-usage record (per-file AI generation)
 ├── ARCHITECTURE.md            # Project architecture: layering, wiring, data flow, design principles
 ├── DEPLOYMENT.md              # Teacher-facing guide for the packaged single-image build
+├── CODE_STATS.md              # Code-metrics report (SCC: per-language / per-module LOC)
 ├── docker-compose.yml         # One-command containerised deployment (db/cache/pokeapi/backend/frontend/streamlit)
 ├── backend/Dockerfile         # FastAPI + Streamlit backend image
 ├── frontend/Dockerfile        # React build + nginx image
@@ -178,6 +180,7 @@ pokemon-battle-sim/
 | `AI_USAGE.md` | Yichen Wu | AI-usage record (per-file AI generation) |
 | `ARCHITECTURE.md` | Yichen Wu | Project architecture: layering, component wiring, data flow, design principles |
 | `DEPLOYMENT.md` | Yichen Wu | Teacher-facing guide for the packaged single-image build |
+| `CODE_STATS.md` | Yichen Wu | Code-metrics report (SCC counts: per-language / per-module LOC) |
 | `docker-compose.yml` | Yichen Wu | One-command containerised deployment (6 services) |
 | `backend/Dockerfile` | Yichen Wu | Backend image (FastAPI + Streamlit, single worker) |
 | `frontend/Dockerfile` | Yichen Wu | Frontend image (React build served by nginx) |
@@ -203,6 +206,27 @@ pokemon-battle-sim/
 | `scripts/verify_*.py` | Yichen Wu | Verification sweeps (all-moves, status-effects) |
 | `move_categories/*.json` | Yichen Wu | Per-category move manifests |
 | `README.md` | Yichen Wu | This document |
+
+---
+
+## Code Metrics
+
+Code volume is measured with [SCC (Sloc Cloc and Code)](https://github.com/boyter/scc). The full **v1.0** breakdown (per language and per module) lives in [`CODE_STATS.md`](CODE_STATS.md).
+
+**Install** (optional — a Windows binary is already vendored at `.tools/scc.exe`, which is git-ignored):
+
+```bash
+scoop install scc        # or: choco install scc
+```
+
+**Run** from the project root:
+
+```bash
+scc --exclude-dir=node_modules,dist,__pycache__,.pytest_cache,.workbuddy,logs,screenshots,deploy,.tools \
+    --exclude-ext=png,webp,jpg,jpeg,map,pyc,tar,gz .
+```
+
+The **`Code`** column in the output is the effective lines of code (comments and blank lines excluded).
 
 ---
 
