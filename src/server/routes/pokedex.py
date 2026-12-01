@@ -10,6 +10,9 @@ The Pokédex catalog is now managed by an explicit initialization flow:
 The catalog is persisted to a local JSON file (``~/.pokemon_battle_sim_pokedex.json``)
 so a server restart reuses it instead of re-fetching 151 species + the full move
 index. It is never mutated after it is built.
+
+
+AI-GENERATED: This file was developed with AI assistance (WorkBuddy). See README.md "AI Acknowledgement" and AI_USAGE.md for details.
 """
 
 from __future__ import annotations
@@ -41,6 +44,7 @@ _CACHE_PATH = Path.home() / ".pokemon_battle_sim_pokedex.json"
 # Disk cache (JSON; Move objects round-trip through to_dict/from_dict)
 # ---------------------------------------------------------------------------
 def _serialize(catalog: Dict) -> Dict:
+    """Convert a catalog (with ``Move`` objects) to a JSON-safe dict."""
     return {
         "names": catalog["names"],
         "pokemon": catalog["pokemon"],
@@ -52,6 +56,7 @@ def _serialize(catalog: Dict) -> Dict:
 
 
 def _deserialize(data: Dict) -> Dict:
+    """Rebuild a catalog from a JSON-safe dict (``Move.from_dict``)."""
     return {
         "names": data["names"],
         "pokemon": data["pokemon"],
@@ -63,6 +68,7 @@ def _deserialize(data: Dict) -> Dict:
 
 
 def _read_disk_cache() -> Optional[Dict]:
+    """Load the catalog from disk, or None on any failure."""
     try:
         if _CACHE_PATH.exists():
             return _deserialize(json.loads(_CACHE_PATH.read_text(encoding="utf-8")))
@@ -72,6 +78,7 @@ def _read_disk_cache() -> Optional[Dict]:
 
 
 def _write_disk_cache(catalog: Dict) -> None:
+    """Persist the catalog to disk, ignoring failures."""
     try:
         _CACHE_PATH.parent.mkdir(parents=True, exist_ok=True)
         _CACHE_PATH.write_text(
@@ -82,6 +89,7 @@ def _write_disk_cache(catalog: Dict) -> None:
 
 
 def _get_status(app) -> Dict:
+    """Return the app's catalog build-status dict."""
     return app.state._catalog_status
 
 
@@ -102,6 +110,7 @@ def _get_catalog(app) -> Dict:
 
 
 def _catalog_payload(catalog: Dict) -> Dict:
+    """Build the Pokédex payload served to the frontend."""
     moves = {name: move.to_dict() for name, move in catalog["moves"].items()}
     return {
         "names": catalog["names"],
@@ -118,6 +127,7 @@ def _catalog_payload(catalog: Dict) -> Dict:
 # ---------------------------------------------------------------------------
 @router.post("/pokedex/cache/initialize")
 async def initialize_cache(request: Request) -> Dict:
+    """Start (or reuse) the background Pokédex catalog build."""
     app = request.app
     status = _get_status(app)
     if status["status"] == "INITIALIZING":
@@ -143,7 +153,9 @@ async def initialize_cache(request: Request) -> Dict:
     )
 
     def run() -> None:
+        """Build the catalog in a background thread and update status."""
         def cb(step: int, total: int, message: str) -> None:
+            """Update build progress from the loader's callback."""
             status["step"] = step
             status["total_steps"] = total
             status["message"] = message
@@ -183,11 +195,13 @@ async def initialize_cache(request: Request) -> Dict:
 
 @router.get("/pokedex/cache/status")
 async def cache_status(request: Request) -> Dict:
+    """Return the current catalog build status."""
     return dict(_get_status(request.app))
 
 
 @router.get("/pokedex")
 def get_pokedex(request: Request) -> Dict:
+    """Serve the ready Pokédex catalog."""
     return _catalog_payload(_get_catalog(request.app))
 
 
@@ -209,6 +223,7 @@ class StatsPreviewRequest(BaseModel):
 
 @router.post("/pokemon/recommend")
 def recommend(req: RecommendRequest, request: Request) -> Dict:
+    """Recommend moves and an ability for a species and build style."""
     catalog = _get_catalog(request.app)
     name = req.name.strip().lower()
     profile = catalog["pokemon"].get(name)
@@ -222,6 +237,7 @@ def recommend(req: RecommendRequest, request: Request) -> Dict:
 
 @router.post("/pokemon/stats")
 def stats_preview(req: StatsPreviewRequest, request: Request) -> Dict:
+    """Preview a species' six in-battle stat values."""
     catalog = _get_catalog(request.app)
     name = req.name.strip().lower()
     profile = catalog["pokemon"].get(name)

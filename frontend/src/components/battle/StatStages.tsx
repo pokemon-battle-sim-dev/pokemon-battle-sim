@@ -1,3 +1,4 @@
+// AI-GENERATED: This file was developed with AI assistance (WorkBuddy). See README.md "AI Acknowledgement" and AI_USAGE.md for details.
 import { STAT_STAGE_LABELS } from "../../utils/format";
 
 export function StatStages({ stages }: { stages: Record<string, number> }) {

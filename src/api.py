@@ -324,6 +324,7 @@ def load_pokedex_catalog(
     endpoint) can report real, non-fabricated progress.
     """
     def report(step: int, total: int, message: str) -> None:
+        """Invoke the progress callback, if one was provided."""
         if progress_callback is not None:
             progress_callback(step, total, message)
 
@@ -406,6 +407,7 @@ def calculate_battle_stats(
 
     if randomize_ivs:
         def jitter(v: int) -> int:
+            """Apply the ±10% IV jitter to a single base-stat value."""
             return max(1, int(v * random.uniform(0.9, 1.1)))
 
         hp, attack, defense, sp_attack, sp_defense, speed = (

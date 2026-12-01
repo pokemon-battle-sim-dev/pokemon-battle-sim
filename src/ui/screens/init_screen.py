@@ -1,4 +1,7 @@
-"""Pokémon selection, local Pokédex, and battle initialization screen."""
+"""Pokémon selection, local Pokédex, and battle initialization screen.
+
+AI-GENERATED: This file was developed with AI assistance (WorkBuddy). See README.md "AI Acknowledgement" and AI_USAGE.md for details.
+"""
 
 import base64
 import io
@@ -72,10 +75,12 @@ MAX_TEAM_SIZE = 6
 
 
 def _display_name(name: str) -> str:
+    """Return a title-cased display name for a slug."""
     return name.replace("-", " ").title()
 
 
 def _ability_labels(profile: Dict) -> List[str]:
+    """Return ability labels, marking hidden abilities."""
     hidden = set(profile.get("hidden_abilities", []))
     return [
         f"{_display_name(ability)}（隐藏特性）" if ability in hidden else _display_name(ability)
@@ -97,6 +102,7 @@ def _render_stat_summary(
     stats: Dict[str, int],
     total_cap: Optional[int] = None,
 ) -> None:
+    """Render the six base stats as metrics with a total."""
     stat_labels = [
         ("hp", "HP"),
         ("special-attack", "特攻"),
@@ -118,6 +124,7 @@ def _render_stat_summary(
 
 
 def _stats_to_mapping(stats) -> Dict[str, int]:
+    """Convert a ``Stats`` object to a PokéAPI-key dict."""
     return {
         "hp": stats.hp,
         "attack": stats.attack,
@@ -453,6 +460,7 @@ def _type_matchups(types: List[str]) -> Dict[str, List[str]]:
 
 
 def _move_row(move: Move) -> Dict[str, str]:
+    """Build the Pokédex table row dict for a move."""
     effect = move.effect_entries[0] if move.effect_entries else "暂无效果说明"
     extra = []
     if move.effect_chance is not None:
@@ -504,6 +512,7 @@ def _move_effect_is_simulated(move: Move) -> bool:
 def _cached_move_names(profile: Dict, _catalog: Dict) -> List[str]:
     # Keep learned moves selectable even if one move-detail request failed
     # during catalog preload; battle setup can recover that detail on demand.
+    """Return a profile's learnable move names."""
     return list(profile.get("move_names", []))
 
 
@@ -523,6 +532,7 @@ def _recommended_moves(profile: Dict, catalog: Dict, style: str, count: int = 6)
         candidates = all_candidates
 
     def score(move: Move) -> float:
+        """Score a move for the current build style."""
         damaging = move.damage_class in {"physical", "special"}
         value = (min(move.power, 150) * 0.28 + move.accuracy * 0.08) if damaging else 0
         if move.move_type in types:
@@ -555,6 +565,7 @@ def _recommended_moves(profile: Dict, catalog: Dict, style: str, count: int = 6)
 
 
 def _recommended_ability(profile: Dict, move_names: List[str], catalog: Dict, style: str) -> str:
+    """Pick the species ability best matching the move set and style."""
     abilities = profile.get("abilities", [])
     if not abilities:
         return "unknown"
@@ -571,6 +582,7 @@ def _recommended_ability(profile: Dict, move_names: List[str], catalog: Dict, st
     }
 
     def score(ability: str) -> int:
+        """Score an ability by how often its boosted type appears."""
         value = move_types.count(boost_types.get(ability, "")) * 10
         if style in {"耐久防守", "异常控制"} and ability == "levitate":
             value += 5
@@ -580,6 +592,7 @@ def _recommended_ability(profile: Dict, move_names: List[str], catalog: Dict, st
 
 
 def _move_option_label(name: str, catalog: Dict) -> str:
+    """Return the selectbox label for a move option."""
     move = catalog["moves"].get(name)
     if move is None:
         return _display_name(name)
@@ -592,6 +605,7 @@ def _move_option_label(name: str, catalog: Dict) -> str:
 
 
 def _render_pokemon_details(name: str, catalog: Dict) -> None:
+    """Render a Pokémon's details, matchups, and move list."""
     profile = catalog["pokemon"].get(name)
     if not profile:
         st.warning("当前没有这只宝可梦的缓存资料。")
@@ -671,6 +685,7 @@ def _render_pokemon_details(name: str, catalog: Dict) -> None:
 
 
 def _render_pokedex(catalog: Dict) -> None:
+    """Render the searchable, filterable Pokédex."""
     selected_name = st.session_state.get("_pokedex_selected_name")
     if selected_name in catalog["pokemon"]:
         if st.button("← 返回图鉴", key="pokedex_back"):

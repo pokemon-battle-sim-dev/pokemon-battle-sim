@@ -1,3 +1,4 @@
+// AI-GENERATED: This file was developed with AI assistance (WorkBuddy). See README.md "AI Acknowledgement" and AI_USAGE.md for details.
 import React from "react";
 import ReactDOM from "react-dom/client";
 import App from "./App";

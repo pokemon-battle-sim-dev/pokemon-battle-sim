@@ -7,6 +7,9 @@ client of :class:`~src.session.BattleSession`: it renders the session's state,
 forwards the player's chosen actions via ``submit_move`` / ``submit_switch``,
 and plays back the returned events. All battle rules live in the session and,
 beneath it, the existing battle engine.
+
+
+AI-GENERATED: This file was developed with AI assistance (WorkBuddy). See README.md "AI Acknowledgement" and AI_USAGE.md for details.
 """
 
 import streamlit as st
@@ -598,6 +601,7 @@ def _handle_turn_result(result) -> None:
 
 
 def _submit_move_via_session(selected_move) -> None:
+    """Submit a move through ``BattleSession`` and sync the UI."""
     session = _get_session()
     result = session.submit_move(selected_move)
     _sync_ui_from_session(session)
@@ -605,6 +609,7 @@ def _submit_move_via_session(selected_move) -> None:
 
 
 def _submit_switch_via_session(pokemon_index: int) -> None:
+    """Submit a switch through ``BattleSession`` and sync the UI."""
     session = _get_session()
     result = session.submit_switch(pokemon_index)
     _sync_ui_from_session(session)

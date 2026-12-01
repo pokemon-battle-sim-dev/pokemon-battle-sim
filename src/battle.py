@@ -175,6 +175,7 @@ METRONOME_EXCLUDED_MOVES = {
 # gracefully instead of fabricating move data.
 
 def _item_is_active(pokemon: PokemonBattleData) -> bool:
+    """Return True when the Pokémon's held item is currently usable (no Embargo/Magic Room)."""
     return bool(
         pokemon.held_item
         and pokemon.volatile_statuses.get("embargo", 0) <= 0
@@ -541,6 +542,7 @@ def _force_switch(
 
 
 def _copied_move(source: Move | None) -> Move | None:
+    """Return a deep copy of a move with full PP and its charge flag cleared."""
     if source is None:
         return None
     copied = deepcopy(source)
@@ -550,6 +552,7 @@ def _copied_move(source: Move | None) -> Move | None:
 
 
 def _status_move_targets_defender(move: Move) -> bool:
+    """Return True when a status move's effect applies to the defender."""
     return (
         move.stat_change_target == "target"
         or move.ailment_target == "target"
@@ -570,6 +573,7 @@ def _protection_blocks(
     attacker: PokemonBattleData,
     defender: PokemonBattleData,
 ) -> str | None:
+    """Return the blocking message if a protection effect stops ``move``, else None."""
     if defender.volatile_statuses.get("quick-guard", 0) > 0 and move.priority > 0:
         return "Quick Guard blocked the priority move!"
     if defender.volatile_statuses.get("wide-guard", 0) > 0 and move.name in SPREAD_MOVES:
@@ -606,6 +610,7 @@ def _custom_stat_changes(
     changes: dict[str, int],
     target: str,
 ) -> List[str]:
+    """Apply an explicit stat-change dict through the standard stat-change path."""
     effect_move = deepcopy(move)
     effect_move.stat_changes = changes
     effect_move.stat_change_target = target
@@ -625,6 +630,7 @@ def _roll_hit_count(move: Move) -> int:
 
 
 def _consume_electric_charge(attacker: PokemonBattleData, move: Move) -> None:
+    """Clear the Charge boost when an Electric damaging move is used."""
     if (
         getattr(attacker, "charged", False)
         and move.move_type == "electric"
@@ -667,6 +673,7 @@ def _share_battle_effects(
     attacker: PokemonBattleData,
     defender: PokemonBattleData,
 ) -> None:
+    """Unify the two Pokémon's ``battle_effects`` dicts so field state is shared."""
     if attacker.battle_effects is defender.battle_effects:
         return
     shared = dict(defender.battle_effects)

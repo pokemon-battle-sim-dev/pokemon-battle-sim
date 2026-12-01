@@ -121,6 +121,7 @@ def type_effectiveness(move_type: str, defender_types: List[str], defender_abili
 
 
 def _effective_speed(pokemon: PokemonBattleData) -> float:
+    """Return a Pokémon's speed with stage/paralysis/tailwind applied (min 1.0)."""
     speed = pokemon.stats.speed * stage_multiplier(pokemon.stat_stages.get("speed", 0))
     if pokemon.status == "paralysis":
         speed *= 0.5
@@ -132,6 +133,7 @@ def _effective_speed(pokemon: PokemonBattleData) -> float:
 def _is_grounded(pokemon: PokemonBattleData) -> bool:
     # Smack Down / Thousand Arrows ground the target, overriding Flying-type
     # and Levitate immunity until it switches out.
+    """Return True when the Pokémon is affected by Ground-type moves."""
     if pokemon.volatile_statuses.get("smacked-down", 0) > 0:
         return True
     return not (
@@ -173,6 +175,7 @@ def battle_type_effectiveness(move_type: str, defender: PokemonBattleData) -> fl
 
 
 def _low_hp_move_power(current_hp: int, max_hp: int) -> int:
+    """Return the variable base power for low-HP moves (Flail/Reversal style)."""
     fraction = max(0, current_hp) / max(1, max_hp)
     if fraction <= 1 / 48:
         return 200
@@ -188,6 +191,7 @@ def _low_hp_move_power(current_hp: int, max_hp: int) -> int:
 
 
 def _weight_based_power(name: str, attacker: PokemonBattleData, defender: PokemonBattleData) -> int:
+    """Return the weight-based power for Grass Knot / Low Kick / Heavy Slam."""
     user_weight = max(0, int(getattr(attacker, "weight", 0) or 0))
     target_weight = max(0, int(getattr(defender, "weight", 0) or 0))
     if name in {"grass-knot", "low-kick"}:

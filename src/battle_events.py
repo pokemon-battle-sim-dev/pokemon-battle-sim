@@ -17,6 +17,9 @@ Design goals:
   moment the event is recorded. The final event therefore already equals the
   authoritative end-of-turn state, which guarantees the animated view converges
   on the true state without any post-hoc reconstruction.
+
+
+AI-GENERATED: This file was developed with AI assistance (WorkBuddy). See README.md "AI Acknowledgement" and AI_USAGE.md for details.
 """
 
 from __future__ import annotations
@@ -113,6 +116,7 @@ class BattleEventRecorder:
     """
 
     def __init__(self, player, opponent, hp_player: int, hp_opponent: int):
+        """Record the two live Pokémon and their starting HP."""
         self._player = player
         self._opponent = opponent
         self._side = {id(player): "player", id(opponent): "opponent"}
@@ -121,6 +125,7 @@ class BattleEventRecorder:
 
     # -- helpers -------------------------------------------------------------
     def side_of(self, obj) -> Optional[str]:
+        """Return ``"player"`` / ``"opponent"`` for a live object, or None."""
         if obj is None:
             return None
         return self._side.get(id(obj))
@@ -142,6 +147,7 @@ class BattleEventRecorder:
             self._side[id(opponent)] = "opponent"
 
     def hp_of(self, side: str) -> int:
+        """Return the recorded HP for a side."""
         return self._hp.get(side, 0)
 
     # -- recording -----------------------------------------------------------
@@ -159,6 +165,7 @@ class BattleEventRecorder:
         text: str = "",
         hp_updates: Optional[Dict[str, int]] = None,
     ) -> BattleEvent:
+        """Append an event snapshot capturing both Pokémon's live state."""
         if hp_updates:
             for side, hp in hp_updates.items():
                 self._hp[side] = int(hp)
@@ -210,6 +217,7 @@ class BattleEventRecorder:
 
     @staticmethod
     def _species_key(pokemon) -> str:
+        """Return the species key (post-Transform name) for an event snapshot."""
         return (pokemon.transformed_into or pokemon.name).lower()
 
 
@@ -241,16 +249,19 @@ def stop_recording() -> List[BattleEvent]:
 
 
 def active_recorder() -> Optional[BattleEventRecorder]:
+    """Return the recorder active in the current context, or None."""
     return _active_recorder.get()
 
 
 def _record(type: str, **fields) -> None:
+    """Record an event if a recorder is active (no-op otherwise)."""
     recorder = _active_recorder.get()
     if recorder is not None:
         recorder.record(type, **fields)
 
 
 def _side_of(obj) -> Optional[str]:
+    """Resolve an object's side via the active recorder."""
     recorder = _active_recorder.get()
     if recorder is None or obj is None:
         return None
@@ -342,4 +353,5 @@ def advance_index(events: List[BattleEvent], elapsed: float, speed: float = 1.0)
 
 
 def is_finished(index: int, events: List[BattleEvent]) -> bool:
+    """Return True when ``index`` has reached the final event."""
     return not events or index >= len(events) - 1

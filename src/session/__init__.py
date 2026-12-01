@@ -4,6 +4,9 @@
 moving all the turn/switch/knockout/win-loss orchestration out of the UI. The
 UI (or a future FastAPI backend) only submits actions and renders the returned
 state and events.
+
+
+AI-GENERATED: This file was developed with AI assistance (WorkBuddy). See README.md "AI Acknowledgement" and AI_USAGE.md for details.
 """
 
 from src.session.ai import choose_opponent_move, next_alive_index

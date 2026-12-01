@@ -1,7 +1,28 @@
+# Pokémon Battle Simulator — Python dependencies.
+#
+# Install with:
+#   pip install -r requirements.txt
+# or, if using conda, create the environment with:
+#   conda env create -f environment.yml
+
+# --- UI (Streamlit) -----------------------------------------------------
 streamlit>=1.37.0
-requests>=2.31.0
-python-dotenv>=1.0.0
-pyarrow>=14.0.0
+
+# --- Backend API (FastAPI) ---------------------------------------------
 fastapi>=0.115.0
-uvicorn>=0.30.0
+uvicorn[standard]>=0.30.0
+pydantic>=2.5.0
+
+# --- HTTP / data access -------------------------------------------------
 httpx>=0.27.0
+requests>=2.31.0
+
+# --- Config & image processing ------------------------------------------
+python-dotenv>=1.0.0
+Pillow>=10.0.0
+
+# --- Streamlit dataframe serialization ---------------------------------
+pyarrow>=14.0.0
+
+# --- Development / testing ---------------------------------------------
+pytest>=7.4.0

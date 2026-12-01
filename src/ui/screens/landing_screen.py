@@ -1,4 +1,7 @@
-"""Landing page and first-load flow for the simulator."""
+"""Landing page and first-load flow for the simulator.
+
+AI-GENERATED: This file was developed with AI assistance (WorkBuddy). See README.md "AI Acknowledgement" and AI_USAGE.md for details.
+"""
 
 from concurrent.futures import ThreadPoolExecutor
 import math

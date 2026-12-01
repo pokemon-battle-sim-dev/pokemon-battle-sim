@@ -20,6 +20,9 @@ Playback state (``st.session_state.presentation``) is a dict:
 The index is advanced by comparing wall-clock elapsed time against each event's
 cumulative display duration (see ``src/battle_events.advance_index``), so
 playback never blocks the UI thread and respects per-event durations and speed.
+
+
+AI-GENERATED: This file was developed with AI assistance (WorkBuddy). See README.md "AI Acknowledgement" and AI_USAGE.md for details.
 """
 
 from __future__ import annotations
@@ -44,6 +47,7 @@ def start_presentation(events, turn: int) -> None:
 
 
 def _pres():
+    """Return the presentation dict from session state."""
     return st.session_state.get("presentation")
 
 
@@ -58,6 +62,7 @@ def sync_playback(pres) -> None:
 
 
 def pause_playback() -> None:
+    """Sync then pause normal-speed playback."""
     pres = _pres()
     if pres and pres["status"] == "playing":
         sync_playback(pres)
@@ -65,6 +70,7 @@ def pause_playback() -> None:
 
 
 def resume_playback() -> None:
+    """Resume paused playback from the current time."""
     pres = _pres()
     if pres and pres["status"] == "paused":
         pres["status"] = "playing"
@@ -72,6 +78,7 @@ def resume_playback() -> None:
 
 
 def set_speed(multiplier: float) -> None:
+    """Change playback speed (syncing before applying)."""
     pres = _pres()
     if pres is None:
         return

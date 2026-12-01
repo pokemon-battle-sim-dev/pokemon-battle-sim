@@ -3,6 +3,9 @@
 Everything here is a pure mapping layer. It reads authoritative state from
 ``BattleSession`` and never mutates it, and it never computes battle values on
 its own.
+
+
+AI-GENERATED: This file was developed with AI assistance (WorkBuddy). See README.md "AI Acknowledgement" and AI_USAGE.md for details.
 """
 
 from __future__ import annotations
@@ -13,6 +16,7 @@ from src.session import BattleSession, TurnResult
 
 
 def _move_dict(move) -> dict:
+    """Map a ``Move`` to its frontend-friendly dict."""
     return {
         "name": move.name,
         "current_pp": move.current_pp,
@@ -51,6 +55,7 @@ def pokemon_dict(entry: Dict) -> dict:
 
 
 def team_dict(team: List[Dict]) -> List[dict]:
+    """Map a whole team to a list of frontend-friendly dicts."""
     return [pokemon_dict(entry) for entry in team]
 
 

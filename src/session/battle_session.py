@@ -26,6 +26,9 @@ HP / identity model (Step 2A):
     object's fields; it updates the active index and routes HP through
     ``current_hp``. ``reserves`` is only an engine-compat view rebuilt from
     ``current_hp``.
+
+
+AI-GENERATED: This file was developed with AI assistance (WorkBuddy). See README.md "AI Acknowledgement" and AI_USAGE.md for details.
 """
 
 from __future__ import annotations
@@ -282,6 +285,7 @@ class BattleSession:
     # ------------------------------------------------------------------
     @property
     def status(self) -> SessionStatus:
+        """The session's current ``SessionStatus``."""
         return self._status
 
     def get_state(self) -> dict:
@@ -365,6 +369,7 @@ class BattleSession:
     # Internal: action resolution (mirrors the prior UI orchestration)
     # ------------------------------------------------------------------
     def _require_acting(self) -> None:
+        """Raise unless the player may currently submit an action."""
         if self._status is SessionStatus.FINISHED:
             raise ValueError("battle is already finished")
         if self._status is SessionStatus.CREATED:
@@ -373,6 +378,7 @@ class BattleSession:
             raise ValueError("a substitute must be chosen before acting")
 
     def _resolve_move(self, player: PokemonBattleData, move) -> Move:
+        """Normalize a move specifier (index/name/``Move``) to a ``Move``."""
         if isinstance(move, Move):
             return move
         if isinstance(move, int):
@@ -387,12 +393,15 @@ class BattleSession:
         raise ValueError(f"invalid move specifier: {move!r}")
 
     def _active(self):
+        """Return the player's active Pokémon."""
         return self.player_team[self.state.player_idx]["pokemon"]
 
     def _opponent(self):
+        """Return the opponent's active Pokémon."""
         return self.opponent_team[self.state.opponent_idx]["pokemon"]
 
     def _resolve_move_turn(self, player: PokemonBattleData, selected_move: Move) -> TurnResult:
+        """Resolve a full turn where the player uses ``selected_move``."""
         opponent = self._opponent()
         state = self.state
         pi = state.player_idx
@@ -440,6 +449,7 @@ class BattleSession:
             raise
 
     def _resolve_manual_switch(self, new_idx: int) -> TurnResult:
+        """Resolve a manual switch (costs the player's action for the turn)."""
         state = self.state
         old_idx = state.player_idx
         oi = state.opponent_idx
@@ -576,6 +586,7 @@ class BattleSession:
         )
 
     def _finish_resolution(self, summary: List[str], needs_switch: bool) -> TurnResult:
+        """Commit turn logs/events and transition to the next state."""
         state = self.state
         turn = state.turn_count
 
@@ -617,6 +628,7 @@ class BattleSession:
         )
 
     def _advance_or_finish(self) -> None:
+        """Advance to the next turn or mark the battle finished."""
         if self.state.winner is not None:
             self._status = SessionStatus.FINISHED
         else:
@@ -711,11 +723,13 @@ class BattleSession:
 
 
 def _rng_state_to_dict(rng: random.Random) -> dict:
+    """Serialize a ``random.Random`` state to a JSON-safe dict."""
     version, state, gauss_next = rng.getstate()
     return {"version": version, "state": list(state), "gauss_next": gauss_next}
 
 
 def _rng_state_from_dict(data: dict) -> random.Random:
+    """Restore a ``random.Random`` from a serialized state."""
     rng = random.Random()
     rng.setstate((data["version"], tuple(data["state"]), data["gauss_next"]))
     return rng

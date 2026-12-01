@@ -20,6 +20,9 @@ Dependency classification (single source of truth):
 Only the Metronome catalog is re-injected on restore — it is the one dependency
 ``BattleSession.from_dict`` deliberately drops (see its docstring), because it
 is static read-only data that should come from the host, not from battle state.
+
+
+AI-GENERATED: This file was developed with AI assistance (WorkBuddy). See README.md "AI Acknowledgement" and AI_USAGE.md for details.
 """
 
 from __future__ import annotations
@@ -40,6 +43,7 @@ class BattleSessionFactory:
         metronome_catalog: Optional[Dict[str, Move]] = None,
         rng_factory: Optional[Callable[[], random.Random]] = None,
     ):
+        """Store the shared Metronome catalog and RNG factory."""
         self._metronome_catalog = metronome_catalog
         self._rng_factory = rng_factory or (lambda: random.Random())
 
@@ -79,4 +83,5 @@ class BattleSessionFactory:
         # The catalog is a shared read-only dependency. Storing it on the
         # session is enough: Metronome now reads the session's own catalog via
         # an explicit parameter, so no process-global re-pointing is needed.
+        """Attach the shared Metronome catalog to a restored session."""
         session._metronome_catalog = self._metronome_catalog

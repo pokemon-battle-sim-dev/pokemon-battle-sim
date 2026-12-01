@@ -28,6 +28,9 @@ Why a ``RngProxy`` instead of ``import random``?
     time. ``unittest.mock.patch`` sets the mock via ``setattr`` (lands in the
     proxy's ``__dict__``) and restores it via ``delattr``, after which the
     proxy resumes delegating to ``get_rng()`` — so patching still works.
+
+
+AI-GENERATED: This file was developed with AI assistance (WorkBuddy). See README.md "AI Acknowledgement" and AI_USAGE.md for details.
 """
 
 from __future__ import annotations
@@ -60,6 +63,7 @@ class RngProxy:
     def __getattr__(self, name):
         # Avoid recursing on dunder lookups (copy/pickle/repr) — the proxy has
         # no dunders of its own.
+        """Delegate attribute access to the context-resolved RNG."""
         if name.startswith("__"):
             raise AttributeError(name)
         return getattr(get_rng(), name)
@@ -71,13 +75,16 @@ class rng_scope:
     __slots__ = ("_rng", "_token")
 
     def __init__(self, rng):
+        """Store the RNG to install while the scope is active."""
         self._rng = rng
         self._token = None
 
     def __enter__(self):
+        """Install ``rng`` as the active RNG and return it."""
         self._token = _current_rng.set(self._rng)
         return self._rng
 
     def __exit__(self, exc_type, exc, tb):
+        """Restore the previously active RNG."""
         _current_rng.reset(self._token)
         return False

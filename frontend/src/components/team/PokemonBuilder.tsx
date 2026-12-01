@@ -1,3 +1,4 @@
+// AI-GENERATED: This file was developed with AI assistance (WorkBuddy). See README.md "AI Acknowledgement" and AI_USAGE.md for details.
 import { useEffect, useMemo, useRef, useState } from "react";
 import { api } from "../../api/client";
 import type { BuiltPokemon, PokedexCatalog, RecommendedMove } from "../../types";

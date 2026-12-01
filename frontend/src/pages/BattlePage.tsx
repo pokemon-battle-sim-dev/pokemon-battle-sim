@@ -1,3 +1,4 @@
+// AI-GENERATED: This file was developed with AI assistance (WorkBuddy). See README.md "AI Acknowledgement" and AI_USAGE.md for details.
 import { useBattle } from "../hooks/useBattle";
 import { mergeActive } from "../utils/presentation";
 import { ActionSelector } from "../components/battle/ActionSelector";

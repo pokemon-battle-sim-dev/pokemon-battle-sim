@@ -1,3 +1,4 @@
+// AI-GENERATED: This file was developed with AI assistance (WorkBuddy). See README.md "AI Acknowledgement" and AI_USAGE.md for details.
 import { useState } from "react";
 import type { MoveInfo } from "../../types";
 import { titleCase, typeColor } from "../../utils/format";

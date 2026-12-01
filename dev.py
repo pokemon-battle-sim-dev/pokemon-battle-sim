@@ -19,6 +19,9 @@
     - 本脚本会自动定位 conda 环境 ``pokemon-battle`` 的 Python 解释器来运行
       FastAPI 和 Streamlit（依赖安装在该环境中）。
     - 如果某个端口已被占用（服务已在运行），会跳过启动并提示，不会重复拉起。
+
+
+AI-GENERATED: This file was developed with AI assistance (WorkBuddy). See README.md "AI Acknowledgement" and AI_USAGE.md for details.
 """
 
 import argparse
@@ -45,6 +48,7 @@ SERVICES = {
 
 
 def log(msg: str) -> None:
+    """Print a timestamped status line to stdout."""
     stamp = time.strftime("%H:%M:%S")
     print(f"[{stamp}] {msg}", flush=True)
 
@@ -79,6 +83,7 @@ def find_env_python() -> str:
 
 
 def http_ok(url: str, timeout: float = 3.0) -> bool:
+    """Return True when ``url`` responds with a non-5xx status."""
     try:
         req = urllib.request.Request(url, method="GET")
         with urllib.request.urlopen(req, timeout=timeout) as r:
@@ -88,6 +93,7 @@ def http_ok(url: str, timeout: float = 3.0) -> bool:
 
 
 def tail(path: str, n: int = 12) -> str:
+    """Return the last ``n`` lines of a log file (empty on error)."""
     try:
         with open(path, "r", encoding="utf-8", errors="replace") as f:
             lines = f.readlines()
@@ -97,6 +103,7 @@ def tail(path: str, n: int = 12) -> str:
 
 
 def kill_tree(proc: subprocess.Popen) -> None:
+    """Terminate a process and its whole process tree."""
     if proc.poll() is not None:
         return
     try:
@@ -116,6 +123,7 @@ def kill_tree(proc: subprocess.Popen) -> None:
 
 
 def start_process(name: str, cmd, cwd: str, procs: dict) -> None:
+    """Launch a service with output redirected to ``logs/<name>.log``."""
     os.makedirs(LOGS_DIR, exist_ok=True)
     log_path = os.path.join(LOGS_DIR, f"{name}.log")
     log_file = open(log_path, "w", encoding="utf-8", buffering=1)
@@ -134,6 +142,7 @@ def start_process(name: str, cmd, cwd: str, procs: dict) -> None:
 
 
 def ensure_pokeapi() -> bool:
+    """Start the PokéAPI container if it is not already reachable."""
     if http_ok(SERVICES["pokeapi"]["url"], timeout=3):
         log("PokéAPI 已在运行")
         return True
@@ -178,6 +187,7 @@ def build_commands(args) -> dict:
 
 
 def main() -> None:
+    """Parse args, start services, health-check, and clean up on Ctrl+C."""
     parser = argparse.ArgumentParser(description="一键启动 Pokémon Battle 项目")
     parser.add_argument(
         "--skip", default="",

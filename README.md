@@ -1,24 +1,24 @@
 # Pokémon Battle Simulator
 
-A single-player Pokémon battle simulator built with **Python** and **Streamlit**, backed by a locally deployed **PokéAPI**.
+A single-player Pokémon battle simulator built with **Python** (FastAPI + Streamlit), a **React** frontend, and a locally deployed **PokéAPI**.
 
 ## Project Team Info
 
 - **Member(s):** Yichen Wu
 - **Project Number:** 2
-- **Repo URL:** _(add your repository link here once created)_
+- **Repo URL:** https://gitlab.oit.duke.edu/xm871/p4ml/p4ml-f26/f26_DKU590_yw863
 
 ---
 
 ## Table of Contents
 
-1. [Overview](#overview)
+1. [Description](#description)
 2. [Features](#features)
 3. [Project Structure](#project-structure)
 4. [File Overview](#file-overview)
 5. [Core Modules](#core-modules)
 6. [Move Implementation & Test Coverage](#move-implementation--test-coverage)
-7. [Setup](#setup)
+7. [SetUp](#setup)
 8. [Running the App](#running-the-app)
 9. [Running the Tests](#running-the-tests)
 10. [References](#references)
@@ -26,11 +26,13 @@ A single-player Pokémon battle simulator built with **Python** and **Streamlit*
 
 ---
 
-## Overview
+## Description
 
-The player composes a Pokémon by choosing its species, ability, characteristic, and up to four moves, saves it to a build pool, and assembles a party of 1–6 Pokémon (with drag-to-reorder and custom nicknames). The opponent then fields a randomly generated party of the same size, and the two sides battle one Pokémon at a time, auto-switching to the next party member when one faints.
+The Pokémon Battle Simulator is a single-player turn-based battle game that reproduces Generation 1–5 battle mechanics as faithfully as a hobby project can. The player composes a Pokémon by choosing its species, ability, characteristic, and up to four moves, saves it to a build pool, and assembles a party of 1–6 Pokémon (with drag-to-reorder and custom nicknames). The opponent then fields a randomly generated party of the same size, and the two sides battle one Pokémon at a time, auto-switching to the next party member when one faints.
 
-On first visit, Pokémon and move data for the first 151 species is loaded concurrently from the local PokéAPI and cached on disk and in memory. The start screen includes a searchable Pokédex with local images, base stats, abilities, types, type matchups, and the full learnable-move list (power, accuracy, PP, and effect metadata). Battles reuse the cached snapshot instead of fetching Pokémon and move details again.
+The game is backed by a locally deployed PokéAPI, from which all Pokémon and move data (the original 151 species plus the full 937-move set) is fetched and cached on first visit. Battles implement real mechanics — speed-based turn order, physical/special/status moves, STAB, an 18-type effectiveness chart, critical hits, the official Generation 5+ damage formula, and a wide range of status/stat effects — rather than a simplified approximation.
+
+The project has two user interfaces over a shared battle engine: the original **Streamlit** app and a newer **React** single-page app that talks to a **FastAPI** backend. A one-command launcher (`dev.py`) starts the PokéAPI container, the FastAPI server, the Streamlit app, and the React dev server together.
 
 The fetch pool defaults to 24 workers and can be adjusted with `POKEAPI_FETCH_WORKERS` (1–32).
 
@@ -82,24 +84,48 @@ The fetch pool defaults to 24 workers and can be adjusted with `POKEAPI_FETCH_WO
 ```
 pokemon-battle-sim/
 ├── app.py                     # Streamlit entry point (screen routing)
-├── src/
+├── dev.py                     # One-command launcher (PokéAPI + FastAPI + Streamlit + React)
+├── requirements.txt           # pip dependencies
+├── environment.yml            # conda environment definition
+├── AI_USAGE.md                # AI-usage record (per-file AI generation)
+├── src/                       # Python backend (engine + session + server + Streamlit UI)
 │   ├── api.py                 # PokéAPI client: fetch + parse Pokémon/move data
 │   ├── models.py              # Typed dataclasses (Move, PokemonBattleData, BattleState, ...)
 │   ├── damage.py              # Damage formula, type chart, stat-stage multipliers
 │   ├── effects.py             # Accuracy checks, status application, turn-end effects
 │   ├── battle.py              # Core turn resolution and battle flow
+│   ├── battle_events.py       # Observational battle-event recorder (normal-speed playback)
+│   ├── party.py               # Per-side party and persistent HP
+│   ├── rng.py                 # Scoped, thread-safe RNG injection
 │   ├── state.py               # Streamlit session-state init/reset
-│   ├── utils.py               # Reserved utility helpers
+│   ├── utils.py               # Utility helpers
+│   ├── session/               # Streamlit-free battle lifecycle layer
+│   │   ├── battle_session.py  # BattleSession (HP, log, events, knockouts, switches)
+│   │   ├── ai.py              # Opponent move selection
+│   │   ├── factory.py         # Session construction / state transfer
+│   │   ├── party.py           # Party serialization helpers
+│   │   └── switch.py          # Forced-switch handling
+│   ├── server/                # FastAPI backend
+│   │   ├── app.py             # App entry point + error handlers
+│   │   ├── schemas.py         # Pydantic request/response models
+│   │   ├── dto.py             # Data-transfer-object helpers
+│   │   ├── session_manager.py # In-memory registry + per-battle asyncio.Lock
+│   │   ├── planning.py        # Move recommendation & stat-preview service
+│   │   └── routes/            # battles.py / pokedex.py HTTP routes
 │   ├── ui/                    # Streamlit UI layer
 │   │   ├── cache.py           # Caching helpers
 │   │   ├── components.py      # Reusable UI components
 │   │   ├── layout.py          # Layout / style
+│   │   ├── presentation.py    # Battle-event presentation
 │   │   ├── sprites.py         # Sprite-source selection and rendering
 │   │   ├── sortable.py        # Drag-to-reorder list (custom component wrapper)
-│   │   ├── sortable_component/ # Self-contained drag-to-reorder frontend
 │   │   └── screens/           # landing / init / battle / battle_log / result / developer
 │   ├── scripts/               # Standalone diagnostics (API / sprite checks, downloads)
-│   └── assets/pokemon/        # Locally cached Pokémon sprites (git-ignored)
+│   └── assets/                # Locally cached Pokémon sprites (git-ignored)
+├── frontend/                  # React + TypeScript single-page app
+│   ├── src/                   # pages / components / hooks / store / utils / api
+│   ├── scripts/               # asset copy + verification scripts (.mjs)
+│   └── vite.config.ts         # Vite dev-server config (proxies /api → FastAPI)
 ├── tests/                     # Automated test suite (see below)
 ├── scripts/                   # Verification scripts (all-moves / status-effects sweeps)
 └── move_categories/           # One JSON manifest per move category
@@ -112,19 +138,27 @@ pokemon-battle-sim/
 | File | Responsible | Purpose |
 |---|---|---|
 | `app.py` | Yichen Wu | Streamlit entry point and screen routing |
+| `dev.py` | Yichen Wu | One-command launcher for all services |
+| `requirements.txt` / `environment.yml` | Yichen Wu | Python / conda dependencies |
+| `AI_USAGE.md` | Yichen Wu | AI-usage record (per-file AI generation) |
 | `src/api.py` | Yichen Wu | PokéAPI client: fetch + parse Pokémon and move data |
 | `src/models.py` | Yichen Wu | Typed dataclasses (`Move`, `PokemonBattleData`, `BattleState`, …) |
 | `src/damage.py` | Yichen Wu | Damage formula, type chart, stat-stage multipliers |
 | `src/effects.py` | Yichen Wu | Accuracy checks, status application, turn-end effects |
 | `src/battle.py` | Yichen Wu | Core turn resolution and battle flow |
-| `src/state.py` | Yichen Wu | Streamlit session-state init/reset |
-| `src/utils.py` | Yichen Wu | Reserved utility helpers |
-| `src/ui/*.py` | Yichen Wu | Streamlit UI (cache, components, layout, sprites, sortable, screens) |
+| `src/battle_events.py` | Yichen Wu | Battle-event recorder (normal-speed playback) |
+| `src/party.py` / `src/rng.py` / `src/state.py` | Yichen Wu | Party/HP model, scoped RNG, Streamlit session state |
+| `src/session/*.py` | Yichen Wu | Streamlit-free battle lifecycle (`BattleSession`, opponent AI, factory, switch) |
+| `src/server/*.py` | Yichen Wu | FastAPI app, Pydantic schemas, DTOs, session manager, planning service |
+| `src/server/routes/*.py` | Yichen Wu | Battle and Pokédex HTTP routes |
+| `src/ui/*.py` | Yichen Wu | Streamlit UI (cache, components, layout, presentation, sprites, sortable, screens) |
 | `src/scripts/*.py` | Yichen Wu | Standalone diagnostics (API audit, sprite checks, downloads) |
-| `tests/*.py` | Yichen Wu | Automated test suite (mechanics, per-category, correctness) |
+| `frontend/src/*` | Yichen Wu | React app (pages, components, hooks, store, utils, API client) |
+| `frontend/vite.config.ts` | Yichen Wu | Vite dev-server config (proxies `/api` → FastAPI) |
+| `frontend/scripts/*.mjs` | Yichen Wu | Asset copy + verification scripts |
+| `tests/*.py` | Yichen Wu | Automated test suite (mechanics, per-category, correctness, API) |
 | `scripts/verify_*.py` | Yichen Wu | Verification sweeps (all-moves, status-effects) |
 | `move_categories/*.json` | Yichen Wu | Per-category move manifests |
-| `requirements.txt` | Yichen Wu | Python dependencies |
 | `README.md` | Yichen Wu | This document |
 
 ---
@@ -186,36 +220,56 @@ These 64 moves still resolve correctly in their base form (and are covered by th
 
 ---
 
-## Setup
+## SetUp
 
 ### 1) Clone / download the project
 
-Place the files in a folder, e.g. `pokemon-battle-sim/`.
+```bash
+git clone https://gitlab.oit.duke.edu/xm871/p4ml/p4ml-f26/f26_DKU590_yw863.git
+cd f26_DKU590_yw863
+```
 
-### 2) Create and activate a virtual environment (recommended)
+### 2) Create and activate the environment
+
+You can use **conda** (recommended, matches the `pokemon-battle` environment this project was developed in) or a plain **venv**.
 
 ```bash
-python -m venv .venv
+# Option A — conda
+conda env create -f environment.yml
+conda activate pokemon-battle
 
+# Option B — venv
+python -m venv .venv
 # Windows:
 .venv\Scripts\activate
-
 # macOS / Linux:
 source .venv/bin/activate
 ```
 
 ### 3) Install dependencies
 
+Conda already installs them from `requirements.txt` via `environment.yml`. For venv:
+
 ```bash
 pip install -r requirements.txt
 ```
 
 Dependencies:
-- `streamlit` (1.37.x)
-- `requests`
-- `python-dotenv`
+- `streamlit` (UI)
+- `fastapi`, `uvicorn`, `pydantic` (backend API)
+- `httpx`, `requests` (HTTP / data access)
+- `python-dotenv` (config), `Pillow` (image processing), `pyarrow` (dataframes)
+- `pytest` (tests)
 
-### 4) Start the local PokéAPI
+### 4) Install Node.js (for the React frontend)
+
+```bash
+cd frontend
+npm install
+cd ..
+```
+
+### 5) Start the local PokéAPI
 
 The app reads game data from a locally deployed PokéAPI at `http://localhost/api/v2` (override with the `POKEAPI_BASE_URL` environment variable).
 
@@ -328,14 +382,14 @@ This project implements its own battle system for a single-player Pokémon Battl
 
 **Member:** Yichen Wu
 
-I used AI assistance (WorkBuddy, an AI coding assistant) throughout this project primarily to learn and accelerate implementation. My workflow was:
+I used AI assistance (WorkBuddy, an AI coding assistant) throughout this project primarily to learn and accelerate implementation. A detailed, per-file record is kept in [`AI_USAGE.md`](./AI_USAGE.md). My workflow was:
 
 1. **Design & requirements** — I defined the feature scope (single-player battle simulator, the move categories, and the testing criteria) and made the design decisions myself. I used the assistant to brainstorm and validate approaches.
 
-2. **Implementation** — I used AI to help generate boilerplate and to work through unfamiliar mechanics (e.g. the exact Generation 5+ damage formula, type-chart edge cases, and specific move effects). Files with core engine logic (`src/api.py`, `src/battle.py`, `src/damage.py`, `src/effects.py`, `src/models.py`, `src/utils.py`) are marked with an `AI-GENERATED FILE` header comment. The Streamlit UI (`src/ui/`) and tests were also developed with AI assistance.
+2. **Implementation** — I used AI to help generate boilerplate and to work through unfamiliar mechanics (e.g. the exact Generation 5+ damage formula, type-chart edge cases, and specific move effects). Every source file carries an `AI-GENERATED` marker at the top so the AI involvement is visible in the code itself: Python files end their module docstring with the marker, and TypeScript/JavaScript files begin with a `// AI-GENERATED:` comment. This covers the battle engine (`src/`), the session layer (`src/session/`), the FastAPI backend (`src/server/`), the Streamlit UI (`src/ui/`), the React frontend (`frontend/`), and the test suite (`tests/`).
 
-3. **Learning & verification** — I did not rely on AI blindly. For each generated piece I reviewed the code, ran the full test suite, cross-checked game rules against official references (Bulbapedia, Smogon), and fixed bugs the assistant surfaced (e.g. the draining-move heal logic and the damage-formula rounding).
+3. **Learning & verification** — I did not rely on AI blindly. For each generated piece I reviewed the code, ran the full test suite, cross-checked game rules against official references (Bulbapedia, Smogon), and fixed bugs the assistant surfaced (e.g. the draining-move heal logic, the damage-formula rounding, and the forced-switch flow).
 
-4. **Testing** — I used AI to help generate the extensive test suite (222 tests) and to verify the 937 moves against the official type chart and damage formula.
+4. **Testing** — I used AI to help generate the extensive test suite and to verify all 937 moves against the official type chart and damage formula, then reviewed and fixed each failure myself.
 
-This process helped me learn the Pokémon battle mechanics and Python/Streamlit patterns more deeply, while keeping me responsible for the final correctness and quality of the project.
+This process helped me learn the Pokémon battle mechanics and the Python/FastAPI/React patterns more deeply, while keeping me responsible for the final correctness and quality of the project.

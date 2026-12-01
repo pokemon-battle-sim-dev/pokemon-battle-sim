@@ -13,6 +13,9 @@ This module lives at the package top level (``src/party.py``) — alongside
 ``src/rng.py`` — so that ``src/battle.py`` can import it without creating an
 import cycle through ``src.session``. ``src/session/party.py`` is kept only as a
 backwards-compatible re-export.
+
+
+AI-GENERATED: This file was developed with AI assistance (WorkBuddy). See README.md "AI Acknowledgement" and AI_USAGE.md for details.
 """
 
 from __future__ import annotations
@@ -30,6 +33,7 @@ class PartyState:
     entries: List[Dict]  # [{"id": str, "pokemon": PokemonBattleData}]
 
     def __len__(self) -> int:
+        """Return the number of party members."""
         return len(self.entries)
 
     def all_hps(self) -> List[int]:
@@ -37,15 +41,19 @@ class PartyState:
         return [entry["pokemon"].current_hp for entry in self.entries]
 
     def hp_at(self, index: int) -> int:
+        """Return the current HP of the member at ``index``."""
         return self.entries[index]["pokemon"].current_hp
 
     def set_hp(self, index: int, hp: int) -> None:
+        """Set the current HP of the member at ``index``."""
         self.entries[index]["pokemon"].current_hp = int(hp)
 
     def pokemon_at(self, index: int) -> PokemonBattleData:
+        """Return the Pokémon object at ``index``."""
         return self.entries[index]["pokemon"]
 
     def id_at(self, index: int):
+        """Return the stable id of the entry at ``index``."""
         return self.entries[index].get("id")
 
     def alive_indices(self, *, exclude: Optional[int] = None) -> List[int]:

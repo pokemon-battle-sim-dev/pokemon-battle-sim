@@ -15,6 +15,9 @@ Two capabilities live here:
 
 Nothing here mutates battle state or re-implements engine rules; it only
 computes the *same* numbers the existing engine/data layer already produces.
+
+
+AI-GENERATED: This file was developed with AI assistance (WorkBuddy). See README.md "AI Acknowledgement" and AI_USAGE.md for details.
 """
 
 from __future__ import annotations
@@ -71,6 +74,7 @@ def recommend_moves(
         candidates = all_candidates
 
     def score_and_reason(move: Move) -> tuple:
+        """Score a move for a build style and collect human-readable reasons."""
         damaging = move.damage_class in {"physical", "special"}
         value = (min(move.power, 150) * 0.28 + move.accuracy * 0.08) if damaging else 0
         reasons: List[str] = []
@@ -159,6 +163,7 @@ def recommend_ability(
     }
 
     def score(ability: str) -> int:
+        """Score an ability for a build style."""
         value = move_types.count(boost_types.get(ability, "")) * 10
         if style in {"耐久防守", "异常控制"} and ability == "levitate":
             value += 5
@@ -200,6 +205,7 @@ def compute_stats_preview(
     speed = base.get("speed", 0)
 
     def redistribute(boosted: int, reduced: int) -> tuple:
+        """Move ~10% of a boosted stat into it from the reduced stat."""
         amount = max(1, int(boosted * 0.1)) if boosted > 0 else 0
         amount = min(amount, max(0, reduced - 1))
         return boosted + amount, reduced - amount

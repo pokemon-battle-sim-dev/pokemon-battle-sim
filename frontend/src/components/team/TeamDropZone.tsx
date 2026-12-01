@@ -1,3 +1,4 @@
+// AI-GENERATED: This file was developed with AI assistance (WorkBuddy). See README.md "AI Acknowledgement" and AI_USAGE.md for details.
 import { useDroppable } from "@dnd-kit/core";
 import type { ReactNode } from "react";
 

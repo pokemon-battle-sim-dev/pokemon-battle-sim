@@ -1,3 +1,4 @@
+// AI-GENERATED: This file was developed with AI assistance (WorkBuddy). See README.md "AI Acknowledgement" and AI_USAGE.md for details.
 // Formatting helpers, color palettes and status metadata (mirrors src/ui/components.py).
 
 export const MOVE_TYPE_COLORS: Record<string, string> = {

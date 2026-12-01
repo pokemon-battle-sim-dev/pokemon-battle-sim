@@ -19,6 +19,9 @@ Prototype limitations (documented on purpose):
 
 The manager is a thin coordinator: it never computes damage, deducts PP,
 mutates HP, or decides a winner — all of that stays in ``BattleSession``.
+
+
+AI-GENERATED: This file was developed with AI assistance (WorkBuddy). See README.md "AI Acknowledgement" and AI_USAGE.md for details.
 """
 
 from __future__ import annotations
@@ -34,6 +37,7 @@ class UnknownBattleError(KeyError):
     """Raised when a ``battle_id`` is not registered in the manager."""
 
     def __init__(self, battle_id: str):
+        """Store the offending ``battle_id``."""
         super().__init__(battle_id)
         self.battle_id = battle_id
 
@@ -42,12 +46,14 @@ class BattleSessionManager:
     """Own the registry and per-battle locks for live sessions."""
 
     def __init__(self, factory: Optional[BattleSessionFactory] = None):
+        """Create the registry with an optional factory."""
         self._factory = factory if factory is not None else BattleSessionFactory()
         self._sessions: Dict[str, BattleSession] = {}
         self._locks: Dict[str, asyncio.Lock] = {}
 
     @property
     def factory(self) -> BattleSessionFactory:
+        """The factory used to create new sessions."""
         return self._factory
 
     # -- creation ------------------------------------------------------------
@@ -67,18 +73,21 @@ class BattleSessionManager:
 
     # -- lookup --------------------------------------------------------------
     def get_session(self, battle_id: str) -> BattleSession:
+        """Return the session registered under ``battle_id`` (raises if absent)."""
         session = self._sessions.get(battle_id)
         if session is None:
             raise UnknownBattleError(battle_id)
         return session
 
     def get_lock(self, battle_id: str) -> asyncio.Lock:
+        """Return the per-battle lock (raises if absent)."""
         lock = self._locks.get(battle_id)
         if lock is None:
             raise UnknownBattleError(battle_id)
         return lock
 
     def has_session(self, battle_id: str) -> bool:
+        """Return True when ``battle_id`` is registered."""
         return battle_id in self._sessions
 
     # -- deletion ------------------------------------------------------------
@@ -96,4 +105,5 @@ class BattleSessionManager:
 
     # -- introspection (tests / debugging) -----------------------------------
     def list_battle_ids(self) -> List[str]:
+        """Return all registered battle ids."""
         return list(self._sessions.keys())

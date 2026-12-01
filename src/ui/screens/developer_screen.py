@@ -1,4 +1,7 @@
-"""Developer move-and-status sandbox backed by the cached move catalog."""
+"""Developer move-and-status sandbox backed by the cached move catalog.
+
+AI-GENERATED: This file was developed with AI assistance (WorkBuddy). See README.md "AI Acknowledgement" and AI_USAGE.md for details.
+"""
 
 from copy import deepcopy
 from typing import Dict, List
@@ -69,6 +72,7 @@ def _build_sandbox_pokemon(
     hp: int,
     stages: Dict[str, int],
 ) -> PokemonBattleData:
+    """Build a battle-ready Pokémon from the sandbox inputs."""
     stats = calculate_battle_stats(
         profile.get("stats", {}),
         randomize_ivs=False,
@@ -93,6 +97,7 @@ def _build_sandbox_pokemon(
 
 
 def _stage_configuration(side: str) -> Dict[str, int]:
+    """Render the ±6 stat-stage sliders for one side."""
     values: Dict[str, int] = {}
     st.markdown("**能力阶级（-6 到 +6）**")
     columns = st.columns(2)
@@ -109,6 +114,7 @@ def _stage_configuration(side: str) -> Dict[str, int]:
 
 
 def _side_configuration(side: str, title: str, species_names: List[str], catalog: Dict):
+    """Render one side's species/ability/status/HP configuration."""
     st.markdown(f"#### {title}")
     # Species choices: real Pokédex entries plus the non-real test dummy.
     choices = [TEST_DUMMY_LABEL, *species_names]
@@ -162,10 +168,12 @@ def _side_configuration(side: str, title: str, species_names: List[str], catalog
 
 
 def _scenario_pokemon(side: str) -> PokemonBattleData | None:
+    """Return the built Pokémon for a side from session state."""
     return st.session_state.get(f"developer_{side}_pokemon")
 
 
 def _ensure_move(actor: PokemonBattleData, catalog: Dict, move_name: str) -> Move:
+    """Return the named move from the actor, adding it if absent."""
     move = next((item for item in actor.moves if item.name == move_name), None)
     if move is not None:
         return move
@@ -176,6 +184,7 @@ def _ensure_move(actor: PokemonBattleData, catalog: Dict, move_name: str) -> Mov
 
 
 def _status_label(pokemon: PokemonBattleData) -> str:
+    """Return the UI label for a Pokémon's status."""
     return next(
         (label for label, value in STATUS_OPTIONS.items() if value == pokemon.status),
         str(pokemon.status),
@@ -183,6 +192,7 @@ def _status_label(pokemon: PokemonBattleData) -> str:
 
 
 def _effect_summary(effects: Dict) -> str:
+    """Return a human-readable summary of battle effects."""
     parts = []
     for name, value in effects.items():
         label = name.replace("-", " ").title()

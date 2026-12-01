@@ -1,0 +1,21 @@
+# Pokémon Battle Simulator — Conda environment definition.
+#
+# Create the environment with:
+#   conda env create -f environment.yml
+# Activate it with:
+#   conda activate pokemon-battle
+#
+# The environment installs Python 3.12 and then installs every Python
+# dependency listed in requirements.txt via pip, so the two files stay in sync.
+
+name: pokemon-battle
+
+channels:
+  - conda-forge
+  - defaults
+
+dependencies:
+  - python=3.12
+  - pip
+  - pip:
+      - -r requirements.txt

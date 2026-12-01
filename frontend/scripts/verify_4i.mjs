@@ -1,3 +1,4 @@
+// AI-GENERATED: This file was developed with AI assistance (WorkBuddy). See README.md "AI Acknowledgement" and AI_USAGE.md for details.
 // Phase 4I browser/network/offline verification.
 import puppeteer from "puppeteer-core";
 

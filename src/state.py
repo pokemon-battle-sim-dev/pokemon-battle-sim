@@ -1,4 +1,7 @@
-"""Initialize and reset Streamlit session state."""
+"""Initialize and reset Streamlit session state.
+
+AI-GENERATED: This file was developed with AI assistance (WorkBuddy). See README.md "AI Acknowledgement" and AI_USAGE.md for details.
+"""
 
 from copy import deepcopy
 

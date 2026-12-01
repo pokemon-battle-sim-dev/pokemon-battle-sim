@@ -8,6 +8,9 @@ a consistent snapshot.
 Errors use a uniform JSON envelope ``{"detail": {"code", "message"}}``. Expected
 business errors (``ValueError`` from ``BattleSession``) map to 400/409; unknown
 battles map to 404; anything unexpected maps to a generic 500 and is logged.
+
+
+AI-GENERATED: This file was developed with AI assistance (WorkBuddy). See README.md "AI Acknowledgement" and AI_USAGE.md for details.
 """
 
 from __future__ import annotations
@@ -38,10 +41,12 @@ router = APIRouter()
 # Dependencies / helpers
 # ---------------------------------------------------------------------------
 def get_manager(request: Request) -> BattleSessionManager:
+    """FastAPI dependency resolving the app's ``BattleSessionManager``."""
     return request.app.state.manager
 
 
 def _http_error(status_code: int, code: str, message: str) -> HTTPException:
+    """Build an ``HTTPException`` with the uniform error envelope."""
     return HTTPException(status_code=status_code, detail={"code": code, "message": message})
 
 
@@ -89,6 +94,7 @@ async def create_battle(
     req: CreateBattleRequest,
     manager: BattleSessionManager = Depends(get_manager),
 ):
+    """Create and initialize a battle, returning its id and status."""
     player_team = _reconstruct_team(req.player_team)
     opponent_team = _reconstruct_team(req.opponent_team)
     try:
@@ -106,6 +112,7 @@ async def get_battle_state(
     battle_id: str,
     manager: BattleSessionManager = Depends(get_manager),
 ):
+    """Return the full state DTO for a battle."""
     try:
         lock = manager.get_lock(battle_id)
     except UnknownBattleError:
@@ -124,6 +131,7 @@ async def update_battle_mode(
     req: ModeUpdateRequest,
     manager: BattleSessionManager = Depends(get_manager),
 ):
+    """Update a battle's playback mode (fast/normal)."""
     if req.mode not in ("fast", "normal"):
         raise _http_error(422, "INVALID_MODE", "The battle mode is invalid.")
     try:
@@ -145,6 +153,7 @@ async def submit_move(
     req: MoveRequest,
     manager: BattleSessionManager = Depends(get_manager),
 ):
+    """Resolve a turn in which the player uses the given move."""
     try:
         lock = manager.get_lock(battle_id)
     except UnknownBattleError:
@@ -181,6 +190,7 @@ async def submit_switch(
     req: SwitchRequest,
     manager: BattleSessionManager = Depends(get_manager),
 ):
+    """Resolve a player switch to the given team index."""
     try:
         lock = manager.get_lock(battle_id)
     except UnknownBattleError:
@@ -205,6 +215,7 @@ async def get_battle_events(
     after_sequence: Optional[int] = Query(default=None, ge=0),
     manager: BattleSessionManager = Depends(get_manager),
 ):
+    """Return the battle's events (optionally only newer ones)."""
     try:
         lock = manager.get_lock(battle_id)
     except UnknownBattleError:
@@ -226,6 +237,7 @@ async def get_battle_result(
     battle_id: str,
     manager: BattleSessionManager = Depends(get_manager),
 ):
+    """Return the final result summary if the battle finished."""
     try:
         lock = manager.get_lock(battle_id)
     except UnknownBattleError:
@@ -252,6 +264,7 @@ async def delete_battle(
     battle_id: str,
     manager: BattleSessionManager = Depends(get_manager),
 ):
+    """Delete a battle and its lock (204 on success)."""
     try:
         await manager.delete_session(battle_id)
     except UnknownBattleError:

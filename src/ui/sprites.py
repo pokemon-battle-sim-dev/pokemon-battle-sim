@@ -11,6 +11,9 @@ artwork and thumbnails through the unified :func:`get_sprite_bytes` and
 
 Local mode checks both conventional project-root assets and the current
 legacy src/assets location.
+
+
+AI-GENERATED: This file was developed with AI assistance (WorkBuddy). See README.md "AI Acknowledgement" and AI_USAGE.md for details.
 """
 
 from concurrent.futures import ThreadPoolExecutor
@@ -170,6 +173,7 @@ def get_local_thumbnail_bytes(name: str) -> Optional[bytes]:
 
 
 def _render_local_gallery(names: tuple[str, ...]) -> None:
+    """Render a row of local sprites (or fallback captions)."""
     columns = st.columns(len(names))
 
     for column, name in zip(columns, names):

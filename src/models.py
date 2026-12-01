@@ -20,10 +20,12 @@ class Stats:
     speed: int
 
     def to_dict(self) -> dict:
+        """Serialize this ``Stats`` to a plain dict."""
         return asdict(self)
 
     @classmethod
     def from_dict(cls, data: dict) -> "Stats":
+        """Build a ``Stats`` from a plain dict."""
         return cls(**data)
 
 
@@ -57,10 +59,12 @@ class Move:
     meta_category: Optional[str] = None
 
     def to_dict(self) -> dict:
+        """Serialize this ``Move`` to a plain dict."""
         return asdict(self)
 
     @classmethod
     def from_dict(cls, data: dict) -> "Move":
+        """Build a ``Move`` from a dict, ignoring unknown keys."""
         known = {f.name for f in dataclass_fields(cls)}
         return cls(**{k: v for k, v in data.items() if k in known})
 
@@ -86,10 +90,12 @@ class TransformSnapshot:
     stat_stages: Dict[str, int]
 
     def to_dict(self) -> dict:
+        """Serialize this ``TransformSnapshot`` to a plain dict."""
         return asdict(self)
 
     @classmethod
     def from_dict(cls, data: dict) -> "TransformSnapshot":
+        """Build a ``TransformSnapshot`` from a dict."""
         data = dict(data)
         if data.get("stats"):
             data["stats"] = Stats.from_dict(data["stats"])
@@ -193,10 +199,12 @@ class PokemonBattleData:
         # ``reserves`` forms an object cycle between teammates (each reserve
         # points back at another team member), which ``asdict`` cannot handle.
         # Drop it here — it is rebuilt by ``BattleSession`` from the full team.
+        """Serialize this Pokémon to a dict, dropping the cyclic ``reserves``."""
         return asdict(replace(self, reserves=[]))
 
     @classmethod
     def from_dict(cls, data: dict) -> "PokemonBattleData":
+        """Rebuild a Pokémon from a dict, restoring nested objects."""
         data = dict(data)
         # ``reserves`` is always empty in the serialized form and is rebuilt by
         # ``BattleSession.from_dict``; ignore any residual value.
@@ -228,10 +236,12 @@ class ReservePokemon:
     current_hp: int
 
     def to_dict(self) -> dict:
+        """Serialize this reserve entry to a plain dict."""
         return asdict(self)
 
     @classmethod
     def from_dict(cls, data: dict) -> "ReservePokemon":
+        """Build a reserve entry from a dict."""
         data = dict(data)
         data["pokemon"] = PokemonBattleData.from_dict(data["pokemon"])
         return cls(**data)
@@ -249,10 +259,12 @@ class BattleState:
     opponent_idx: int = 0
 
     def to_dict(self) -> dict:
+        """Serialize this battle state to a plain dict."""
         return asdict(self)
 
     @classmethod
     def from_dict(cls, data: dict) -> "BattleState":
+        """Build a battle state from a dict."""
         return cls(**data)
 
 
