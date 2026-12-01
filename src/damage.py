@@ -1,5 +1,5 @@
 """
-AI-GENERATED FILE: damage.py
+AI-GENERATED: This file was developed with AI assistance (Codex and DeepSeek). See README.md "AI Acknowledgement" and AI_USAGE.md for details.
 Purpose: Damage calculation helpers (type chart, STAB, crit, stat stages, abilities).
 """
 

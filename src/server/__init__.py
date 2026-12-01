@@ -5,5 +5,5 @@ It introduces no battle rules of its own: every state mutation is delegated to
 ``BattleSession`` via ``BattleSessionManager``.
 
 
-AI-GENERATED: This file was developed with AI assistance (WorkBuddy). See README.md "AI Acknowledgement" and AI_USAGE.md for details.
+AI-GENERATED: This file was developed with AI assistance (Codex and DeepSeek). See README.md "AI Acknowledgement" and AI_USAGE.md for details.
 """

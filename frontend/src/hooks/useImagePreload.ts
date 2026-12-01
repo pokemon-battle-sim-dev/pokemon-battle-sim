@@ -1,4 +1,4 @@
-// AI-GENERATED: This file was developed with AI assistance (WorkBuddy). See README.md "AI Acknowledgement" and AI_USAGE.md for details.
+// AI-GENERATED: This file was developed with AI assistance (Codex and DeepSeek). See README.md "AI Acknowledgement" and AI_USAGE.md for details.
 // Preload the local Pokémon artwork into the browser cache once the Pokédex
 // catalog is ready. This is what makes the landing screen's "cache" claim
 // honest: after bootstrap, every sprite is already in the browser cache (with

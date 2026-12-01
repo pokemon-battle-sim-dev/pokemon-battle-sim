@@ -21,7 +21,7 @@ The manager is a thin coordinator: it never computes damage, deducts PP,
 mutates HP, or decides a winner — all of that stays in ``BattleSession``.
 
 
-AI-GENERATED: This file was developed with AI assistance (WorkBuddy). See README.md "AI Acknowledgement" and AI_USAGE.md for details.
+AI-GENERATED: This file was developed with AI assistance (Codex and DeepSeek). See README.md "AI Acknowledgement" and AI_USAGE.md for details.
 """
 
 from __future__ import annotations

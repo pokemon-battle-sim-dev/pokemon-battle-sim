@@ -22,7 +22,7 @@ cumulative display duration (see ``src/battle_events.advance_index``), so
 playback never blocks the UI thread and respects per-event durations and speed.
 
 
-AI-GENERATED: This file was developed with AI assistance (WorkBuddy). See README.md "AI Acknowledgement" and AI_USAGE.md for details.
+AI-GENERATED: This file was developed with AI assistance (Codex and DeepSeek). See README.md "AI Acknowledgement" and AI_USAGE.md for details.
 """
 
 from __future__ import annotations

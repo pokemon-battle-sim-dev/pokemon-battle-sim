@@ -1,4 +1,4 @@
-// AI-GENERATED: This file was developed with AI assistance (WorkBuddy). See README.md "AI Acknowledgement" and AI_USAGE.md for details.
+// AI-GENERATED: This file was developed with AI assistance (Codex and DeepSeek). See README.md "AI Acknowledgement" and AI_USAGE.md for details.
 import { useEffect, useState } from "react";
 import { BattlePage } from "./pages/BattlePage";
 import { LandingPage } from "./pages/LandingPage";

@@ -53,4 +53,8 @@ screenshots/
 # Docs
 docs/
 
+# Monolith deployment build artifacts (generated, not committed)
+deploy/monolith/pokemon_data.sql.gz
+pokemon-battle-sim-stable.tar
+
 

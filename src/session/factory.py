@@ -22,7 +22,7 @@ Only the Metronome catalog is re-injected on restore — it is the one dependenc
 is static read-only data that should come from the host, not from battle state.
 
 
-AI-GENERATED: This file was developed with AI assistance (WorkBuddy). See README.md "AI Acknowledgement" and AI_USAGE.md for details.
+AI-GENERATED: This file was developed with AI assistance (Codex and DeepSeek). See README.md "AI Acknowledgement" and AI_USAGE.md for details.
 """
 
 from __future__ import annotations

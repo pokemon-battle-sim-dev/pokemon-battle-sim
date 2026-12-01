@@ -6,24 +6,26 @@ A single-player Pokémon battle simulator built with **Python** (FastAPI + Strea
 
 - **Member(s):** Yichen Wu
 - **Project Number:** 2
-- **Repo URL:** https://gitlab.oit.duke.edu/xm871/p4ml/p4ml-f26/f26_DKU590_yw863
+- **Repository:** https://github.com/explosion216/pokemon-battle-sim
+- **Course repository:** https://gitlab.oit.duke.edu/xm871/p4ml/p4ml-f26/f26_DKU590_yw863
 
 ---
 
 ## Table of Contents
 
 1. [Description](#description)
-2. [Features](#features)
-3. [Project Structure](#project-structure)
-4. [File Overview](#file-overview)
-5. [Core Modules](#core-modules)
-6. [Move Implementation & Test Coverage](#move-implementation--test-coverage)
-7. [SetUp](#setup)
-8. [Running the App](#running-the-app)
-9. [Deployment (Docker Compose)](#deployment-docker-compose)
-10. [Running the Tests](#running-the-tests)
-11. [References](#references)
-12. [AI Acknowledgement](#ai-acknowledgement)
+2. [Development History](#development-history)
+3. [Features](#features)
+4. [Project Structure](#project-structure)
+5. [File Overview](#file-overview)
+6. [Core Modules](#core-modules)
+7. [Move Implementation & Test Coverage](#move-implementation--test-coverage)
+8. [Setup](#setup)
+9. [Running the App](#running-the-app)
+10. [Deployment (Docker Compose)](#deployment-docker-compose)
+11. [Running the Tests](#running-the-tests)
+12. [References](#references)
+13. [AI Acknowledgement](#ai-acknowledgement)
 
 ---
 
@@ -36,6 +38,29 @@ The game is backed by a locally deployed PokéAPI, from which all Pokémon and m
 The project has two user interfaces over a shared battle engine: the original **Streamlit** app and a newer **React** single-page app that talks to a **FastAPI** backend. A one-command launcher (`dev.py`) starts the PokéAPI container, the FastAPI server, the Streamlit app, and the React dev server together.
 
 The fetch pool defaults to 24 workers and can be adjusted with `POKEAPI_FETCH_WORKERS` (1–32).
+
+Companion documents: [`ARCHITECTURE.md`](./ARCHITECTURE.md) explains how the
+project is structured and how the layers communicate, while
+[`DEPLOYMENT.md`](./DEPLOYMENT.md) is a step-by-step guide for deploying the
+packaged single-image build on a fresh machine.
+
+---
+
+## Development History
+
+The project grew in stages, from a single-player prototype into a containerised web app with two frontends over one shared battle engine.
+
+| Stage | What it added |
+|---|---|
+| **v1 — core simulator** | The battle engine (`src/`): speed-based turn order, the Generation 5+ damage formula, the 18-type effectiveness chart, status/stat mechanics, and the original Streamlit UI, all fed by a locally deployed PokéAPI. |
+| **v2 — deeper mechanics** | PP tracking with automatic Struggle on depletion, ability interactions (Levitate, Blaze/Torrent/Overgrow/Swarm), and a per-move detail panel. |
+| **v3 — visuals** | Pokémon sprites rendered from PokéAPI official artwork / front sprites. |
+| **web client** | A React + TypeScript single-page app and a FastAPI backend. The engine was extracted into a UI-agnostic session layer (`src/session/`) so the Streamlit and React frontends share the same battle core. |
+| **containerised deployment** | A one-command `docker-compose.yml` running six services (Postgres, Redis, PokéAPI, FastAPI, nginx-served React, and the legacy Streamlit UI), needing only Docker on the host. |
+| **public sharing & performance** | Cloudflare Tunnel for no-domain public URLs, nginx immutable caching, frontend image preloading, and WebP conversion that cut the sprite payload from ~20.9 MB to ~3.1 MB. |
+| **single-image distribution** | A monolithic Docker image (`deploy/monolith/`) bundling every service with the game data baked in, distributed as a single `.tar` archive for a one-command deployment on a teacher's machine (see [`DEPLOYMENT.md`](./DEPLOYMENT.md)). |
+
+Two principles held across every stage: the PokéAPI remains the single source of truth (the UI never re-implements game rules), and the battle engine stays separate from presentation so any client can reuse it.
 
 ---
 
@@ -89,10 +114,13 @@ pokemon-battle-sim/
 ├── requirements.txt           # pip dependencies
 ├── environment.yml            # conda environment definition
 ├── AI_USAGE.md                # AI-usage record (per-file AI generation)
+├── ARCHITECTURE.md            # Project architecture: layering, wiring, data flow, design principles
+├── DEPLOYMENT.md              # Teacher-facing guide for the packaged single-image build
 ├── docker-compose.yml         # One-command containerised deployment (db/cache/pokeapi/backend/frontend/streamlit)
 ├── backend/Dockerfile         # FastAPI + Streamlit backend image
 ├── frontend/Dockerfile        # React build + nginx image
 ├── deploy/nginx.conf          # nginx reverse proxy (React SPA + /api → backend)
+├── deploy/monolith/           # Single-image build (Dockerfile + entrypoint + supervisord + data dump)
 ├── .dockerignore              # Docker build exclusions
 ├── .env.example               # Deployment environment variables
 ├── src/                       # Python backend (engine + session + server + Streamlit UI)
@@ -148,10 +176,13 @@ pokemon-battle-sim/
 | `dev.py` | Yichen Wu | One-command launcher for all services |
 | `requirements.txt` / `environment.yml` | Yichen Wu | Python / conda dependencies |
 | `AI_USAGE.md` | Yichen Wu | AI-usage record (per-file AI generation) |
+| `ARCHITECTURE.md` | Yichen Wu | Project architecture: layering, component wiring, data flow, design principles |
+| `DEPLOYMENT.md` | Yichen Wu | Teacher-facing guide for the packaged single-image build |
 | `docker-compose.yml` | Yichen Wu | One-command containerised deployment (6 services) |
 | `backend/Dockerfile` | Yichen Wu | Backend image (FastAPI + Streamlit, single worker) |
 | `frontend/Dockerfile` | Yichen Wu | Frontend image (React build served by nginx) |
 | `deploy/nginx.conf` | Yichen Wu | nginx reverse proxy (React SPA + `/api` → backend) |
+| `deploy/monolith/*` | Yichen Wu | Single-image build files (Dockerfile, entrypoint, supervisord, gunicorn cap) |
 | `.dockerignore` / `.env.example` | Yichen Wu | Docker build exclusions / deployment env template |
 | `src/api.py` | Yichen Wu | PokéAPI client: fetch + parse Pokémon and move data |
 | `src/models.py` | Yichen Wu | Typed dataclasses (`Move`, `PokemonBattleData`, `BattleState`, …) |
@@ -232,13 +263,13 @@ These 64 moves still resolve correctly in their base form (and are covered by th
 
 ---
 
-## SetUp
+## Setup
 
 ### 1) Clone / download the project
 
 ```bash
-git clone https://gitlab.oit.duke.edu/xm871/p4ml/p4ml-f26/f26_DKU590_yw863.git
-cd f26_DKU590_yw863
+git clone https://github.com/explosion216/pokemon-battle-sim.git
+cd pokemon-battle-sim
 ```
 
 ### 2) Create and activate the environment
@@ -303,40 +334,40 @@ Verify the API is up at:
 
 ## Running the App
 
-### 一键启动（推荐）
+### One-command launch (recommended)
 
 ```bash
 python dev.py
 ```
 
-`dev.py` 会一次性启动全部服务，无需手动开多个终端。它会自动：
+`dev.py` starts every service at once, so you don't need to open multiple terminals. It automatically:
 
-- 检测并启动本地 PokéAPI 容器（Docker Compose，项目目录旁 `../pokeapi`）。
-- 用 conda 环境 `pokemon-battle` 启动 FastAPI（`127.0.0.1:8001`）和 Streamlit（`localhost:8501`）。
-- 启动 React 前端（`localhost:5173`，自动拷贝本地图片资源）。
-- 做健康检查并打印所有服务地址；每个服务的日志写入 `logs/`。
-- 按 `Ctrl+C` 停止所有服务。
+- Detects and starts the local PokéAPI container (Docker Compose, in the sibling `../pokeapi` directory).
+- Launches FastAPI (`127.0.0.1:8001`) and Streamlit (`localhost:8501`) using the `pokemon-battle` conda environment.
+- Starts the React frontend (`localhost:5173`, auto-copying the local image assets).
+- Runs health checks and prints every service address; each service's logs are written to `logs/`.
+- Stops all services when you press `Ctrl+C`.
 
-可选参数：
+Optional flags:
 
 ```bash
-python dev.py --skip pokeapi     # 跳过 PokéAPI（假设它已在运行）
-python dev.py --skip streamlit   # 只用 React 版，不启动 Streamlit
-python dev.py --reload           # FastAPI 加 --reload（改后端代码自动生效）
+python dev.py --skip pokeapi     # skip PokéAPI (assume it is already running)
+python dev.py --skip streamlit   # React only, do not start Streamlit
+python dev.py --reload           # FastAPI --reload (backend edits apply automatically)
 ```
 
-服务地址：
+Service addresses:
 
-| 服务 | 地址 |
+| Service | Address |
 |---|---|
 | PokéAPI | http://localhost/api/v2 |
-| FastAPI | http://127.0.0.1:8001（交互文档 `/docs`） |
+| FastAPI | http://127.0.0.1:8001 (interactive docs at `/docs`) |
 | Streamlit | http://localhost:8501 |
 | React | http://localhost:5173 |
 
-> 前提：已创建 conda 环境 `pokemon-battle`（`conda create -n pokemon-battle python=3.12` 并安装 `requirements.txt`），且已安装 Node.js（用于 React）。PokéAPI 容器若未部署，`dev.py` 会尝试在 `../pokeapi` 目录执行 `docker compose up -d`。
+> Prerequisites: the `pokemon-battle` conda environment must exist (`conda create -n pokemon-battle python=3.12` and install `requirements.txt`), and Node.js must be installed for React. If the PokéAPI container isn't deployed yet, `dev.py` attempts to run `docker compose up -d` in the `../pokeapi` directory.
 
-### 手动启动（各服务分开）
+### Manual launch (each service separately)
 
 ```bash
 # Streamlit
@@ -360,6 +391,13 @@ Besides the development workflow above, the project ships a one-command
 single stack: database, cache, PokéAPI, FastAPI backend, React frontend (served
 by nginx) and the legacy Streamlit UI. It needs only **Docker + Docker Compose**
 on the host — no conda environment or Node.js.
+
+> **Single-image distribution.** For a turnkey, one-container build that bundles
+> the database, cache, PokéAPI, backend and frontend into a single image with the
+> game data baked in (so the target machine needs no PokéAPI import and no
+> Streamlit), see [`DEPLOYMENT.md`](./DEPLOYMENT.md) and the build files under
+> `deploy/monolith/`. This is the recommended way to hand the game to a teacher
+> as a single `docker load` + `docker run`.
 
 ### Development stack vs. containerised stack
 
@@ -503,13 +541,13 @@ This project implements its own battle system for a single-player Pokémon Battl
 
 **Member:** Yichen Wu
 
-I used AI assistance (WorkBuddy, an AI coding assistant) throughout this project primarily to learn and accelerate implementation. A detailed, per-file record is kept in [`AI_USAGE.md`](./AI_USAGE.md). My workflow was:
+I used AI assistance (Codex and DeepSeek) throughout this project primarily to learn and accelerate implementation. A detailed, per-file record is kept in [`AI_USAGE.md`](./AI_USAGE.md). My workflow was:
 
-1. **Design & requirements** — I defined the feature scope (single-player battle simulator, the move categories, and the testing criteria) and made the design decisions myself. I used the assistant to brainstorm and validate approaches.
+1. **Design & requirements** — I defined the feature scope (single-player battle simulator, the move categories, and the testing criteria) and made the design decisions myself. I used the AI to brainstorm and validate approaches.
 
 2. **Implementation** — I used AI to help generate boilerplate and to work through unfamiliar mechanics (e.g. the exact Generation 5+ damage formula, type-chart edge cases, and specific move effects). Every source file carries an `AI-GENERATED` marker at the top so the AI involvement is visible in the code itself: Python files end their module docstring with the marker, and TypeScript/JavaScript files begin with a `// AI-GENERATED:` comment. This covers the battle engine (`src/`), the session layer (`src/session/`), the FastAPI backend (`src/server/`), the Streamlit UI (`src/ui/`), the React frontend (`frontend/`), and the test suite (`tests/`).
 
-3. **Learning & verification** — I did not rely on AI blindly. For each generated piece I reviewed the code, ran the full test suite, cross-checked game rules against official references (Bulbapedia, Smogon), and fixed bugs the assistant surfaced (e.g. the draining-move heal logic, the damage-formula rounding, and the forced-switch flow).
+3. **Learning & verification** — I did not rely on AI blindly. For each generated piece I reviewed the code, ran the full test suite, cross-checked game rules against official references (Bulbapedia, Smogon), and fixed bugs the AI surfaced (e.g. the draining-move heal logic, the damage-formula rounding, and the forced-switch flow).
 
 4. **Testing** — I used AI to help generate the extensive test suite and to verify all 937 moves against the official type chart and damage formula, then reviewed and fixed each failure myself.
 

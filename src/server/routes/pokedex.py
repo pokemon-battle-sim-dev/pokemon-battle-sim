@@ -12,7 +12,7 @@ so a server restart reuses it instead of re-fetching 151 species + the full move
 index. It is never mutated after it is built.
 
 
-AI-GENERATED: This file was developed with AI assistance (WorkBuddy). See README.md "AI Acknowledgement" and AI_USAGE.md for details.
+AI-GENERATED: This file was developed with AI assistance (Codex and DeepSeek). See README.md "AI Acknowledgement" and AI_USAGE.md for details.
 """
 
 from __future__ import annotations

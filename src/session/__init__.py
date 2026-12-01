@@ -6,7 +6,7 @@ UI (or a future FastAPI backend) only submits actions and renders the returned
 state and events.
 
 
-AI-GENERATED: This file was developed with AI assistance (WorkBuddy). See README.md "AI Acknowledgement" and AI_USAGE.md for details.
+AI-GENERATED: This file was developed with AI assistance (Codex and DeepSeek). See README.md "AI Acknowledgement" and AI_USAGE.md for details.
 """
 
 from src.session.ai import choose_opponent_move, next_alive_index

@@ -1,5 +1,5 @@
 """
-AI-GENERATED FILE: effects.py
+AI-GENERATED: This file was developed with AI assistance (Codex and DeepSeek). See README.md "AI Acknowledgement" and AI_USAGE.md for details.
 Purpose: Handle accuracy checks, status application, and turn-end effects.
 """
 

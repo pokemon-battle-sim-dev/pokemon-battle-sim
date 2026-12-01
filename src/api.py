@@ -1,5 +1,5 @@
 """
-AI-GENERATED FILE: api.py
+AI-GENERATED: This file was developed with AI assistance (Codex and DeepSeek). See README.md "AI Acknowledgement" and AI_USAGE.md for details.
 Purpose: Live data integration with PokéAPI.
 """
 

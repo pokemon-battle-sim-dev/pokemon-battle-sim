@@ -10,7 +10,7 @@ Streamlit component protocol as a JSON object:
 ``action`` is ``"reorder"`` after a drag, or the key of a clicked action button.
 
 
-AI-GENERATED: This file was developed with AI assistance (WorkBuddy). See README.md "AI Acknowledgement" and AI_USAGE.md for details.
+AI-GENERATED: This file was developed with AI assistance (Codex and DeepSeek). See README.md "AI Acknowledgement" and AI_USAGE.md for details.
 """
 
 from __future__ import annotations

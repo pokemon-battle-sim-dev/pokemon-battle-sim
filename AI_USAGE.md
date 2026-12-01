@@ -5,18 +5,19 @@ This document records **how AI was used** to build the Pokémon Battle Simulator
 ## Summary
 
 - **Member:** Yichen Wu
-- **Tool used:** WorkBuddy (an AI coding assistant)
+- **Tools used:** Codex and DeepSeek (AI coding assistants)
 - **Scope of AI involvement:** essentially the entire codebase was written *with* AI assistance. I (Yichen Wu) defined the product scope, the feature list, the move-category taxonomy, the testing criteria, and made all design decisions; the AI helped generate the code, explain unfamiliar mechanics, and draft tests and documentation, which I then reviewed and verified.
+- **How the two tools were used:** I used **Codex** primarily for in-editor code generation, refactoring, and multi-file changes (building the FastAPI/React stack, wiring components, and containerising the app), and **DeepSeek** for reasoning through difficult mechanics and debugging — for example working out the Generation 5+ damage formula, the type-chart edge cases, the forced-switch flow, and diagnosing why certain moves resolved with no effect.
 
 ## How code is marked
 
 Every source file carries an explicit marker at the top so that AI involvement is visible in the code itself, not only in this document:
 
 - **Python** — each module docstring ends with:
-  > `AI-GENERATED: This file was developed with AI assistance (WorkBuddy). See README.md "AI Acknowledgement" and AI_USAGE.md for details.`
+  > `AI-GENERATED: This file was developed with AI assistance (Codex and DeepSeek). See README.md "AI Acknowledgement" and AI_USAGE.md for details.`
 
 - **TypeScript / JavaScript** — each file begins with:
-  > `// AI-GENERATED: This file was developed with AI assistance (WorkBuddy). See README.md "AI Acknowledgement" and AI_USAGE.md for details.`
+  > `// AI-GENERATED: This file was developed with AI assistance (Codex and DeepSeek). See README.md "AI Acknowledgement" and AI_USAGE.md for details.`
 
 Because the assistance was pervasive (not isolated to a few functions), the project identifies AI generation at **file / section granularity** (each file is a self-contained section of the codebase), which is the granularity that keeps the marker honest and greppable while avoiding thousands of noisy inline comments.
 
@@ -89,7 +90,7 @@ Because the assistance was pervasive (not isolated to a few functions), the proj
 
 ### 7. Tests (`tests/`)
 
-All 48 test files were drafted with AI assistance. I reviewed each test, confirmed it exercised real game rules (not implementation details), and fixed failures the assistant surfaced. The suite covers 937 moves, the damage formula, status effects, the type chart, session isolation, and API endpoints.
+All 48 test files were drafted with AI assistance. I reviewed each test, confirmed it exercised real game rules (not implementation details), and fixed failures the assistants surfaced. The suite covers 937 moves, the damage formula, status effects, the type chart, session isolation, and API endpoints.
 
 ---
 

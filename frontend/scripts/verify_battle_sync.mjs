@@ -1,4 +1,4 @@
-// AI-GENERATED: This file was developed with AI assistance (WorkBuddy). See README.md "AI Acknowledgement" and AI_USAGE.md for details.
+// AI-GENERATED: This file was developed with AI assistance (Codex and DeepSeek). See README.md "AI Acknowledgement" and AI_USAGE.md for details.
 // Battle event sync verification: normal-mode sequential playback drives both
 // the recent log and the Pokémon cards from the same event timeline.
 import puppeteer from "puppeteer-core";

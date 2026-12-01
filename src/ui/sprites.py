@@ -13,7 +13,7 @@ Local mode checks both conventional project-root assets and the current
 legacy src/assets location.
 
 
-AI-GENERATED: This file was developed with AI assistance (WorkBuddy). See README.md "AI Acknowledgement" and AI_USAGE.md for details.
+AI-GENERATED: This file was developed with AI assistance (Codex and DeepSeek). See README.md "AI Acknowledgement" and AI_USAGE.md for details.
 """
 
 from concurrent.futures import ThreadPoolExecutor

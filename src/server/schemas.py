@@ -5,7 +5,7 @@ HP, PP, winner and turn counts always come from ``BattleSession``; these models
 merely describe how that state is serialized over HTTP.
 
 
-AI-GENERATED: This file was developed with AI assistance (WorkBuddy). See README.md "AI Acknowledgement" and AI_USAGE.md for details.
+AI-GENERATED: This file was developed with AI assistance (Codex and DeepSeek). See README.md "AI Acknowledgement" and AI_USAGE.md for details.
 """
 
 from __future__ import annotations
