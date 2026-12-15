@@ -19,9 +19,15 @@ The project reproduces Generation 1–5 turn-based battle mechanics — speed-ba
 
 ## Product Preview
 
-| Landing | Team Builder | Battle Arena |
+The screenshots below show the **React** interface (the primary client).
+
+<p align="center">
+  <img src="docs/assets/screenshot-landing.png" alt="Landing page" width="100%">
+</p>
+
+| Team Builder | Battle Arena | Pokédex |
 |---|---|---|
-| ![Landing](docs/assets/screenshot-landing.png) | ![Team Builder](docs/assets/screenshot-team-builder.png) | ![Battle](docs/assets/screenshot-battle.png) |
+| ![Team Builder](docs/assets/screenshot-team-builder.png) | ![Battle](docs/assets/screenshot-battle.png) | ![Pokédex](docs/assets/screenshot-pokedex.png) |
 
 ---
 
@@ -84,34 +90,44 @@ The project is a **full-stack software engineering project built around a mechan
 ## System Architecture
 
 ```mermaid
-flowchart TB
-    subgraph Client["Client"]
-        React["React + TypeScript<br/>(primary UI)"]
-        Streamlit["Streamlit<br/>(legacy UI)"]
+flowchart LR
+    classDef client fill:#1f2b3a,stroke:#3d5afe,stroke-width:2px,color:#eaf1f8;
+    classDef server fill:#243447,stroke:#00c8a0,stroke-width:2px,color:#eaf1f8;
+    classDef core   fill:#2a1f3d,stroke:#b388ff,stroke-width:2px,color:#f3ecff;
+    classDef data   fill:#1d2a24,stroke:#66bb6a,stroke-width:2px,color:#e6f4ea;
+
+    subgraph Client["🌐 Client"]
+        direction TB
+        React["⚛️ React + TypeScript<br/><i>primary UI</i>"]
+        Streamlit["🧪 Streamlit<br/><i>legacy UI</i>"]
+        class React,Streamlit client;
     end
 
-    subgraph Server["FastAPI Backend (src/server)"]
+    subgraph Server["🔌 FastAPI Backend · src/server"]
+        direction TB
         Routes["Routes + Pydantic Schemas"]
-        SessionMgr["Session Manager<br/>(per-battle asyncio lock)"]
+        SessionMgr["Session Manager<br/><i>per-battle asyncio lock</i>"]
+        class Routes,SessionMgr server;
     end
 
-    subgraph Session["Shared Session Layer (src/session)"]
-        BattleSession["BattleSession<br/>(lifecycle, events, switches)"]
+    subgraph Core["⚙️ Domain · src + src/session"]
+        direction TB
+        BattleSession["BattleSession<br/><i>lifecycle · events · switches</i>"]
+        Engine["Battle Engine<br/>battle.py · damage.py · effects.py"]
+        class BattleSession,Engine core;
     end
 
-    subgraph Engine["Battle Engine (src)"]
-        Rules["battle.py · damage.py · effects.py"]
-    end
-
-    subgraph Data["Data Layer"]
-        Api["api.py<br/>(PokéAPI client)"]
-        PokeAPI["Local PokéAPI<br/>(Django + PostgreSQL + Redis)"]
+    subgraph Data["🗄️ Data"]
+        direction TB
+        Api["api.py<br/><i>PokéAPI client</i>"]
+        PokeAPI[["Local PokéAPI<br/>Django + PostgreSQL + Redis"]]
+        class Api,PokeAPI data;
     end
 
     React -->|"HTTP /api/v1"| Routes
-    Streamlit --> BattleSession
-    Routes --> SessionMgr --> BattleSession --> Rules
-    Rules --> Api --> PokeAPI
+    Streamlit -->|"direct"| BattleSession
+    Routes --> SessionMgr --> BattleSession --> Engine
+    Engine -->|"reads"| Api --> PokeAPI
 ```
 
 The backend is layered with a strict dependency direction — **engine → session → server → (legacy) UI** — and the engine never imports the server or any UI. The React app is stateless (all game state is server-side); the Streamlit app reuses the same engine and session layers. Data flows from the local PokéAPI through `src/api.py` (the single data-access boundary) into a server-side catalog, then to the frontend. Full module-level detail is in [ARCHITECTURE.md](./ARCHITECTURE.md).
