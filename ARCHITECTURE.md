@@ -3,7 +3,7 @@
 This document explains **how the Pokémon Battle Simulator is structured**, how the
 frontend and backend talk to each other, how the individual components are wired
 together, and the design principles behind the code. It is a companion to the
-`README.md` (setup & features) and `AI_USAGE.md` (AI acknowledgement).
+`README.md` (setup & features).
 
 ---
 
