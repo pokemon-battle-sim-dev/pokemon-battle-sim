@@ -9,8 +9,6 @@ in ``planning.py``.
 
 The style keys used by the recommendation logic (``均衡型``, ``物理强攻``, ...)
 are stable business identifiers and are **not** translated here.
-
-AI-GENERATED: This file was developed with AI assistance (Codex and DeepSeek). See README.md "AI Acknowledgement" and AI_USAGE.md for details.
 """
 
 from __future__ import annotations

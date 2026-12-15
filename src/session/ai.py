@@ -5,8 +5,6 @@ it here lets ``BattleSession`` choose the opponent's move without touching the
 UI, and makes the choice deterministic when a seeded ``random.Random`` is
 injected.
 
-
-AI-GENERATED: This file was developed with AI assistance (Codex and DeepSeek). See README.md "AI Acknowledgement" and AI_USAGE.md for details.
 """
 
 from __future__ import annotations

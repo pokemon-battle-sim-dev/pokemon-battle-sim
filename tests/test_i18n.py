@@ -4,8 +4,6 @@ The battle *engine* keeps English flavour text; only the session-level meta
 strings (faint / switch-in / turn end / battle end) and the move-recommendation
 reasons are localized. These tests pin the en/zh behaviour and the ``lang``
 parameter threading through ``_handle_knockouts``.
-
-AI-GENERATED: This file was developed with AI assistance (Codex and DeepSeek). See README.md "AI Acknowledgement" and AI_USAGE.md for details.
 """
 
 import unittest

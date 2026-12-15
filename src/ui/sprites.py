@@ -12,8 +12,6 @@ artwork and thumbnails through the unified :func:`get_sprite_bytes` and
 Local mode checks both conventional project-root assets and the current
 legacy src/assets location.
 
-
-AI-GENERATED: This file was developed with AI assistance (Codex and DeepSeek). See README.md "AI Acknowledgement" and AI_USAGE.md for details.
 """
 
 from concurrent.futures import ThreadPoolExecutor

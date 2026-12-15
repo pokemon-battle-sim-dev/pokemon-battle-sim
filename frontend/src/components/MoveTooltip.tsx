@@ -1,4 +1,3 @@
-// AI-GENERATED: This file was developed with AI assistance (Codex and DeepSeek). See README.md "AI Acknowledgement" and AI_USAGE.md for details.
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 import { titleCase, moveClassName, statName } from "../utils/format";

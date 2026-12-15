@@ -1,4 +1,3 @@
-// AI-GENERATED: This file was developed with AI assistance (Codex and DeepSeek). See README.md "AI Acknowledgement" and AI_USAGE.md for details.
 // Formatting helpers, color palettes and status metadata (mirrors src/ui/components.py).
 // Display labels are localized via i18next; data names (species/moves/abilities)
 // stay in their PokéAPI English form.
