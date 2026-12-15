@@ -2,13 +2,6 @@
 
 A single-player Pokémon battle simulator built with **Python** (FastAPI + Streamlit), a **React** frontend, and a locally deployed **PokéAPI**.
 
-## Project Team Info
-
-- **Member(s):** Yichen Wu
-- **Project Number:** 2
-- **Repository:** https://github.com/explosion216/pokemon-battle-sim
-- **Course repository:** https://gitlab.oit.duke.edu/xm871/p4ml/p4ml-f26/f26_DKU590_yw863
-
 ---
 
 ## Table of Contents
@@ -26,7 +19,6 @@ A single-player Pokémon battle simulator built with **Python** (FastAPI + Strea
 11. [Deployment (Docker Compose)](#deployment-docker-compose)
 12. [Running the Tests](#running-the-tests)
 13. [References](#references)
-14. [AI Acknowledgement](#ai-acknowledgement)
 
 ---
 
@@ -59,7 +51,7 @@ The project grew in stages, from a single-player prototype into a containerised 
 | **web client** | A React + TypeScript single-page app and a FastAPI backend. The engine was extracted into a UI-agnostic session layer (`src/session/`) so the Streamlit and React frontends share the same battle core. |
 | **containerised deployment** | A one-command `docker-compose.yml` running six services (Postgres, Redis, PokéAPI, FastAPI, nginx-served React, and the legacy Streamlit UI), needing only Docker on the host. |
 | **public sharing & performance** | Cloudflare Tunnel for no-domain public URLs, nginx immutable caching, frontend image preloading, and WebP conversion that cut the sprite payload from ~20.9 MB to ~3.1 MB. |
-| **single-image distribution** | A monolithic Docker image (`deploy/monolith/`) bundling every service with the game data baked in, distributed as a single `.tar` archive for a one-command deployment on a teacher's machine (see [`DEPLOYMENT.md`](./DEPLOYMENT.md)). |
+| **single-image distribution** | A monolithic Docker image (`deploy/monolith/`) bundling every service with the game data baked in, distributed as a single `.tar` archive for a one-command deployment on a fresh machine (see [`DEPLOYMENT.md`](./DEPLOYMENT.md)). |
 | **i18n (bilingual UI)** | Chinese/English UI switching (default English) via a top-right language toggle. The React frontend localizes labels, types, statuses, stats, weather and terrain with `react-i18next`, and the backend threads a `lang` parameter through the session layer to localize battle meta-text and move-recommendation reasons. Pokémon / move / ability data names deliberately stay in English. |
 | **team analysis & scoring** | A type-coverage engine (ported from pokemonbuilder.app) that computes a 0–100 team score from offensive coverage, shared weaknesses and resistances, with a grade badge, an 18-type coverage grid, shared-weakness / resist chips, and species recommendations that show exactly how much score each suggested Pokémon would add. |
 | **theming** | Four selectable themes (naval / classic / light / ocean / meadow) applied via CSS custom properties with `data-theme`, persisted to `localStorage`, with the "naval" deep-sea palette as the default. |
@@ -150,9 +142,8 @@ pokemon-battle-sim/
 ├── dev.py                     # One-command launcher (PokéAPI + FastAPI + Streamlit + React)
 ├── requirements.txt           # pip dependencies
 ├── environment.yml            # conda environment definition
-├── AI_USAGE.md                # AI-usage record (per-file AI generation)
 ├── ARCHITECTURE.md            # Project architecture: layering, wiring, data flow, design principles
-├── DEPLOYMENT.md              # Teacher-facing guide for the packaged single-image build
+├── DEPLOYMENT.md              # Guide for the packaged single-image build
 ├── CODE_STATS.md              # Code-metrics report (SCC: per-language / per-module LOC)
 ├── docker-compose.yml         # One-command containerised deployment (db/cache/pokeapi/backend/frontend/streamlit)
 ├── backend/Dockerfile         # FastAPI + Streamlit backend image
@@ -209,42 +200,41 @@ pokemon-battle-sim/
 
 ## File Overview
 
-| File | Responsible | Purpose |
-|---|---|---|
-| `app.py` | Yichen Wu | Streamlit entry point and screen routing |
-| `dev.py` | Yichen Wu | One-command launcher for all services |
-| `requirements.txt` / `environment.yml` | Yichen Wu | Python / conda dependencies |
-| `AI_USAGE.md` | Yichen Wu | AI-usage record (per-file AI generation) |
-| `ARCHITECTURE.md` | Yichen Wu | Project architecture: layering, component wiring, data flow, design principles |
-| `DEPLOYMENT.md` | Yichen Wu | Teacher-facing guide for the packaged single-image build |
-| `CODE_STATS.md` | Yichen Wu | Code-metrics report (SCC counts: per-language / per-module LOC) |
-| `docker-compose.yml` | Yichen Wu | One-command containerised deployment (6 services) |
-| `backend/Dockerfile` | Yichen Wu | Backend image (FastAPI + Streamlit, single worker) |
-| `frontend/Dockerfile` | Yichen Wu | Frontend image (React build served by nginx) |
-| `deploy/nginx.conf` | Yichen Wu | nginx reverse proxy (React SPA + `/api` → backend) |
-| `deploy/monolith/*` | Yichen Wu | Single-image build files (Dockerfile, entrypoint, supervisord, gunicorn cap) |
-| `.dockerignore` / `.env.example` | Yichen Wu | Docker build exclusions / deployment env template |
-| `src/api.py` | Yichen Wu | PokéAPI client: fetch + parse Pokémon and move data |
-| `src/models.py` | Yichen Wu | Typed dataclasses (`Move`, `PokemonBattleData`, `BattleState`, …) |
-| `src/damage.py` | Yichen Wu | Damage formula, type chart, stat-stage multipliers |
-| `src/effects.py` | Yichen Wu | Accuracy checks, status application, turn-end effects |
-| `src/battle.py` | Yichen Wu | Core turn resolution and battle flow |
-| `src/battle_events.py` | Yichen Wu | Battle-event recorder (normal-speed playback) |
-| `src/party.py` / `src/rng.py` / `src/state.py` | Yichen Wu | Party/HP model, scoped RNG, Streamlit session state |
-| `src/i18n.py` | Yichen Wu | Battle-text localization (`t`/`reason`/`normalize_lang`), en + zh dictionaries |
-| `src/session/*.py` | Yichen Wu | Streamlit-free battle lifecycle (`BattleSession`, opponent AI, factory, switch) |
-| `src/server/*.py` | Yichen Wu | FastAPI app, Pydantic schemas, DTOs, session manager, planning service |
-| `src/server/routes/*.py` | Yichen Wu | Battle and Pokédex HTTP routes |
-| `src/ui/*.py` | Yichen Wu | Streamlit UI (cache, components, layout, presentation, sprites, sortable, screens) |
-| `src/scripts/*.py` | Yichen Wu | Standalone diagnostics (API audit, sprite checks, downloads) |
-| `frontend/src/*` | Yichen Wu | React app (pages, components, hooks, store, utils, API client) |
-| `frontend/src/i18n/*` | Yichen Wu | i18n init + en/zh dictionaries + language toggle (`react-i18next`) |
-| `frontend/vite.config.ts` | Yichen Wu | Vite dev-server config (proxies `/api` → FastAPI) |
-| `frontend/scripts/*.mjs` | Yichen Wu | Asset copy + verification scripts |
-| `tests/*.py` | Yichen Wu | Automated test suite (mechanics, per-category, correctness, API) |
-| `scripts/verify_*.py` | Yichen Wu | Verification sweeps (all-moves, status-effects) |
-| `move_categories/*.json` | Yichen Wu | Per-category move manifests |
-| `README.md` | Yichen Wu | This document |
+| File | Purpose |
+|---|---|
+| `app.py` | Streamlit entry point and screen routing |
+| `dev.py` | One-command launcher for all services |
+| `requirements.txt` / `environment.yml` | Python / conda dependencies |
+| `ARCHITECTURE.md` | Project architecture: layering, component wiring, data flow, design principles |
+| `DEPLOYMENT.md` | Guide for the packaged single-image build |
+| `CODE_STATS.md` | Code-metrics report (SCC counts: per-language / per-module LOC) |
+| `docker-compose.yml` | One-command containerised deployment (6 services) |
+| `backend/Dockerfile` | Backend image (FastAPI + Streamlit, single worker) |
+| `frontend/Dockerfile` | Frontend image (React build served by nginx) |
+| `deploy/nginx.conf` | nginx reverse proxy (React SPA + `/api` → backend) |
+| `deploy/monolith/*` | Single-image build files (Dockerfile, entrypoint, supervisord, gunicorn cap) |
+| `.dockerignore` / `.env.example` | Docker build exclusions / deployment env template |
+| `src/api.py` | PokéAPI client: fetch + parse Pokémon and move data |
+| `src/models.py` | Typed dataclasses (`Move`, `PokemonBattleData`, `BattleState`, …) |
+| `src/damage.py` | Damage formula, type chart, stat-stage multipliers |
+| `src/effects.py` | Accuracy checks, status application, turn-end effects |
+| `src/battle.py` | Core turn resolution and battle flow |
+| `src/battle_events.py` | Battle-event recorder (normal-speed playback) |
+| `src/party.py` / `src/rng.py` / `src/state.py` | Party/HP model, scoped RNG, Streamlit session state |
+| `src/i18n.py` | Battle-text localization (`t`/`reason`/`normalize_lang`), en + zh dictionaries |
+| `src/session/*.py` | Streamlit-free battle lifecycle (`BattleSession`, opponent AI, factory, switch) |
+| `src/server/*.py` | FastAPI app, Pydantic schemas, DTOs, session manager, planning service |
+| `src/server/routes/*.py` | Battle and Pokédex HTTP routes |
+| `src/ui/*.py` | Streamlit UI (cache, components, layout, presentation, sprites, sortable, screens) |
+| `src/scripts/*.py` | Standalone diagnostics (API audit, sprite checks, downloads) |
+| `frontend/src/*` | React app (pages, components, hooks, store, utils, API client) |
+| `frontend/src/i18n/*` | i18n init + en/zh dictionaries + language toggle (`react-i18next`) |
+| `frontend/vite.config.ts` | Vite dev-server config (proxies `/api` → FastAPI) |
+| `frontend/scripts/*.mjs` | Asset copy + verification scripts |
+| `tests/*.py` | Automated test suite (mechanics, per-category, correctness, API) |
+| `scripts/verify_*.py` | Verification sweeps (all-moves, status-effects) |
+| `move_categories/*.json` | Per-category move manifests |
+| `README.md` | This document |
 
 ---
 
@@ -331,7 +321,7 @@ These 64 moves still resolve correctly in their base form (and are covered by th
 ### 1) Clone / download the project
 
 ```bash
-git clone https://github.com/explosion216/pokemon-battle-sim.git
+git clone https://github.com/pokemon-battle-sim-dev/pokemon-battle-sim.git
 cd pokemon-battle-sim
 ```
 
@@ -459,8 +449,8 @@ on the host — no conda environment or Node.js.
 > the database, cache, PokéAPI, backend and frontend into a single image with the
 > game data baked in (so the target machine needs no PokéAPI import and no
 > Streamlit), see [`DEPLOYMENT.md`](./DEPLOYMENT.md) and the build files under
-> `deploy/monolith/`. This is the recommended way to hand the game to a teacher
-> as a single `docker load` + `docker run`.
+> `deploy/monolith/`. This is the recommended way to distribute the game as a
+> single `docker load` + `docker run`.
 
 ### Development stack vs. containerised stack
 
@@ -600,18 +590,6 @@ This project implements its own battle system for a single-player Pokémon Battl
 
 ---
 
-## AI Acknowledgement
+## License
 
-**Member:** Yichen Wu
-
-I used AI assistance (Codex and DeepSeek) throughout this project primarily to learn and accelerate implementation. A detailed, per-file record is kept in [`AI_USAGE.md`](./AI_USAGE.md). My workflow was:
-
-1. **Design & requirements** — I defined the feature scope (single-player battle simulator, the move categories, and the testing criteria) and made the design decisions myself. I used the AI to brainstorm and validate approaches.
-
-2. **Implementation** — I used AI to help generate boilerplate and to work through unfamiliar mechanics (e.g. the exact Generation 5+ damage formula, type-chart edge cases, and specific move effects). Every source file carries an `AI-GENERATED` marker at the top so the AI involvement is visible in the code itself: Python files end their module docstring with the marker, and TypeScript/JavaScript files begin with a `// AI-GENERATED:` comment. This covers the battle engine (`src/`), the session layer (`src/session/`), the FastAPI backend (`src/server/`), the Streamlit UI (`src/ui/`), the React frontend (`frontend/`), and the test suite (`tests/`).
-
-3. **Learning & verification** — I did not rely on AI blindly. For each generated piece I reviewed the code, ran the full test suite, cross-checked game rules against official references (Bulbapedia, Smogon), and fixed bugs the AI surfaced (e.g. the draining-move heal logic, the damage-formula rounding, and the forced-switch flow).
-
-4. **Testing** — I used AI to help generate the extensive test suite and to verify all 937 moves against the official type chart and damage formula, then reviewed and fixed each failure myself.
-
-This process helped me learn the Pokémon battle mechanics and the Python/FastAPI/React patterns more deeply, while keeping me responsible for the final correctness and quality of the project.
+This project is licensed under the [Apache License 2.0](./LICENSE).
