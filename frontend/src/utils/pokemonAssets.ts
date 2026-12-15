@@ -50,7 +50,7 @@ export type PokemonSpriteSide = "front" | "back";
  * opponent renders its ``front`` sprite while the player renders its ``back``
  * sprite — the classic "you see your own back" convention. Files come from the
  * PokeAPI/sprites repository (see THIRD_PARTY_NOTICES.md) and are copied into
- * ``public/pokemon_sprites/`` (+ ``back/``) by scripts/copy-assets.mjs.
+ * ``public/pokemon_sprites/front/`` (and ``back/``) by scripts/copy-assets.mjs.
  */
 export function getPokemonSprite(
   name: string | null | undefined,
@@ -58,7 +58,7 @@ export function getPokemonSprite(
 ): string {
   if (!name) return "";
   const key = normalizeSpeciesName(name);
-  const dir = side === "back" ? "back/" : "";
+  const dir = side === "back" ? "back/" : "front/";
   return `/pokemon_sprites/${dir}${key}.png`;
 }
 

@@ -21,7 +21,7 @@ import requests
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 POKEAPI = os.getenv("POKEAPI_BASE_URL", "http://localhost/api/v2").rstrip("/")
-OUT_FRONT = os.path.join(ROOT, "src", "assets", "pokemon_sprites")
+OUT_FRONT = os.path.join(ROOT, "src", "assets", "pokemon_sprites", "front")
 OUT_BACK = os.path.join(ROOT, "src", "assets", "pokemon_sprites", "back")
 
 HEADERS = {"User-Agent": "PokemonBattleSimulator/1.0 (sprite fetcher)"}
