@@ -19,6 +19,8 @@
     - 本脚本会自动定位 conda 环境 ``pokemon-battle`` 的 Python 解释器来运行
       FastAPI 和 Streamlit（依赖安装在该环境中）。
     - 如果某个端口已被占用（服务已在运行），会跳过启动并提示，不会重复拉起。
+    - PokéAPI 容器会尝试在后台拉起，但**不会阻塞等待它就绪**（gunicorn 冷启动
+      需几十秒）；后端对 PokéAPI 是运行时惰性访问，首次真正请求时自然就绪。
 
 """
 
@@ -38,7 +40,8 @@ CONDA_ENV = "pokemon-battle"
 POKEAPI_DIR = os.path.normpath(os.path.join(ROOT, "..", "pokeapi"))
 
 SERVICES = {
-    "pokeapi": {"url": "http://localhost/api/v2/pokemon?limit=1", "port": 80},
+    # 末尾带 "/" 直接命中 Django 路由，避免 APPEND_SLASH 触发一次 301 重定向。
+    "pokeapi": {"url": "http://localhost/api/v2/pokemon/?limit=1", "port": 80},
     "fastapi": {"url": "http://127.0.0.1:8001/health", "port": 8001},
     "streamlit": {"url": "http://localhost:8501/_stcore/health", "port": 8501},
     "react": {"url": "http://localhost:5173/", "port": 5173},
@@ -49,6 +52,13 @@ def log(msg: str) -> None:
     """Print a timestamped status line to stdout."""
     stamp = time.strftime("%H:%M:%S")
     print(f"[{stamp}] {msg}", flush=True)
+
+
+def echo(*args, **kwargs) -> None:
+    """Print a line with no timestamp. Always flushed so output is never stuck
+    in a buffer when stdout is a pipe (e.g. run from an IDE or a wrapped shell).
+    """
+    print(*args, flush=True, **kwargs)
 
 
 def find_env_python() -> str:
@@ -140,24 +150,38 @@ def start_process(name: str, cmd, cwd: str, procs: dict) -> None:
 
 
 def ensure_pokeapi() -> bool:
-    """Start the PokéAPI container if it is not already reachable."""
-    if http_ok(SERVICES["pokeapi"]["url"], timeout=3):
+    """Kick off the PokéAPI container without blocking on its readiness.
+
+    PokéAPI's gunicorn takes tens of seconds to come up after ``docker compose
+    up -d``, but nothing downstream needs it to be ready *before* the other
+    services start — the FastAPI backend fetches PokéAPI lazily at runtime. So
+    we only (a) short-circuit if it is already up, or (b) start the stack and
+    move on. Health feedback for PokéAPI is deliberately not awaited here.
+    """
+    if http_ok(SERVICES["pokeapi"]["url"], timeout=2):
         log("PokéAPI 已在运行")
         return True
     compose = os.path.join(POKEAPI_DIR, "docker-compose.yml")
     if not os.path.exists(compose):
         log("未找到 PokéAPI 的 docker-compose.yml（预期在 ../pokeapi），跳过 PokéAPI 启动")
         return False
-    log("PokéAPI 未运行，启动 docker compose…")
-    subprocess.run(["docker", "compose", "up", "-d"], cwd=POKEAPI_DIR)
-    log("等待 PokéAPI 就绪（首次启动可能较慢）…")
-    for _ in range(90):
-        if http_ok(SERVICES["pokeapi"]["url"], timeout=3):
-            log("PokéAPI 就绪")
-            return True
-        time.sleep(2)
-    log("PokéAPI 启动超时，请查看 docker compose 日志")
-    return False
+    log("PokéAPI 未运行，尝试启动 docker compose（后台拉起，不阻塞）…")
+    result = subprocess.run(
+        ["docker", "compose", "up", "-d"],
+        cwd=POKEAPI_DIR, capture_output=True, text=True,
+    )
+    if result.returncode != 0:
+        detail = (result.stderr or result.stdout or "").strip()
+        log(f"✗ docker compose 启动失败（exit={result.returncode}）。"
+            f"请确认 Docker Desktop 已启动且能正常运行。")
+        if detail:
+            log(f"  详情：{detail[:400]}")
+        return False
+    # Fire-and-forget: PokéAPI boots in the background, gunicorn becomes ready
+    # in 20~50s. We do NOT wait — the backend tolerates PokéAPI being briefly
+    # unavailable and will succeed on its first real request.
+    log("  PokéAPI 容器已拉起，gunicorn 将在后台就绪（约 20~50s），继续启动其他服务…")
+    return True
 
 
 def build_commands(args) -> dict:
@@ -198,9 +222,9 @@ def main() -> None:
     os.makedirs(LOGS_DIR, exist_ok=True)
 
     banner = "=" * 62
-    print(banner)
-    print("  Pokémon Battle Simulator — 一键启动")
-    print(banner)
+    echo(banner)
+    echo("  Pokémon Battle Simulator — 一键启动")
+    echo(banner)
 
     procs: dict = {}
     try:
@@ -222,11 +246,11 @@ def main() -> None:
             start_process(name, cmd, cwd, procs)
 
         if not procs:
-            print("没有需要启动的服务（可能都已运行或全部被跳过）。")
+            echo("没有需要启动的服务（可能都已运行或全部被跳过）。")
             return
 
         # 3) 健康检查
-        print("\n等待服务就绪…")
+        echo("\n等待服务就绪…")
         pending = dict(procs)
         deadline = time.time() + 60
         while pending and time.time() < deadline:
@@ -238,11 +262,14 @@ def main() -> None:
                 elif pending[name].poll() is not None:
                     log(f"✗ {name} 启动失败，日志尾部：\n{tail(os.path.join(LOGS_DIR, name + '.log'))}")
                     del pending[name]
+            # 所有仍在等待的进程都已退出（说明都启动失败了），不必空等到 60s。
+            if pending and all(p.poll() is not None for p in pending.values()):
+                break
 
         # 4) 汇总
-        print("\n" + banner)
-        print("  服务地址")
-        print(banner)
+        echo("\n" + banner)
+        echo("  服务地址")
+        echo(banner)
         urls = [
             ("pokeapi", "PokéAPI", "http://localhost/api/v2"),
             ("fastapi", "FastAPI", "http://127.0.0.1:8001  (交互文档 /docs)"),
@@ -251,10 +278,10 @@ def main() -> None:
         ]
         for key, label, u in urls:
             mark = "✓" if http_ok(SERVICES[key]["url"], timeout=2) else "·"
-            print(f"  {mark} {label:<10} {u}")
-        print(banner)
-        print("  日志目录: logs/   按 Ctrl+C 停止所有服务")
-        print(banner)
+            echo(f"  {mark} {label:<10} {u}")
+        echo(banner)
+        echo("  日志目录: logs/   按 Ctrl+C 停止所有服务")
+        echo(banner)
 
         # 5) 前台等待，Ctrl+C 关闭
         while True:
