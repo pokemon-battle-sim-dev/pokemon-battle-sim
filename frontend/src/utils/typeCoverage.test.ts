@@ -183,3 +183,95 @@ describe("computeTeamCoverage", () => {
     expect(c.suggestions.every((s) => s.gain > 0)).toBe(true);
   });
 });
+
+describe("边界场景补充", () => {
+  it("多属性多成员混合队伍：综合评分与覆盖统计", () => {
+    const team = [
+      member("a", ["fire"]),
+      member("b", ["water"]),
+      member("c", ["grass"]),
+    ];
+    const a = analyzeTeam(team, CHART);
+    // 进攻覆盖：fire(4) ∪ water(3) ∪ grass(3) = 8 个属性
+    expect(a.strengths.size).toBe(8);
+    // 火/水/草是经典互补核，没有 ≥2 名成员被同一属性 2× 克制
+    expect(a.weaknesses).toEqual({});
+    // 防御覆盖：9 种攻击属性至少被一名成员抵抗
+    expect(Object.keys(a.defensiveCoverage).length).toBe(9);
+    // 50 + 8*2 + 9*1.5 - 0 = 79.5 → 80，评级 solid
+    expect(rateTeam(a, 3)).toEqual({ score: 80, grade: "solid" });
+  });
+
+  it("满员 +5 与共享弱点并存：6 人比 5 人多 5 分", () => {
+    const five = Array.from({ length: 5 }, (_, i) => member(`f${i}`, ["fire"]));
+    const six = Array.from({ length: 6 }, (_, i) => member(`f${i}`, ["fire"]));
+    const a5 = analyzeTeam(five, CHART);
+    const a6 = analyzeTeam(six, CHART);
+    // 共享弱点计数随成员数增长
+    expect(a5.weaknesses.water).toBe(5);
+    expect(a6.weaknesses.water).toBe(6);
+    // 除满员 +5 外其它维度一致：45 vs 50
+    expect(rateTeam(a5, 5).score).toBe(45);
+    expect(rateTeam(a6, 6).score).toBe(50);
+  });
+
+  it("多个未抵抗属性并列时按 THREAT_ORDER 而非字母序", () => {
+    const c = computeTeamCoverage([built("squirtle", ["water"])], CHART);
+    // 单水系：fairy 与 bug 均为"未抵抗"；按字母序会选 bug，
+    // 但 THREAT_ORDER 中 fairy 排最前，应返回 fairy。
+    expect(c.grid.fairy).toBe("unresisted");
+    expect(c.grid.bug).toBe("unresisted");
+    expect(c.topUnresisted).toBe("fairy");
+  });
+
+  it("推荐增益相同时按 id 升序（次级排序）", () => {
+    const index = {
+      venusaur: { id: 3, name: "venusaur", types: ["grass", "poison"] },
+      bulbasaur: { id: 1, name: "bulbasaur", types: ["grass", "poison"] },
+      ivysaur: { id: 2, name: "ivysaur", types: ["grass", "poison"] },
+    } as unknown as Record<string, PokemonProfile>;
+    const c = computeTeamCoverage([built("charmander", ["fire"])], CHART, index);
+    // 三个同属性宝可梦增益一致 → 按 id 升序
+    expect(c.suggestions.map((s) => s.id)).toEqual([1, 2, 3]);
+    expect(new Set(c.suggestions.map((s) => s.gain)).size).toBe(1);
+  });
+
+  it("无正向增益候选时返回空数组", () => {
+    const index = {
+      "charmander-clone": { id: 99, name: "charmander-clone", types: ["fire"] },
+    } as unknown as Record<string, PokemonProfile>;
+    const c = computeTeamCoverage([built("charmander", ["fire"])], CHART, index);
+    // 冗余同属性宝可梦不提升分数 → 无推荐
+    expect(c.suggestions).toEqual([]);
+  });
+
+  it("18 属性分段统计始终满足总数一致性", () => {
+    const teams = [
+      [built("a", ["fire"])],
+      [built("a", ["fire"]), built("b", ["water"]), built("c", ["grass"])],
+      [built("a", ["ghost"]), built("b", ["steel"])],
+      [
+        built("a", ["fire"]),
+        built("b", ["flying"]),
+        built("c", ["electric"]),
+        built("d", ["dragon"]),
+        built("e", ["dark"]),
+        built("f", ["normal"]),
+      ],
+    ];
+    for (const team of teams) {
+      const c = computeTeamCoverage(team, CHART);
+      expect(c.total).toBe(18);
+      expect(Object.keys(c.grid).length).toBe(18);
+      const seg: Record<string, number> = {
+        resisted: 0,
+        neutral: 0,
+        unresisted: 0,
+        critical: 0,
+      };
+      for (const v of Object.values(c.grid)) seg[v]++;
+      expect(seg.resisted + seg.neutral + seg.unresisted + seg.critical).toBe(18);
+      expect(c.covered).toBe(seg.resisted + seg.neutral);
+    }
+  });
+});

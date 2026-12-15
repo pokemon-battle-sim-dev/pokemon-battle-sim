@@ -49,7 +49,8 @@ Declared in `frontend/package.json`. Each package is distributed under its own
 license (see the corresponding project page):
 
 - React, react-dom, Vite, TypeScript, @dnd-kit/*, i18next, react-i18next,
-  @fontsource-variable/fredoka, puppeteer-core (dev), @vitejs/plugin-react (dev)
+  @fontsource-variable/fredoka, puppeteer-core (dev), @vitejs/plugin-react (dev),
+  vitest (dev)
 
 ## Fonts
 
