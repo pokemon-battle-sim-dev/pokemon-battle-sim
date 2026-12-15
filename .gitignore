@@ -1,7 +1,3 @@
-# Downloaded Pokémon sprites
-/src/assets/pokemon/
-/src/assets/pokemon_thumbnails/
-/src/assets/pokemon_webp/
 # Copied by frontend/scripts/copy-assets.mjs (derived from /src/assets/pokemon*)
 frontend/public/pokemon/
 frontend/public/pokemon_thumbnails/
