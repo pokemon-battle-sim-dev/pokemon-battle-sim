@@ -27,8 +27,6 @@ HP / identity model (Step 2A):
     ``current_hp``. ``reserves`` is only an engine-compat view rebuilt from
     ``current_hp``.
 
-
-AI-GENERATED: This file was developed with AI assistance (Codex and DeepSeek). See README.md "AI Acknowledgement" and AI_USAGE.md for details.
 """
 
 from __future__ import annotations

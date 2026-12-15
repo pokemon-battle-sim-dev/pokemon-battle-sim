@@ -1,4 +1,3 @@
-// AI-GENERATED: This file was developed with AI assistance (Codex and DeepSeek). See README.md "AI Acknowledgement" and AI_USAGE.md for details.
 // Theme bootstrap: four CSS-variable themes, persisted to localStorage and
 // applied via a `data-theme` attribute on <html> so it survives navigation.
 

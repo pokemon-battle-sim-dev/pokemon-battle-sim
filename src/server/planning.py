@@ -16,8 +16,6 @@ Two capabilities live here:
 Nothing here mutates battle state or re-implements engine rules; it only
 computes the *same* numbers the existing engine/data layer already produces.
 
-
-AI-GENERATED: This file was developed with AI assistance (Codex and DeepSeek). See README.md "AI Acknowledgement" and AI_USAGE.md for details.
 """
 
 from __future__ import annotations

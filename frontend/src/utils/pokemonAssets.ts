@@ -1,4 +1,3 @@
-// AI-GENERATED: This file was developed with AI assistance (Codex and DeepSeek). See README.md "AI Acknowledgement" and AI_USAGE.md for details.
 // Unified local Pokémon image resolution.
 //
 // Every Pokémon image in the React app is served from the project's local

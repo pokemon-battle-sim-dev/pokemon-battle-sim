@@ -4,8 +4,6 @@ Everything here is a pure mapping layer. It reads authoritative state from
 ``BattleSession`` and never mutates it, and it never computes battle values on
 its own.
 
-
-AI-GENERATED: This file was developed with AI assistance (Codex and DeepSeek). See README.md "AI Acknowledgement" and AI_USAGE.md for details.
 """
 
 from __future__ import annotations

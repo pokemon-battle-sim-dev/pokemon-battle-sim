@@ -29,8 +29,6 @@ Why a ``RngProxy`` instead of ``import random``?
     proxy's ``__dict__``) and restores it via ``delattr``, after which the
     proxy resumes delegating to ``get_rng()`` — so patching still works.
 
-
-AI-GENERATED: This file was developed with AI assistance (Codex and DeepSeek). See README.md "AI Acknowledgement" and AI_USAGE.md for details.
 """
 
 from __future__ import annotations

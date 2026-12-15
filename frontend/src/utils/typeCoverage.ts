@@ -1,4 +1,3 @@
-// AI-GENERATED: This file was developed with AI assistance (Codex and DeepSeek). See README.md "AI Acknowledgement" and AI_USAGE.md for details.
 //
 // Team type-coverage engine, ported faithfully from the open-source reference
 // project pokemonbuilder.app (github.com/ensinho/pokemonTeamBuilder) so the

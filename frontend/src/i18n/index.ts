@@ -1,4 +1,3 @@
-// AI-GENERATED: This file was developed with AI assistance (Codex and DeepSeek). See README.md "AI Acknowledgement" and AI_USAGE.md for details.
 // i18n bootstrap: initializes i18next with English as the default language and
 // persists the user's choice to localStorage.
 

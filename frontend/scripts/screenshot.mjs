@@ -1,4 +1,3 @@
-// AI-GENERATED: This file was developed with AI assistance (Codex and DeepSeek). See README.md "AI Acknowledgement" and AI_USAGE.md for details.
 // Phase 4E verification + screenshot driver (system Chrome).
 import puppeteer from "puppeteer-core";
 import fs from "fs";

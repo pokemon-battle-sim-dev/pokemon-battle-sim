@@ -18,8 +18,6 @@ Design goals:
   authoritative end-of-turn state, which guarantees the animated view converges
   on the true state without any post-hoc reconstruction.
 
-
-AI-GENERATED: This file was developed with AI assistance (Codex and DeepSeek). See README.md "AI Acknowledgement" and AI_USAGE.md for details.
 """
 
 from __future__ import annotations
