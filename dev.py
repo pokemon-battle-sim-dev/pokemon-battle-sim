@@ -19,6 +19,8 @@
     - 本脚本会自动定位 conda 环境 ``pokemon-battle`` 的 Python 解释器来运行
       FastAPI 和 Streamlit（依赖安装在该环境中）。
     - 如果某个端口已被占用（服务已在运行），会跳过启动并提示，不会重复拉起。
+    - PokéAPI 容器会尝试在后台拉起，但**不会阻塞等待它就绪**（gunicorn 冷启动
+      需几十秒）；后端对 PokéAPI 是运行时惰性访问，首次真正请求时自然就绪。
 
 """
 
@@ -141,15 +143,22 @@ def start_process(name: str, cmd, cwd: str, procs: dict) -> None:
 
 
 def ensure_pokeapi() -> bool:
-    """Start the PokéAPI container if it is not already reachable."""
-    if http_ok(SERVICES["pokeapi"]["url"], timeout=3):
+    """Kick off the PokéAPI container without blocking on its readiness.
+
+    PokéAPI's gunicorn takes tens of seconds to come up after ``docker compose
+    up -d``, but nothing downstream needs it to be ready *before* the other
+    services start — the FastAPI backend fetches PokéAPI lazily at runtime. So
+    we only (a) short-circuit if it is already up, or (b) start the stack and
+    move on. Health feedback for PokéAPI is deliberately not awaited here.
+    """
+    if http_ok(SERVICES["pokeapi"]["url"], timeout=2):
         log("PokéAPI 已在运行")
         return True
     compose = os.path.join(POKEAPI_DIR, "docker-compose.yml")
     if not os.path.exists(compose):
         log("未找到 PokéAPI 的 docker-compose.yml（预期在 ../pokeapi），跳过 PokéAPI 启动")
         return False
-    log("PokéAPI 未运行，启动 docker compose…")
+    log("PokéAPI 未运行，尝试启动 docker compose（后台拉起，不阻塞）…")
     result = subprocess.run(
         ["docker", "compose", "up", "-d"],
         cwd=POKEAPI_DIR, capture_output=True, text=True,
@@ -160,28 +169,12 @@ def ensure_pokeapi() -> bool:
             f"请确认 Docker Desktop 已启动且能正常运行。")
         if detail:
             log(f"  详情：{detail[:400]}")
-        log("  PokéAPI 不可用，后端将无法加载宝可梦/招式数据。")
         return False
-    # gunicorn（app 容器）冷启动需 20~50 秒才 ready，期间 nginx 返回 502。
-    # 用 1.5s 节奏探测，并每隔几秒打印进度，避免看起来像"卡死"。
-    log("等待 PokéAPI 就绪（gunicorn 冷启动可能需 20~50 秒）…")
-    start = time.time()
-    deadline = start + 90
-    next_note = 10  # 首个进度提示在 ~10s
-    while time.time() < deadline:
-        if http_ok(SERVICES["pokeapi"]["url"], timeout=3):
-            log("✓ PokéAPI 就绪")
-            return True
-        elapsed = int(time.time() - start)
-        if elapsed >= next_note:
-            log(f"  …已等待 {elapsed} 秒（gunicorn worker 正在启动，属正常现象）")
-            next_note += 10
-        time.sleep(1.5)
-    log("✗ PokéAPI 90 秒仍未就绪。请排查：")
-    log(f"  1) docker compose -f \"{compose}\" ps 是否全部 healthy")
-    log(f"  2) docker compose -f \"{compose}\" logs --tail 50")
-    log("  3) 若确已就绪，可改用 --skip pokeapi 跳过本步骤")
-    return False
+    # Fire-and-forget: PokéAPI boots in the background, gunicorn becomes ready
+    # in 20~50s. We do NOT wait — the backend tolerates PokéAPI being briefly
+    # unavailable and will succeed on its first real request.
+    log("  PokéAPI 容器已拉起，gunicorn 将在后台就绪（约 20~50s），继续启动其他服务…")
+    return True
 
 
 def build_commands(args) -> dict:
