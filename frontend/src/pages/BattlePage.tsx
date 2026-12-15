@@ -1,7 +1,7 @@
 import { useTranslation } from "react-i18next";
 import { useBattle } from "../hooks/useBattle";
 import { mergeActive } from "../utils/presentation";
-import { getPokemonImage } from "../utils/pokemonAssets";
+import { getPokemonSprite } from "../utils/pokemonAssets";
 import { ActionSelector } from "../components/battle/ActionSelector";
 import { BattleEnvironment } from "../components/battle/BattleEnvironment";
 import { BattleHeader } from "../components/battle/BattleHeader";
@@ -99,7 +99,7 @@ export function BattlePage({
         <div className="stage-mon stage-mon-enemy">
           <div className="mon-aura aura-enemy"></div>
           <img
-            src={getPokemonImage(opponentMember.species, "full")}
+            src={getPokemonSprite(opponentMember.species, "front")}
             alt={opponentMember.species}
             onError={(e) => ((e.target as HTMLImageElement).style.visibility = "hidden")}
           />
@@ -110,7 +110,7 @@ export function BattlePage({
         <div className="stage-mon stage-mon-player">
           <div className="mon-aura aura-player"></div>
           <img
-            src={getPokemonImage(playerMember.species, "full")}
+            src={getPokemonSprite(playerMember.species, "back")}
             alt={playerMember.species}
             onError={(e) => ((e.target as HTMLImageElement).style.visibility = "hidden")}
           />

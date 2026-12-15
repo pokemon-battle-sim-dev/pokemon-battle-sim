@@ -2,6 +2,7 @@
 frontend/public/pokemon/
 frontend/public/pokemon_thumbnails/
 frontend/public/pokemon_webp/
+frontend/public/pokemon_sprites/
 
 # Python
 __pycache__/
