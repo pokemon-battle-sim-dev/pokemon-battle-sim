@@ -38,7 +38,8 @@ CONDA_ENV = "pokemon-battle"
 POKEAPI_DIR = os.path.normpath(os.path.join(ROOT, "..", "pokeapi"))
 
 SERVICES = {
-    "pokeapi": {"url": "http://localhost/api/v2/pokemon?limit=1", "port": 80},
+    # 末尾带 "/" 直接命中 Django 路由，避免 APPEND_SLASH 触发一次 301 重定向。
+    "pokeapi": {"url": "http://localhost/api/v2/pokemon/?limit=1", "port": 80},
     "fastapi": {"url": "http://127.0.0.1:8001/health", "port": 8001},
     "streamlit": {"url": "http://localhost:8501/_stcore/health", "port": 8501},
     "react": {"url": "http://localhost:5173/", "port": 5173},
@@ -149,14 +150,27 @@ def ensure_pokeapi() -> bool:
         log("未找到 PokéAPI 的 docker-compose.yml（预期在 ../pokeapi），跳过 PokéAPI 启动")
         return False
     log("PokéAPI 未运行，启动 docker compose…")
-    subprocess.run(["docker", "compose", "up", "-d"], cwd=POKEAPI_DIR)
+    result = subprocess.run(
+        ["docker", "compose", "up", "-d"],
+        cwd=POKEAPI_DIR, capture_output=True, text=True,
+    )
+    if result.returncode != 0:
+        detail = (result.stderr or result.stdout or "").strip()
+        log(f"✗ docker compose 启动失败（exit={result.returncode}）。"
+            f"请确认 Docker Desktop 已启动且能正常运行。")
+        if detail:
+            log(f"  详情：{detail[:400]}")
+        log("  PokéAPI 不可用，后端将无法加载宝可梦/招式数据。")
+        return False
     log("等待 PokéAPI 就绪（首次启动可能较慢）…")
     for _ in range(90):
         if http_ok(SERVICES["pokeapi"]["url"], timeout=3):
             log("PokéAPI 就绪")
             return True
         time.sleep(2)
-    log("PokéAPI 启动超时，请查看 docker compose 日志")
+    log("PokéAPI 启动超时。请排查：")
+    log(f"  1) docker compose -f \"{compose}\" ps 是否全部 healthy")
+    log(f"  2) docker compose -f \"{compose}\" logs --tail 50")
     return False
 
 
