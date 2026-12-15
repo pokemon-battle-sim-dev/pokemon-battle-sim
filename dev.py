@@ -162,15 +162,25 @@ def ensure_pokeapi() -> bool:
             log(f"  详情：{detail[:400]}")
         log("  PokéAPI 不可用，后端将无法加载宝可梦/招式数据。")
         return False
-    log("等待 PokéAPI 就绪（首次启动可能较慢）…")
-    for _ in range(90):
+    # gunicorn（app 容器）冷启动需 20~50 秒才 ready，期间 nginx 返回 502。
+    # 用 1.5s 节奏探测，并每隔几秒打印进度，避免看起来像"卡死"。
+    log("等待 PokéAPI 就绪（gunicorn 冷启动可能需 20~50 秒）…")
+    start = time.time()
+    deadline = start + 90
+    next_note = 10  # 首个进度提示在 ~10s
+    while time.time() < deadline:
         if http_ok(SERVICES["pokeapi"]["url"], timeout=3):
-            log("PokéAPI 就绪")
+            log("✓ PokéAPI 就绪")
             return True
-        time.sleep(2)
-    log("PokéAPI 启动超时。请排查：")
+        elapsed = int(time.time() - start)
+        if elapsed >= next_note:
+            log(f"  …已等待 {elapsed} 秒（gunicorn worker 正在启动，属正常现象）")
+            next_note += 10
+        time.sleep(1.5)
+    log("✗ PokéAPI 90 秒仍未就绪。请排查：")
     log(f"  1) docker compose -f \"{compose}\" ps 是否全部 healthy")
     log(f"  2) docker compose -f \"{compose}\" logs --tail 50")
+    log("  3) 若确已就绪，可改用 --skip pokeapi 跳过本步骤")
     return False
 
 
