@@ -54,6 +54,13 @@ def log(msg: str) -> None:
     print(f"[{stamp}] {msg}", flush=True)
 
 
+def echo(*args, **kwargs) -> None:
+    """Print a line with no timestamp. Always flushed so output is never stuck
+    in a buffer when stdout is a pipe (e.g. run from an IDE or a wrapped shell).
+    """
+    print(*args, flush=True, **kwargs)
+
+
 def find_env_python() -> str:
     """定位 conda 环境 ``pokemon-battle`` 的 Python 解释器。
 
@@ -215,9 +222,9 @@ def main() -> None:
     os.makedirs(LOGS_DIR, exist_ok=True)
 
     banner = "=" * 62
-    print(banner)
-    print("  Pokémon Battle Simulator — 一键启动")
-    print(banner)
+    echo(banner)
+    echo("  Pokémon Battle Simulator — 一键启动")
+    echo(banner)
 
     procs: dict = {}
     try:
@@ -239,11 +246,11 @@ def main() -> None:
             start_process(name, cmd, cwd, procs)
 
         if not procs:
-            print("没有需要启动的服务（可能都已运行或全部被跳过）。")
+            echo("没有需要启动的服务（可能都已运行或全部被跳过）。")
             return
 
         # 3) 健康检查
-        print("\n等待服务就绪…")
+        echo("\n等待服务就绪…")
         pending = dict(procs)
         deadline = time.time() + 60
         while pending and time.time() < deadline:
@@ -255,11 +262,14 @@ def main() -> None:
                 elif pending[name].poll() is not None:
                     log(f"✗ {name} 启动失败，日志尾部：\n{tail(os.path.join(LOGS_DIR, name + '.log'))}")
                     del pending[name]
+            # 所有仍在等待的进程都已退出（说明都启动失败了），不必空等到 60s。
+            if pending and all(p.poll() is not None for p in pending.values()):
+                break
 
         # 4) 汇总
-        print("\n" + banner)
-        print("  服务地址")
-        print(banner)
+        echo("\n" + banner)
+        echo("  服务地址")
+        echo(banner)
         urls = [
             ("pokeapi", "PokéAPI", "http://localhost/api/v2"),
             ("fastapi", "FastAPI", "http://127.0.0.1:8001  (交互文档 /docs)"),
@@ -268,10 +278,10 @@ def main() -> None:
         ]
         for key, label, u in urls:
             mark = "✓" if http_ok(SERVICES[key]["url"], timeout=2) else "·"
-            print(f"  {mark} {label:<10} {u}")
-        print(banner)
-        print("  日志目录: logs/   按 Ctrl+C 停止所有服务")
-        print(banner)
+            echo(f"  {mark} {label:<10} {u}")
+        echo(banner)
+        echo("  日志目录: logs/   按 Ctrl+C 停止所有服务")
+        echo(banner)
 
         # 5) 前台等待，Ctrl+C 关闭
         while True:
