@@ -46,9 +46,8 @@ Thumbs.db
 # Screenshots
 screenshots/
 
-# Docs
-docs/
-ARCHITECTURE.md
+# Docs (only legacy course audit/design notes are excluded; published docs are tracked)
+/docs/phase*.md
 
 # Monolith deployment build artifacts (generated, not committed)
 deploy/monolith/pokemon_data.sql.gz

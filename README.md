@@ -1,5 +1,9 @@
 # Pokémon Battle Simulator
 
+[![CI](https://github.com/pokemon-battle-sim-dev/pokemon-battle-sim/actions/workflows/ci.yml/badge.svg)](https://github.com/pokemon-battle-sim-dev/pokemon-battle-sim/actions/workflows/ci.yml)
+[![Docker Build](https://github.com/pokemon-battle-sim-dev/pokemon-battle-sim/actions/workflows/docker.yml/badge.svg)](https://github.com/pokemon-battle-sim-dev/pokemon-battle-sim/actions/workflows/docker.yml)
+[![License: Apache-2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](https://opensource.org/licenses/Apache-2.0)
+
 A single-player Pokémon battle simulator built with **Python** (FastAPI + Streamlit), a **React** frontend, and a locally deployed **PokéAPI**.
 
 ---
@@ -19,6 +23,10 @@ A single-player Pokémon battle simulator built with **Python** (FastAPI + Strea
 11. [Deployment (Docker Compose)](#deployment-docker-compose)
 12. [Running the Tests](#running-the-tests)
 13. [References](#references)
+14. [Documentation](#documentation)
+15. [Roadmap & Known Limitations](#roadmap--known-limitations)
+16. [Contributing](#contributing)
+17. [License & Credits](#license--credits)
 
 ---
 
@@ -32,10 +40,11 @@ The project has two user interfaces over a shared battle engine: the original **
 
 The fetch pool defaults to 24 workers and can be adjusted with `POKEAPI_FETCH_WORKERS` (1–32).
 
-Companion documents: [`ARCHITECTURE.md`](./ARCHITECTURE.md) explains how the
+Companion documents: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) explains how the
 project is structured and how the layers communicate, while
-[`DEPLOYMENT.md`](./DEPLOYMENT.md) is a step-by-step guide for deploying the
-packaged single-image build on a fresh machine.
+[`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md) is a step-by-step guide for deploying the
+packaged single-image build on a fresh machine. See the
+[documentation index](#documentation) for the full set.
 
 ---
 
@@ -51,7 +60,7 @@ The project grew in stages, from a single-player prototype into a containerised 
 | **web client** | A React + TypeScript single-page app and a FastAPI backend. The engine was extracted into a UI-agnostic session layer (`src/session/`) so the Streamlit and React frontends share the same battle core. |
 | **containerised deployment** | A one-command `docker-compose.yml` running six services (Postgres, Redis, PokéAPI, FastAPI, nginx-served React, and the legacy Streamlit UI), needing only Docker on the host. |
 | **public sharing & performance** | Cloudflare Tunnel for no-domain public URLs, nginx immutable caching, frontend image preloading, and WebP conversion that cut the sprite payload from ~20.9 MB to ~3.1 MB. |
-| **single-image distribution** | A monolithic Docker image (`deploy/monolith/`) bundling every service with the game data baked in, distributed as a single `.tar` archive for a one-command deployment on a fresh machine (see [`DEPLOYMENT.md`](./DEPLOYMENT.md)). |
+| **single-image distribution** | A monolithic Docker image (`deploy/monolith/`) bundling every service with the game data baked in, distributed as a single `.tar` archive for a one-command deployment on a fresh machine (see [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md)). |
 | **i18n (bilingual UI)** | Chinese/English UI switching (default English) via a top-right language toggle. The React frontend localizes labels, types, statuses, stats, weather and terrain with `react-i18next`, and the backend threads a `lang` parameter through the session layer to localize battle meta-text and move-recommendation reasons. Pokémon / move / ability data names deliberately stay in English. |
 | **team analysis & scoring** | A type-coverage engine (ported from pokemonbuilder.app) that computes a 0–100 team score from offensive coverage, shared weaknesses and resistances, with a grade badge, an 18-type coverage grid, shared-weakness / resist chips, and species recommendations that show exactly how much score each suggested Pokémon would add. |
 | **theming** | Four selectable themes (naval / classic / light / ocean / meadow) applied via CSS custom properties with `data-theme`, persisted to `localStorage`, with the "naval" deep-sea palette as the default. |
@@ -142,9 +151,7 @@ pokemon-battle-sim/
 ├── dev.py                     # One-command launcher (PokéAPI + FastAPI + Streamlit + React)
 ├── requirements.txt           # pip dependencies
 ├── environment.yml            # conda environment definition
-├── ARCHITECTURE.md            # Project architecture: layering, wiring, data flow, design principles
-├── DEPLOYMENT.md              # Guide for the packaged single-image build
-├── CODE_STATS.md              # Code-metrics report (SCC: per-language / per-module LOC)
+├── docs/                      # ARCHITECTURE / DEVELOPMENT / DEPLOYMENT / GAME_MECHANICS / AI_USAGE / CODE_STATS
 ├── docker-compose.yml         # One-command containerised deployment (db/cache/pokeapi/backend/frontend/streamlit)
 ├── backend/Dockerfile         # FastAPI + Streamlit backend image
 ├── frontend/Dockerfile        # React build + nginx image
@@ -205,9 +212,12 @@ pokemon-battle-sim/
 | `app.py` | Streamlit entry point and screen routing |
 | `dev.py` | One-command launcher for all services |
 | `requirements.txt` / `environment.yml` | Python / conda dependencies |
-| `ARCHITECTURE.md` | Project architecture: layering, component wiring, data flow, design principles |
-| `DEPLOYMENT.md` | Guide for the packaged single-image build |
-| `CODE_STATS.md` | Code-metrics report (SCC counts: per-language / per-module LOC) |
+| `docs/ARCHITECTURE.md` | Project architecture: layering, component wiring, data flow, design principles |
+| `docs/DEPLOYMENT.md` | Guide for the packaged single-image build |
+| `docs/CODE_STATS.md` | Code-metrics report (SCC counts: per-language / per-module LOC) |
+| `docs/DEVELOPMENT.md` | Contributor development guide (setup, commands, testing) |
+| `docs/GAME_MECHANICS.md` | Battle rules & coverage model |
+| `docs/AI_USAGE.md` | AI-assisted development disclosure |
 | `docker-compose.yml` | One-command containerised deployment (6 services) |
 | `backend/Dockerfile` | Backend image (FastAPI + Streamlit, single worker) |
 | `frontend/Dockerfile` | Frontend image (React build served by nginx) |
@@ -240,7 +250,7 @@ pokemon-battle-sim/
 
 ## Code Metrics
 
-Code volume is measured with [SCC (Sloc Cloc and Code)](https://github.com/boyter/scc). The full **v1.0** breakdown (per language and per module) lives in [`CODE_STATS.md`](CODE_STATS.md).
+Code volume is measured with [SCC (Sloc Cloc and Code)](https://github.com/boyter/scc). The full **v1.0** breakdown (per language and per module) lives in [`docs/CODE_STATS.md`](docs/CODE_STATS.md).
 
 **Install** (optional — a Windows binary is already vendored at `.tools/scc.exe`, which is git-ignored):
 
@@ -448,7 +458,7 @@ on the host — no conda environment or Node.js.
 > **Single-image distribution.** For a turnkey, one-container build that bundles
 > the database, cache, PokéAPI, backend and frontend into a single image with the
 > game data baked in (so the target machine needs no PokéAPI import and no
-> Streamlit), see [`DEPLOYMENT.md`](./DEPLOYMENT.md) and the build files under
+> Streamlit), see [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md) and the build files under
 > `deploy/monolith/`. This is the recommended way to distribute the game as a
 > single `docker load` + `docker run`.
 
@@ -521,7 +531,7 @@ so switching back and forth is always safe.
 
 ### Sharing publicly (Cloudflare Tunnel)
 
-To let classmates or the examiner open the game from any network — no public IP,
+To let other players open the game from any network — no public IP,
 no router port-forwarding — use
 [Cloudflare Tunnel](https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/).
 
@@ -590,6 +600,52 @@ This project implements its own battle system for a single-player Pokémon Battl
 
 ---
 
-## License
+## Documentation
+
+| Document | Contents |
+|---|---|
+| [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) | Layering, module responsibilities, Import/Runtime/Data relationships, known issues |
+| [`docs/DEVELOPMENT.md`](docs/DEVELOPMENT.md) | Contributor setup, dev launcher, running services, testing |
+| [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md) | Monolith image, GHCR, Docker Compose, Cloudflare Tunnel |
+| [`docs/GAME_MECHANICS.md`](docs/GAME_MECHANICS.md) | Battle rules and the coverage model (catalog / implementation / test / limitations) |
+| [`docs/AI_USAGE.md`](docs/AI_USAGE.md) | AI-assisted development disclosure |
+| [`docs/CODE_STATS.md`](docs/CODE_STATS.md) | Code-metrics report (SCC) |
+
+---
+
+## Roadmap & known limitations
+
+The simulator reproduces Gen 1–5 mechanics with the Gen 5+ damage formula and an
+18-type chart. **937 moves** are catalogued and each resolves to a real,
+observable effect. A further **64 moves** implement condition-dependent logic
+(ability / held-item / field interactions) whose branches are *not yet covered by
+dedicated tests* — see
+[`docs/GAME_MECHANICS.md`](docs/GAME_MECHANICS.md#10-test-coverage--known-limitations)
+for the full list and the precise meaning of "coverage".
+
+Planned directions are recorded as known issues in
+[`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md#11-known-issues--refactoring-directions).
+
+---
+
+## Contributing
+
+Contributions are welcome. See [`CONTRIBUTING.md`](CONTRIBUTING.md) for the
+development workflow and [`CODE_OF_CONDUCT.md`](CODE_OF_CONDUCT.md) for community
+guidelines. Please report security issues privately — see
+[`SECURITY.md`](SECURITY.md).
+
+---
+
+## License & credits
 
 This project is licensed under the [Apache License 2.0](./LICENSE).
+
+Originally created by **Yichen Wu**.
+
+Pokémon and Pokémon character names are trademarks of Nintendo. This is an
+unofficial, non-commercial fan project and is **not affiliated with, endorsed,
+or sponsored by Nintendo, Creatures Inc., GAME FREAK inc., or The Pokémon
+Company**. Game data (Pokémon names, moves, stats) is sourced from the community
+[PokéAPI](https://pokeapi.co/). Third-party attribution is collected in
+[`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md).
