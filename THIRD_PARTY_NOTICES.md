@@ -25,11 +25,15 @@ attribution and are subject to their own licenses:
 
 ## Type-coverage engine
 
-`frontend/src/utils/typeCoverage.ts` is ported from the open-source reference
-project [pokemonbuilder.app](https://github.com/ensinho/pokemonTeamBuilder)
-(team by Ensinho). The upstream repository's current licensing terms must be
-confirmed before redistribution; the original source and attribution are
-preserved in the file header.
+`frontend/src/utils/typeCoverage.ts` implements team type-coverage scoring
+(offensive coverage, shared weaknesses, and defensive resistances combined into
+a 0–100 score with a grade, coverage grid, and species recommendations). The
+scoring behaviour — the formula, weights, and threat-priority ordering — was
+derived from the approach of
+[pokemonbuilder.app](https://github.com/ensinho/pokemonTeamBuilder) (team by
+Ensinho) so that results are comparable, but the code is an original,
+independently written implementation; no source from that project is
+distributed.
 
 ## Python dependencies
 
