@@ -33,15 +33,48 @@ installed correctly.
 
 ## 2. Obtain the image archive
 
-Obtain the image archive from the project owner (via a USB drive, cloud storage,
-or a shared file):
+Versioned, ready-to-run image archives are published automatically to the
+GitHub Releases page:
+
+<https://github.com/pokemon-battle-sim-dev/pokemon-battle-sim/releases>
+
+For a release `v1.0.0`, download the archive:
 
 ```
-pokemon-battle-sim-stable.tar   (approximately 130 MB)
+pokemon-battle-sim-v1.0.0-linux-amd64.tar
 ```
 
-Place the archive in a convenient location (for example, the desktop) and note
-its path.
+together with its checksum file:
+
+```
+pokemon-battle-sim-v1.0.0-linux-amd64.tar.sha256
+```
+
+Place both files in the same directory.
+
+> **If the archive is large:** GitHub limits a single release attachment to
+> 2 GiB. If the uncompressed image exceeds that limit, the release instead
+> contains a gzip-compressed `pokemon-battle-sim-v1.0.0-linux-amd64.tar.gz`
+> plus a matching `.sha256`. `docker load` accepts the compressed archive
+> directly, so the load command below is unchanged.
+>
+> **Platform:** images are currently built for **linux/amd64** only.
+
+### 2.1 Verify the checksum
+
+Before loading, confirm the download is intact. On Linux or macOS:
+
+```bash
+sha256sum -c pokemon-battle-sim-v1.0.0-linux-amd64.tar.sha256
+```
+
+On Windows (PowerShell):
+
+```powershell
+Get-FileHash .\pokemon-battle-sim-v1.0.0-linux-amd64.tar -Algorithm SHA256
+```
+
+Compare the printed hash with the value inside the `.sha256` file.
 
 ---
 
@@ -51,17 +84,33 @@ Open a terminal (on Windows use `cmd` or PowerShell; on macOS use Terminal) and
 run:
 
 ```bash
-# 1) Import the image (replace the path with the actual location of the archive)
-docker load -i <path-to>/pokemon-battle-sim-stable.tar
+# 1) Import the image (replace the filename/path with the downloaded archive)
+docker load -i pokemon-battle-sim-v1.0.0-linux-amd64.tar
 
 # 2) Start the application (the first start initialises the database and takes
 #    1–2 minutes)
-docker run -d --name pokemon -p 80:80 pokemon-battle-sim:stable
+docker run -d --name pokemon -p 80:80 \
+  ghcr.io/pokemon-battle-sim-dev/pokemon-battle-sim:v1.0.0
 ```
 
 If port 80 is already in use on the host, map a different host port instead —
 for example `-p 8080:80` — and access the application at
 `http://localhost:8080`.
+
+### 3.1 Alternative: pull directly from GHCR
+
+Instead of downloading the archive, pull the versioned image straight from the
+GitHub Container Registry (the package must be public for anonymous pulls):
+
+```bash
+docker pull ghcr.io/pokemon-battle-sim-dev/pokemon-battle-sim:v1.0.0
+docker run -d --name pokemon -p 80:80 \
+  ghcr.io/pokemon-battle-sim-dev/pokemon-battle-sim:v1.0.0
+```
+
+The `latest` tag always points to the newest **stable** release. Pre-release
+versions (for example `v2.0.0-rc.1`) are published under their own version tag
+only and never update `latest`.
 
 ---
 
@@ -165,6 +214,24 @@ container is removed, re-running `docker run` re-imports the data automatically
 
 ## 8. System requirements
 
-- Image archive: approximately 130 MB.
+- Image archive: roughly 1 GB or more (it bundles a full PostgreSQL database
+  with the PokéAPI data store); ensure several GB of free disk space.
 - Memory at runtime: approximately 0.8–1 GB (a machine with 4 GB of RAM is
   sufficient).
+
+---
+
+## 9. Build reproducibility and platform notes
+
+The monolith image is rebuilt and published automatically by the
+`Publish Monolith Release` workflow whenever a version tag such as `v1.0.0` is
+pushed. Two caveats:
+
+- **Reproducibility is not byte-for-byte.** The pinned database snapshot makes
+  the *data* reproducible, but the Dockerfile still references floating base
+  image tags (`node:20-alpine`, `pokeapi/pokeapi:master`) and does not pin the
+  Python dependency versions, so two builds of the same tag may differ. Fully
+  reproducible builds would require pinning base-image digests
+  (`...@sha256:...`) and locking Python dependencies.
+- **Platform:** images are built for `linux/amd64` only. ARM64 (for example,
+  Apple Silicon running natively) is not yet supported.
