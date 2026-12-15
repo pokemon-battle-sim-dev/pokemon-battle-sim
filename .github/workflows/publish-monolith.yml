@@ -1,0 +1,322 @@
+name: Publish Monolith Release
+
+# Triggered ONLY by software version tags (e.g. v1.0.0, v2.0.0-rc.1).
+# Never on pull_request, never on ordinary pushes to main, and never on the
+# data snapshot tag `pokemon-data-v1` (which does not match `v*`).
+on:
+  push:
+    tags:
+      - "v*"
+
+# Serialize release runs so concurrent releases cannot race on the mutable
+# `latest` tag. `queue: max` queues later runs instead of cancelling them.
+concurrency:
+  group: monolith-release-${{ github.repository }}
+  queue: max
+
+env:
+  DATA_RELEASE: pokemon-data-v1
+  IMAGE: ghcr.io/${{ github.repository }}
+  TAG: ${{ github.ref_name }}
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+
+    # Minimum job-level permissions. The repository inherits the organization's
+    # read-only default GITHUB_TOKEN; these are the only elevated scopes this
+    # job requests — contents:write for GitHub Releases/asset uploads and
+    # packages:write for GHCR image publishing. No PAT is used.
+    permissions:
+      contents: write
+      packages: write
+
+    steps:
+      - name: Checkout tagged source
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          fetch-depth: 0   # full history for tag-ancestry validation
+
+      - name: Validate and classify SemVer
+        run: |
+          python3 - "$TAG" <<'PY'
+          import os, re, sys
+          tag = sys.argv[1]
+          # semver 2.0.0 WITHOUT build metadata (+suffix) and WITHOUT leading
+          # zeros, validated via Python re.fullmatch (not grep -E, which lacks
+          # non-capturing group support).
+          pattern = re.compile(
+              r"^v(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)"
+              r"(?:-((?:0|[1-9]\d*|\d*[A-Za-z-][0-9A-Za-z-]*)"
+              r"(?:\.(?:0|[1-9]\d*|\d*[A-Za-z-][0-9A-Za-z-]*))*))?$"
+          )
+          if pattern.fullmatch(tag) is None:
+              print(f"::error:: invalid semver tag: {tag}")
+              sys.exit(1)
+          version = tag[1:]
+          core = version.split("-")[0]
+          is_prerelease = "-" in version
+          with open(os.environ["GITHUB_ENV"], "a") as f:
+              f.write(f"VERSION={version}\n")
+              f.write(f"CORE={core}\n")
+              f.write(f"IS_PRERELEASE={'true' if is_prerelease else 'false'}\n")
+          print(f"validated {tag}: version={version} core={core} prerelease={is_prerelease}")
+          PY
+
+      - name: Validate tag is merged into main
+        run: |
+          git fetch origin main
+          if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
+            echo "::error:: tag $TAG points to a commit not merged into main"
+            exit 1
+          fi
+          echo "tag $TAG is an ancestor of main"
+
+      - name: Log in to GHCR
+        run: |
+          echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+
+      - name: Check for existing version image
+        id: version_check
+        run: |
+          OUT="$(docker manifest inspect "$IMAGE:$TAG" 2>&1)"; RC=$?
+          if [ "$RC" -eq 0 ]; then
+            echo "EXISTS=true" >> "$GITHUB_OUTPUT"
+            echo "version image already exists; will verify labels"
+          elif printf '%s' "$OUT" | grep -qiE 'no such manifest|manifest unknown|not found|does not exist|404'; then
+            echo "EXISTS=false" >> "$GITHUB_OUTPUT"
+            echo "version image does not exist; will build"
+          else
+            echo "::error:: cannot determine version-image status (fail-closed): $OUT"
+            exit 1
+          fi
+
+      - name: Reuse existing version image
+        if: steps.version_check.outputs.EXISTS == 'true'
+        run: |
+          docker pull "$IMAGE:$TAG"
+          REV="$(docker image inspect "$IMAGE:$TAG" --format '{{index .Config.Labels "org.opencontainers.image.revision"}}')"
+          DR="$(docker image inspect "$IMAGE:$TAG" --format '{{index .Config.Labels "org.pokemon-battle-sim.data-release"}}')"
+          if [ "$REV" != "$GITHUB_SHA" ] || [ "$DR" != "$DATA_RELEASE" ]; then
+            echo "::error:: existing image labels mismatch (revision=$REV data-release=$DR); manual handling required"
+            exit 1
+          fi
+          echo "reusing immutable version image $IMAGE:$TAG"
+
+      - name: Download database snapshot
+        if: steps.version_check.outputs.EXISTS == 'false'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download "$DATA_RELEASE" \
+            --pattern pokemon_data.sql.gz \
+            --dir deploy/monolith \
+            --repo "$GITHUB_REPOSITORY"
+
+      - name: Verify database snapshot integrity
+        if: steps.version_check.outputs.EXISTS == 'false'
+        run: |
+          cd deploy/monolith
+          if [ ! -s pokemon_data.sql.gz ]; then
+            echo "::error:: downloaded snapshot is missing or empty"; exit 1
+          fi
+          EXPECTED="$(tr -d '[:space:]' < pokemon_data.sha256)"
+          ACTUAL="$(sha256sum pokemon_data.sql.gz | awk '{print $1}')"
+          if [ "$EXPECTED" != "$ACTUAL" ]; then
+            echo "::error:: snapshot SHA256 mismatch (expected $EXPECTED, got $ACTUAL)"
+            exit 1
+          fi
+          echo "snapshot SHA256 OK: $ACTUAL"
+          gzip -t pokemon_data.sql.gz
+          echo "snapshot gzip integrity OK"
+
+      - name: Build monolith image
+        if: steps.version_check.outputs.EXISTS == 'false'
+        run: |
+          docker build \
+            -f deploy/monolith/Dockerfile \
+            -t "$IMAGE:$TAG" \
+            --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
+            --label "org.opencontainers.image.version=$VERSION" \
+            --label "org.opencontainers.image.revision=$GITHUB_SHA" \
+            --label "org.opencontainers.image.created=$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+            --label "org.pokemon-battle-sim.data-release=$DATA_RELEASE" \
+            .
+
+      - name: Runtime smoke test
+        if: steps.version_check.outputs.EXISTS == 'false'
+        run: |
+          set -euo pipefail
+          CONTAINER="monolith-smoke-$GITHUB_RUN_ID"
+          cleanup() {
+            docker logs "$CONTAINER" >&2 2>/dev/null || true
+            docker rm -f "$CONTAINER" >/dev/null 2>&1 || true
+          }
+          trap cleanup EXIT
+
+          docker run -d --name "$CONTAINER" -p 127.0.0.1::80 "$IMAGE:$TAG"
+          HOST_PORT="$(docker port "$CONTAINER" 80 | head -1 | sed 's/.*://')"
+
+          check_nginx()   { curl -fsS "http://127.0.0.1:$HOST_PORT/" >/dev/null 2>&1; }
+          check_health()  { docker exec "$CONTAINER" wget -q -O - http://127.0.0.1:8001/health 2>/dev/null | grep -q '"ok"'; }
+          check_pokeapi() { docker exec "$CONTAINER" wget -q -O - http://127.0.0.1:8000/api/v2/pokemon/bulbasaur/ 2>/dev/null | grep -q bulbasaur; }
+
+          deadline=$(( $(date +%s) + 300 ))
+          for check in check_nginx check_health check_pokeapi; do
+            until "$check"; do
+              if [ "$(date +%s)" -ge "$deadline" ]; then
+                echo "::error:: smoke test timed out on $check"
+                docker logs "$CONTAINER" >&2 || true
+                exit 1
+              fi
+              sleep 5
+            done
+            echo "$check: OK"
+          done
+          echo "smoke test passed (nginx, FastAPI, PokéAPI)"
+
+      - name: Push versioned image to GHCR
+        run: |
+          docker push "$IMAGE:$TAG"
+
+      - name: Export portable image archive
+        run: |
+          TAR="pokemon-battle-sim-${TAG}-linux-amd64.tar"
+          docker save "$IMAGE:$TAG" -o "$TAR"
+          size="$(stat -c%s "$TAR")"
+          echo "raw archive size: $size bytes"
+          if [ "$size" -ge 2147483648 ]; then
+            echo "raw archive >= 2 GiB; compressing with gzip"
+            gzip -k "$TAR"
+            TAR_FILE="${TAR}.gz"
+            gzsize="$(stat -c%s "$TAR_FILE")"
+            echo "compressed size: $gzsize bytes"
+            if [ "$gzsize" -ge 2147483648 ]; then
+              echo "::error:: compressed archive still >= 2 GiB ($gzsize bytes); aborting before publish"
+              exit 1
+            fi
+            rm -f "$TAR"
+          else
+            TAR_FILE="$TAR"
+          fi
+          sha256sum "$TAR_FILE" > "${TAR_FILE}.sha256"
+          echo "TAR_FILE=$TAR_FILE" >> "$GITHUB_ENV"
+          echo "TAR_SHA=${TAR_FILE}.sha256" >> "$GITHUB_ENV"
+          echo "archive ready: $TAR_FILE"
+
+      - name: Prepare release (draft)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "release exists; correcting prerelease status"
+            if [ "$IS_PRERELEASE" = "true" ]; then
+              gh release edit "$TAG" --prerelease
+            else
+              gh release edit "$TAG" --prerelease=false
+            fi
+          else
+            args=(--generate-notes --draft)
+            if [ "$IS_PRERELEASE" = "true" ]; then args+=(--prerelease); fi
+            gh release create "$TAG" "${args[@]}"
+          fi
+
+      - name: Upload release assets (idempotent)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          REL="$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$TAG")"
+
+          upload_if_needed() {
+            local f="$1" name local_digest remote_digest dl
+            name="$(basename "$f")"
+            local_digest="$(sha256sum "$f" | awk '{print $1}')"
+
+            # Does this asset already exist on the release?
+            if printf '%s' "$REL" | python3 -c "import sys,json; d=json.load(sys.stdin); print('\n'.join(a['name'] for a in d.get('assets',[])))" | grep -qxF "$name"; then
+              # Prefer the API `digest` field (sha256:<hex>) to compare SHA256.
+              remote_digest="$(printf '%s' "$REL" | python3 -c "import sys,json; d=json.load(sys.stdin); n=sys.argv[1]; a=[x for x in d.get('assets',[]) if x['name']==n]; print(a[0].get('digest','') if a else '')" "$name")"
+              remote_digest="${remote_digest#sha256:}"
+              if [ -n "$remote_digest" ]; then
+                if [ "$remote_digest" = "$local_digest" ]; then
+                  echo "asset $name exists, digest matches; skipping"
+                  return 0
+                fi
+                echo "::error:: asset $name exists but digest differs (remote=$remote_digest local=$local_digest); manual handling required"
+                exit 1
+              fi
+              # No digest on an older asset: download and compare (never assume).
+              mkdir -p /tmp/dl-verify
+              gh release download "$TAG" --pattern "$name" --dir /tmp/dl-verify --clobber
+              dl="$(sha256sum "/tmp/dl-verify/$name" | awk '{print $1}')"
+              if [ "$dl" = "$local_digest" ]; then
+                echo "asset $name exists and content matches; skipping"
+                return 0
+              fi
+              echo "::error:: asset $name exists but content differs; manual handling required"
+              exit 1
+            fi
+
+            echo "uploading asset $name"
+            gh release upload "$TAG" "$f"
+          }
+
+          upload_if_needed "$TAR_FILE"
+          upload_if_needed "$TAR_SHA"
+
+      - name: Verify assets and publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          NAMES="$(gh release view "$TAG" --json assets --jq '.assets[].name')"
+          for f in "$(basename "$TAR_FILE")" "$(basename "$TAR_SHA")"; do
+            printf '%s' "$NAMES" | grep -qxF "$f" || { echo "::error:: asset $f missing after upload"; exit 1; }
+          done
+          gh release edit "$TAG" --draft=false
+          echo "release $TAG published"
+
+      - name: Update latest tag (stable only, fail-closed)
+        if: env.IS_PRERELEASE == 'false'
+        run: |
+          # Fail closed: only treat as first publish when we positively confirm
+          # the remote `latest` does not exist. Network/auth/label-read failures
+          # abort instead of risking an overwrite.
+          OUT="$(docker manifest inspect "$IMAGE:latest" 2>&1)"; RC=$?
+          LATEST_EXISTS=false
+          if [ "$RC" -eq 0 ]; then
+            LATEST_EXISTS=true
+          elif ! printf '%s' "$OUT" | grep -qiE 'no such manifest|manifest unknown|not found|does not exist|404'; then
+            echo "::error:: cannot determine latest status (fail-closed): $OUT"
+            exit 1
+          fi
+
+          if [ "$LATEST_EXISTS" = "true" ]; then
+            docker pull "$IMAGE:latest"
+            CUR="$(docker image inspect "$IMAGE:latest" --format '{{index .Config.Labels "org.opencontainers.image.version"}}')"
+            if [ -z "$CUR" ]; then
+              echo "::error:: cannot read version label from latest (fail-closed)"
+              exit 1
+            fi
+            # Compare strict MAJOR.MINOR.PATCH; never move latest backwards.
+            if python3 - "$CORE" "$CUR" <<'PY'
+          import sys
+          def key(v):
+              return [int(x) for x in v.split(".")]
+          sys.exit(0 if key(sys.argv[1]) >= key(sys.argv[2]) else 1)
+          PY
+            then
+              SHOULD_PUSH=true
+            else
+              SHOULD_PUSH=false
+            fi
+            if [ "$SHOULD_PUSH" = "true" ]; then
+              docker push "$IMAGE:latest"
+              echo "latest updated to $CORE"
+            else
+              echo "::warning:: not updating latest ($CORE < existing $CUR)"
+            fi
+          else
+            docker push "$IMAGE:latest"
+            echo "first stable release; latest set to $CORE"
+          fi
