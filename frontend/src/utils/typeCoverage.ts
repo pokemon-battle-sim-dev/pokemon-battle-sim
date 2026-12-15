@@ -1,22 +1,18 @@
+// 队伍属性覆盖度评分引擎。
 //
-// Team type-coverage engine, ported faithfully from the open-source reference
-// project pokemonbuilder.app (github.com/ensinho/pokemonTeamBuilder) so the
-// score behaves identically for the same roster. Pure frontend: it consumes the
-// type chart already present in the Pokédex catalog and needs no backend.
-//
-// Reference mapping (our chart is `chart[attacking][defending]`, the reference
-// uses `chart[type].{damageTaken, damageDealt}` keyed by capitalized types):
-//   ref.chart[A].damageTaken[B]  ===  our chart[B][A]
-//   ref.chart[A].damageDealt[B]  ===  our chart[A][B]
+// 根据队伍的进攻覆盖、共享弱点与防御抵抗，给出一份 0–100 的综合评分、
+// 字母评级，以及 18 属性的覆盖分段与改进建议。纯前端：消费 Pokédex 目录里
+// 已有的属性相克表，不需要后端参与。
 
 import { ALL_TYPES } from "./format";
 import type { BuiltPokemon, PokemonProfile } from "../types";
 
+// 属性相克表：chart[attacking][defending] = 伤害倍率（缺失按 ×1）。
 type Chart = Record<string, Record<string, number>>;
 
-// Offensive-threat priority used to break ties when picking the most relevant
-// "unresisted" type for the insight list (copied verbatim from the reference).
-const UNRESISTED_PRIORITY = [
+// 当多个属性同为"未抵抗"时，用来决定优先展示哪个的固定顺序。
+// 顺序大致对应常见对战环境下的进攻威胁度（妖精/地面/冰…靠前）。
+const THREAT_ORDER = [
   "fairy", "ground", "ice", "fighting", "ghost", "dragon",
   "fire", "water", "electric", "rock", "dark", "steel",
   "flying", "psychic", "grass", "poison", "bug", "normal",
@@ -26,11 +22,11 @@ export type Grade = "building" | "weak" | "fair" | "solid" | "excellent";
 export type SegmentId = "resisted" | "neutral" | "unresisted" | "critical";
 
 export interface TeamAnalysis {
-  /** Defending types the team can hit for 2× (offensive coverage). */
+  /** 队伍能 2× 打击的防守属性（进攻覆盖）。 */
   strengths: Set<string>;
-  /** Shared weaknesses: attacking type -> number of members weak to it. */
+  /** 共享弱点：进攻属性 -> 受其克制的成员数。 */
   weaknesses: Record<string, number>;
-  /** Resist/immune coverage: attacking type -> number of members resisting it. */
+  /** 防御覆盖：进攻属性 -> 能抵抗或免疫它的成员数。 */
   defensiveCoverage: Record<string, number>;
 }
 
@@ -38,9 +34,9 @@ export interface SuggestedSpecies {
   name: string;
   id: number;
   types: string[];
-  /** Predicted score increase if added to the team. */
+  /** 加入队伍后预计提升的分数。 */
   gain: number;
-  /** Shared weaknesses this species patches. */
+  /** 该宝可梦能补上的共享弱点。 */
   patches: string[];
 }
 
@@ -59,148 +55,157 @@ export interface TeamCoverage {
   suggestions: SuggestedSpecies[];
 }
 
-interface TeamMemberLike {
+// 队伍成员的通用形状：这里只关心名字与属性。
+interface RosterEntry {
   pokemon: { name: string; types: string[] };
 }
 
-function defensiveMultiplier(chart: Chart, attacking: string, types: string[]): number {
-  let mult = 1;
-  for (const t of types) mult *= chart[attacking]?.[t] ?? 1;
-  return mult;
+// 计算某进攻属性对一个宝可梦（可能双属性）的防守倍率（各属性倍率相乘）。
+function defendingMultiplier(chart: Chart, attackType: string, defendingTypes: string[]): number {
+  return defendingTypes.reduce(
+    (acc, type) => acc * (chart[attackType]?.[type] ?? 1),
+    1,
+  );
 }
 
-export function analyzeTeam(team: TeamMemberLike[], chart: Chart): TeamAnalysis {
+// 汇总队伍的进攻覆盖、共享弱点与防御覆盖。
+export function analyzeTeam(team: RosterEntry[], chart: Chart): TeamAnalysis {
+  const strengths = new Set<string>();
   const weaknesses: Record<string, number> = {};
   const defensiveCoverage: Record<string, number> = {};
-  const strengths = new Set<string>();
 
-  // Offensive coverage: any member type that deals >1 into a defending type.
-  for (const entry of team) {
-    for (const type of entry.pokemon.types) {
-      const dealt = chart[type] ?? {};
-      for (const vs of ALL_TYPES) {
-        if ((dealt[vs] ?? 1) > 1) strengths.add(vs);
+  // 进攻覆盖：任一名成员的任一属性能 2× 某防守属性，即计入。
+  for (const { pokemon } of team) {
+    for (const attackType of pokemon.types) {
+      const row = chart[attackType] ?? {};
+      for (const defending of ALL_TYPES) {
+        if ((row[defending] ?? 1) > 1) strengths.add(defending);
       }
     }
   }
 
-  const size = team.length;
-  for (const attacking of ALL_TYPES) {
-    let weakCount = 0;
-    let resistanceCount = 0;
-    for (const entry of team) {
-      const mult = defensiveMultiplier(chart, attacking, entry.pokemon.types);
-      if (mult > 1) weakCount++;
-      else if (mult < 1) resistanceCount++;
+  const teamSize = team.length;
+  for (const attackType of ALL_TYPES) {
+    let weak = 0;
+    let resistant = 0;
+    for (const { pokemon } of team) {
+      const mult = defendingMultiplier(chart, attackType, pokemon.types);
+      if (mult > 1) weak++;
+      else if (mult < 1) resistant++;
     }
-    // Shared weakness: at least half the team is weak AND the weak outnumber
-    // the resisters (so a lone immunity is never swallowed by a weak member).
-    if (weakCount > 0 && weakCount * 2 >= size && weakCount > resistanceCount) {
-      weaknesses[attacking] = weakCount;
+
+    // 共享弱点：至少一半成员被克制，且被克制者多于抵抗者
+    // （避免"一个免疫就被一个弱点吞掉"的误判）。
+    if (weak > 0 && weak * 2 >= teamSize && weak > resistant) {
+      weaknesses[attackType] = weak;
     }
-    if (resistanceCount > 0) {
-      defensiveCoverage[attacking] = resistanceCount;
+    if (resistant > 0) {
+      defensiveCoverage[attackType] = resistant;
     }
   }
 
   return { strengths, weaknesses, defensiveCoverage };
 }
 
+// 由进攻覆盖数、防御抵抗数、共享弱点数综合出 0–100 分与字母评级。
 export function rateTeam(
   analysis: TeamAnalysis,
-  teamSize: number
+  teamSize: number,
 ): { score: number; grade: Grade } {
-  if (!teamSize) return { score: 0, grade: "building" };
+  if (teamSize === 0) return { score: 0, grade: "building" };
+
   const offense = analysis.strengths.size;
   const resist = Object.keys(analysis.defensiveCoverage).length;
   const weak = Object.keys(analysis.weaknesses).length;
-  const raw = 50 + offense * 2 + resist * 1.5 - weak * 7.5 + (teamSize >= 6 ? 5 : 0);
+
+  const raw =
+    50 + offense * 2 + resist * 1.5 - weak * 7.5 + (teamSize >= 6 ? 5 : 0);
   const score = Math.round(Math.max(5, Math.min(100, raw)));
-  let grade: Grade = "weak";
-  if (score >= 82) grade = "excellent";
-  else if (score >= 66) grade = "solid";
-  else if (score >= 44) grade = "fair";
-  return { score, grade };
+
+  if (score >= 82) return { score, grade: "excellent" };
+  if (score >= 66) return { score, grade: "solid" };
+  if (score >= 44) return { score, grade: "fair" };
+  return { score, grade: "weak" };
 }
 
-function buildCoverageInsight(analysis: TeamAnalysis, chart: Chart) {
+// 把队伍覆盖情况落到 18 个属性上，生成分段网格与若干洞察。
+function deriveInsights(analysis: TeamAnalysis, chart: Chart) {
   const { strengths, weaknesses, defensiveCoverage } = analysis;
 
   const grid: Record<string, SegmentId> = {};
-  let critical = 0;
-  let resisted = 0;
-  let neutral = 0;
-  let unresisted = 0;
-  const unresistedTypes: string[] = [];
+  const counts: Record<SegmentId, number> = {
+    resisted: 0,
+    neutral: 0,
+    unresisted: 0,
+    critical: 0,
+  };
+  const openTypes: string[] = [];
 
   for (const type of ALL_TYPES) {
     const isWeak = (weaknesses[type] ?? 0) > 0;
     const resistCount = defensiveCoverage[type] ?? 0;
-    const isStrongOff = strengths.has(type);
-    let seg: SegmentId;
-    if (isWeak) {
-      seg = "critical";
-      critical++;
-    } else if (resistCount > 0) {
-      seg = "resisted";
-      resisted++;
-    } else if (isStrongOff) {
-      seg = "neutral";
-      neutral++;
-    } else {
-      seg = "unresisted";
-      unresisted++;
-    }
-    grid[type] = seg;
-    if (resistCount === 0) unresistedTypes.push(type);
+    const isCoveredOffensively = strengths.has(type);
+
+    const segment: SegmentId = isWeak
+      ? "critical"
+      : resistCount > 0
+        ? "resisted"
+        : isCoveredOffensively
+          ? "neutral"
+          : "unresisted";
+
+    grid[type] = segment;
+    counts[segment]++;
+    if (resistCount === 0) openTypes.push(type);
   }
 
-  // 1. Most severe shared weakness.
-  const weakEntries = Object.entries(weaknesses)
-    .filter(([, c]) => c > 0)
+  // 1. 最严重的共享弱点（并列时按属性名字母序稳定排序）。
+  const weakList = Object.entries(weaknesses)
+    .filter(([, n]) => n > 0)
     .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
-  const topWeak: [string, number] | null = weakEntries[0] ?? null;
+  const topWeak = (weakList[0] as [string, number] | undefined) ?? null;
 
-  // 2. Most relevant unresisted type (prefer ones the team also can't hit back).
-  const topWeakType = topWeak?.[0] ?? null;
-  const unresistedPool = unresistedTypes
-    .filter((t) => t !== topWeakType)
+  // 2. 最该补的"未抵抗"属性：优先选队伍无法反打它的，再按威胁度顺序。
+  const worstWeakType = topWeak?.[0] ?? null;
+  const candidates = openTypes
+    .filter((t) => t !== worstWeakType)
     .sort((a, b) => {
-      const aUnc = strengths.has(a) ? 1 : 0;
-      const bUnc = strengths.has(b) ? 1 : 0;
-      if (aUnc !== bUnc) return aUnc - bUnc;
-      return UNRESISTED_PRIORITY.indexOf(a) - UNRESISTED_PRIORITY.indexOf(b);
+      const aUncovered = strengths.has(a) ? 1 : 0;
+      const bUncovered = strengths.has(b) ? 1 : 0;
+      if (aUncovered !== bUncovered) return aUncovered - bUncovered;
+      return THREAT_ORDER.indexOf(a) - THREAT_ORDER.indexOf(b);
     });
-  const topUnresisted = unresistedPool[0] ?? (!topWeak ? unresistedTypes[0] : null) ?? null;
+  const topUnresisted =
+    candidates[0] ?? (topWeak === null ? openTypes[0] : null) ?? null;
 
-  // 3. Best defensively covered type.
-  const resistEntries = Object.entries(defensiveCoverage)
-    .filter(([t, c]) => c > 0 && !weaknesses[t])
+  // 3. 防御覆盖最好的属性（优先排除本身是弱点的）。
+  const resistList = Object.entries(defensiveCoverage)
+    .filter(([t, n]) => n > 0 && !weaknesses[t])
     .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
-  const topResist: [string, number] | null =
-    resistEntries[0] ??
-    Object.entries(defensiveCoverage)
-      .filter(([, c]) => c > 0)
-      .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))[0] ??
+  const fallback = Object.entries(defensiveCoverage)
+    .filter(([, n]) => n > 0)
+    .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+  const topResist =
+    (resistList[0] as [string, number] | undefined) ??
+    (fallback[0] as [string, number] | undefined) ??
     null;
 
-  // 4. Recommended counter type to add next (scored across weaknesses,
-  // unresisted gaps and missing offensive coverage).
+  // 4. 推荐加入的反制属性：综合"能顶住当前弱点"、"能补未抵抗缺口"、"能补进攻覆盖"。
   let suggestedType: string | null = null;
   let bestScore = 0;
   for (const candidate of ALL_TYPES) {
     let score = 0;
-    for (const [wType, wCount] of weakEntries) {
-      const mult = chart[wType]?.[candidate] ?? 1; // candidate takes damage from wType
-      if (mult === 0) score += wCount * 5;
-      else if (mult < 1) score += wCount * 4;
-      else if (mult > 1) score -= wCount * 3;
+    for (const [weakType, weakCount] of weakList) {
+      const mult = chart[weakType]?.[candidate] ?? 1;
+      if (mult === 0) score += weakCount * 5;
+      else if (mult < 1) score += weakCount * 4;
+      else if (mult > 1) score -= weakCount * 3;
     }
-    for (const uType of unresistedTypes) {
-      if ((chart[uType]?.[candidate] ?? 1) < 1) score += 1.5;
+    for (const open of openTypes) {
+      if ((chart[open]?.[candidate] ?? 1) < 1) score += 1.5;
     }
-    for (const tType of ALL_TYPES) {
-      if (!strengths.has(tType) && (chart[candidate]?.[tType] ?? 1) > 1) score += 1;
+    for (const type of ALL_TYPES) {
+      if (!strengths.has(type) && (chart[candidate]?.[type] ?? 1) > 1) score += 1;
     }
     if (score > bestScore) {
       bestScore = score;
@@ -209,16 +214,11 @@ function buildCoverageInsight(analysis: TeamAnalysis, chart: Chart) {
   }
 
   return {
-    covered: resisted + neutral,
+    covered: counts.resisted + counts.neutral,
     total: ALL_TYPES.length,
-    segments: (
-      [
-        { id: "resisted" as const, count: resisted },
-        { id: "neutral" as const, count: neutral },
-        { id: "unresisted" as const, count: unresisted },
-        { id: "critical" as const, count: critical },
-      ]
-    ).filter((s) => s.count > 0),
+    segments: (["resisted", "neutral", "unresisted", "critical"] as const)
+      .map((id) => ({ id, count: counts[id] }))
+      .filter((s) => s.count > 0),
     grid,
     topWeak,
     topUnresisted,
@@ -227,39 +227,44 @@ function buildCoverageInsight(analysis: TeamAnalysis, chart: Chart) {
   };
 }
 
-function recommendSpecies(
-  team: TeamMemberLike[],
+// 从候选图鉴里挑出能提升团队分的宝可梦，按增益降序返回最多 5 个。
+function suggestAdditions(
+  team: RosterEntry[],
   chart: Chart,
   pokemonIndex: Record<string, PokemonProfile>,
   analysis: TeamAnalysis,
-  currentScore: number
+  currentScore: number,
 ): SuggestedSpecies[] {
-  const inTeam = new Set(team.map((e) => e.pokemon.name));
-  const weaknessTypes = Object.keys(analysis.weaknesses);
-  const results: SuggestedSpecies[] = [];
+  const alreadyPresent = new Set(team.map((e) => e.pokemon.name));
+  const weakTypes = Object.keys(analysis.weaknesses);
+  const ranked: SuggestedSpecies[] = [];
 
   for (const [name, profile] of Object.entries(pokemonIndex)) {
-    if (inTeam.has(name)) continue;
+    if (alreadyPresent.has(name)) continue;
     const types = profile.types ?? [];
-    if (!types.length) continue;
-    // Simulate adding this species and re-rate the team.
-    const entry: TeamMemberLike = { pokemon: { name, types } };
-    const next = analyzeTeam([...team, entry], chart);
-    const { score } = rateTeam(next, team.length + 1);
+    if (types.length === 0) continue;
+
+    const withExtra: RosterEntry = { pokemon: { name, types } };
+    const nextAnalysis = analyzeTeam([...team, withExtra], chart);
+    const { score } = rateTeam(nextAnalysis, team.length + 1);
     const gain = score - currentScore;
     if (gain <= 0) continue;
-    const patches = weaknessTypes.filter((w) => defensiveMultiplier(chart, w, types) < 1);
-    results.push({ name, id: profile.id, types, gain, patches });
+
+    const patches = weakTypes.filter(
+      (w) => defendingMultiplier(chart, w, types) < 1,
+    );
+    ranked.push({ name, id: profile.id, types, gain, patches });
   }
 
-  results.sort((a, b) => b.gain - a.gain || a.id - b.id);
-  return results.slice(0, 5);
+  ranked.sort((a, b) => b.gain - a.gain || a.id - b.id);
+  return ranked.slice(0, 5);
 }
 
+// 汇总接口：计算团队覆盖评分、评级、洞察与改进建议。
 export function computeTeamCoverage(
   team: { pokemon: BuiltPokemon }[],
   chart: Chart,
-  pokemonIndex?: Record<string, PokemonProfile>
+  pokemonIndex?: Record<string, PokemonProfile>,
 ): TeamCoverage {
   const analysis = analyzeTeam(team, chart);
   const { score, grade } = rateTeam(analysis, team.length);
@@ -281,10 +286,10 @@ export function computeTeamCoverage(
     };
   }
 
-  const insight = buildCoverageInsight(analysis, chart);
+  const insights = deriveInsights(analysis, chart);
   const suggestions = pokemonIndex
-    ? recommendSpecies(team, chart, pokemonIndex, analysis, score)
+    ? suggestAdditions(team, chart, pokemonIndex, analysis, score)
     : [];
 
-  return { analysis, score, grade, ...insight, suggestions };
+  return { analysis, score, grade, ...insights, suggestions };
 }
