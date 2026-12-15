@@ -66,3 +66,28 @@ def test_non_integer_after_sequence_is_rejected():
         f"/api/v1/battles/{battle_id}/events", params={"after_sequence": "abc"}
     )
     assert response.status_code == 422
+
+
+def test_events_include_full_presentation_snapshot():
+    """Every event must carry the volatile-status and substitute-HP snapshot keys.
+
+    These four keys are part of the frontend ``BattleEvent`` contract but were
+    previously dropped by the Pydantic ``response_model`` (``BattleEventResponse``
+    did not declare them), so the animated view lost its volatile-status and
+    substitute-HP snapshots. Values may be null / empty, but the keys must be
+    present on every event.
+    """
+    client = make_client()
+    battle_id = _create(client)
+    client.post(f"/api/v1/battles/{battle_id}/moves", json={"move_index": 0})
+
+    events = client.get(f"/api/v1/battles/{battle_id}/events").json()["events"]
+    assert len(events) > 0
+    for event in events:
+        for key in (
+            "volatile_status_player",
+            "volatile_status_opponent",
+            "substitute_hp_player",
+            "substitute_hp_opponent",
+        ):
+            assert key in event, f"event missing {key}"

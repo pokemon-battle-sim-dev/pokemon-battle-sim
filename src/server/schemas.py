@@ -139,6 +139,10 @@ class BattleEventResponse(BaseModel):
     stat_opponent: Optional[Dict[str, int]] = None
     status_player: Optional[str] = None
     status_opponent: Optional[str] = None
+    volatile_status_player: Optional[Dict[str, int]] = None
+    volatile_status_opponent: Optional[Dict[str, int]] = None
+    substitute_hp_player: Optional[int] = None
+    substitute_hp_opponent: Optional[int] = None
     sequence: int = 0
     turn: int = 0
 
