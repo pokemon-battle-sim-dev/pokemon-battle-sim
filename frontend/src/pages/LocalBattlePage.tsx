@@ -5,14 +5,38 @@
 // execution, state, and events can run client-side while the FastAPI backend
 // remains available for the full multiplayer/cloud path.
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { createBattleEngine } from "../battle/engine/battleEngine";
 import type { BattleSnapshot } from "../battle/runtime/contracts";
 import type { BattleEvent, TeamEntryInput } from "../types";
 import { getPokemonSprite } from "../utils/pokemonAssets";
+import { createLocalStore } from "../data/localStore";
+import { useTeamBuilder } from "../store/teamBuilder";
 
-// Demo team: two well-known species whose local sprites are guaranteed present.
-function makeDemoPokemon(
+// A small built-in opponent pool: local, versioned "essential data" so a local
+// battle can start offline without any backend build step.
+const OPPONENT_POOL = [
+  {
+    name: "charmander",
+    types: ["fire"],
+    stats: { hp: 160, attack: 100, defense: 90, sp_attack: 120, sp_defense: 100, speed: 130 },
+    moves: [
+      { name: "ember", power: 40, moveType: "fire", damageClass: "special" },
+      { name: "scratch", power: 40, moveType: "normal", damageClass: "physical" },
+    ],
+  },
+  {
+    name: "squirtle",
+    types: ["water"],
+    stats: { hp: 170, attack: 100, defense: 130, sp_attack: 100, sp_defense: 120, speed: 90 },
+    moves: [
+      { name: "water-gun", power: 40, moveType: "water", damageClass: "special" },
+      { name: "tackle", power: 40, moveType: "normal", damageClass: "physical" },
+    ],
+  },
+] as const;
+
+function makePokemon(
   name: string,
   types: string[],
   stats: Record<string, number>,
@@ -39,8 +63,8 @@ function makeDemoPokemon(
   };
 }
 
-function makeInitialSnapshot(): BattleSnapshot {
-  const pikachu = makeDemoPokemon(
+function makeInitialSnapshot(playerTeam: TeamEntryInput[] = []): BattleSnapshot {
+  const player = playerTeam[0] ?? makePokemon(
     "pikachu",
     ["electric"],
     { hp: 180, attack: 110, defense: 80, sp_attack: 100, sp_defense: 90, speed: 140 },
@@ -49,34 +73,29 @@ function makeInitialSnapshot(): BattleSnapshot {
       { name: "quick-attack", power: 40, moveType: "normal", damageClass: "physical" },
     ]
   );
-  const charmander = makeDemoPokemon(
-    "charmander",
-    ["fire"],
-    { hp: 160, attack: 100, defense: 90, sp_attack: 120, sp_defense: 100, speed: 130 },
-    [
-      { name: "ember", power: 40, moveType: "fire", damageClass: "special" },
-      { name: "scratch", power: 40, moveType: "normal", damageClass: "physical" },
-    ]
-  );
+  const opp = OPPONENT_POOL[0];
+  const opponent = makePokemon(opp.name, [...opp.types], { ...opp.stats }, [...opp.moves]);
   return {
-    battle_id: "local-demo",
+    battle_id: `local-${crypto.randomUUID()}`,
     status: "waiting_for_action",
     mode: "normal",
     turn_count: 0,
     winner: null,
     player_idx: 0,
     opponent_idx: 0,
-    player_team: [pikachu],
-    opponent_team: [charmander],
+    player_team: [player],
+    opponent_team: [opponent],
     events: [],
     last_sequence: -1,
   };
 }
 
 export function LocalBattlePage({ onExit }: { onExit: () => void }) {
+  const { team } = useTeamBuilder();
   const engine = useMemo(() => createBattleEngine(1234), []);
+  const store = useMemo(() => createLocalStore(), []);
   const [snapshot, setSnapshot] = useState<BattleSnapshot>(() => {
-    const snap = makeInitialSnapshot();
+    const snap = makeInitialSnapshot(team);
     engine.load(snap);
     return snap;
   });
@@ -84,8 +103,18 @@ export function LocalBattlePage({ onExit }: { onExit: () => void }) {
   const player = snapshot.player_team[0];
   const opponent = snapshot.opponent_team[0];
 
-  // Track HP via the events' snapshot is complex here; instead reflect the
-  // engine snapshot after each action (authoritative).
+  // Persist the battle result locally once a winner is decided.
+  useEffect(() => {
+    if (snapshot.winner) {
+      void store.saveResult({
+        endedAt: Date.now(),
+        winner: snapshot.winner,
+        turnCount: snapshot.turn_count,
+        snapshot,
+      });
+    }
+  }, [snapshot.winner, snapshot, store]);
+
   const act = (moveIndex: number) => {
     const events = engine.execute({ kind: "move", moveIndex });
     setSnapshot(engine.snapshot());
@@ -93,7 +122,7 @@ export function LocalBattlePage({ onExit }: { onExit: () => void }) {
   };
 
   const reset = () => {
-    const snap = makeInitialSnapshot();
+    const snap = makeInitialSnapshot(team);
     engine.load(snap);
     setSnapshot(snap);
   };
