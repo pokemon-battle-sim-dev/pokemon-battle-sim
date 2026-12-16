@@ -1,7 +1,9 @@
 import { useTranslation } from "react-i18next";
+import type { CSSProperties } from "react";
 import { useBattle } from "../hooks/useBattle";
 import { mergeActive } from "../utils/presentation";
 import { getPokemonSprite } from "../utils/pokemonAssets";
+import { typeColor } from "../utils/format";
 import { ActionSelector } from "../components/battle/ActionSelector";
 import { BattleEnvironment } from "../components/battle/BattleEnvironment";
 import { BattleHeader } from "../components/battle/BattleHeader";
@@ -28,6 +30,7 @@ export function BattlePage({
     loading,
     busy,
     error,
+    activeEvent,
     doMove,
     doSwitch,
     setMode,
@@ -57,6 +60,33 @@ export function BattlePage({
     ? mergeActive(state.player_active, state.player_team, presentation.player)
     : state.player_active;
 
+  // Drive sprite FX from the event currently being replayed.
+  const ev = activeEvent;
+  const evSeq = ev ? ev.sequence : null;
+  const hitOpponent = ev && ev.target === "opponent" && (ev.type === "damage" || ev.type === "status_damage");
+  const hitPlayer = ev && ev.target === "player" && (ev.type === "damage" || ev.type === "status_damage");
+  const faintOpponent = ev && ev.actor === "opponent" && ev.type === "faint";
+  const faintPlayer = ev && ev.actor === "player" && ev.type === "faint";
+  const switchInOpponent = !!ev && ev.type === "switch_in" && ev.actor === "opponent";
+  const switchInPlayer = !!ev && ev.type === "switch_in" && ev.actor === "player";
+  const shake = ev && (ev.type === "damage" || ev.type === "move_hit") ? evSeq : null;
+
+  // Attack FX: resolve the move's damage class + type to pick a physical lunge,
+  // a special energy blast, or a status wave, tinted by the move's type color.
+  const attackMove = ev && ev.type === "move_hit" && ev.move
+    ? (ev.actor === "player" ? playerMember : opponentMember).moves.find((m) => m.name === ev.move)
+    : null;
+  const attackClass = attackMove
+    ? attackMove.damage_class === "special"
+      ? "mon-attack-special"
+      : attackMove.damage_class === "status"
+        ? "mon-attack-status"
+        : "mon-attack"
+    : null;
+  const attackColor = attackMove ? typeColor(attackMove.move_type) : null;
+  const attackOpponent = !!ev && ev.actor === "opponent" && ev.type === "move_hit";
+  const attackPlayer = !!ev && ev.actor === "player" && ev.type === "move_hit";
+
   return (
     <div className="app" id="battle">
       <BattleHeader mode={state.mode} onModeChange={setMode} onExit={onExit} />
@@ -80,7 +110,11 @@ export function BattlePage({
       </div>
 
       {/* Arena pro */}
-      <section className="arena-pro" aria-label="Battlefield">
+      <section
+        className={`arena-pro${shake != null ? " arena-shaking" : ""}`}
+        aria-label="Battlefield"
+        key={shake ?? "arena"}
+      >
         <div className="arena-sky-glow glow-left"></div>
         <div className="arena-sky-glow glow-right"></div>
         <div className="arena-vignette"></div>
@@ -96,7 +130,11 @@ export function BattlePage({
         </div>
 
         {/* Enemy sprite + HUD */}
-        <div className="stage-mon stage-mon-enemy">
+        <div
+          className={`stage-mon stage-mon-enemy${opponentMember.fainted ? " fainted" : ""}${hitOpponent ? " mon-hit" : ""}${attackOpponent ? " " + (attackClass ?? "mon-attack") : ""}${faintOpponent ? " mon-faint" : ""}${switchInOpponent ? " mon-enter" : ""}`}
+          key={evSeq ?? "e"}
+          style={attackOpponent && attackColor ? ({ "--attack-color": attackColor } as CSSProperties) : undefined}
+        >
           <div className="mon-aura aura-enemy"></div>
           <img
             src={getPokemonSprite(opponentMember.species, "front")}
@@ -107,7 +145,11 @@ export function BattlePage({
         <PokemonBattleCard member={opponentMember} side="opponent" />
 
         {/* Player sprite + HUD */}
-        <div className="stage-mon stage-mon-player">
+        <div
+          className={`stage-mon stage-mon-player${playerMember.fainted ? " fainted" : ""}${hitPlayer ? " mon-hit" : ""}${attackPlayer ? " " + (attackClass ?? "mon-attack") : ""}${faintPlayer ? " mon-faint" : ""}${switchInPlayer ? " mon-enter" : ""}`}
+          key={evSeq ?? "p"}
+          style={attackPlayer && attackColor ? ({ "--attack-color": attackColor } as CSSProperties) : undefined}
+        >
           <div className="mon-aura aura-player"></div>
           <img
             src={getPokemonSprite(playerMember.species, "back")}

@@ -23,6 +23,7 @@ export interface BattleController {
   loading: boolean;
   busy: boolean; // action submission or playback in progress
   error: string | null;
+  activeEvent: BattleEvent | null; // event currently being replayed (drives FX)
   refresh: () => Promise<void>;
   doMove: (moveIndex: number) => Promise<void>;
   doSwitch: (targetIndex: number) => Promise<void>;
@@ -40,6 +41,8 @@ export function useBattle(battleId: string): BattleController {
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // The event currently being replayed (drives sprite hit/attack/faint FX).
+  const [activeEvent, setActiveEvent] = useState<BattleEvent | null>(null);
   const cursorRef = useRef(-1);
   const modeRef = useRef<"fast" | "normal">("normal");
   const queueRef = useRef<BattleEvent[]>([]);
@@ -105,6 +108,7 @@ export function useBattle(battleId: string): BattleController {
     const timer = setInterval(() => {
       const ev = queueRef.current.shift();
       if (ev) {
+        setActiveEvent(ev);
         setRecent((prev) => [...prev.slice(-11), ev]);
         setPresentation((prev) =>
           prev
@@ -118,6 +122,7 @@ export function useBattle(battleId: string): BattleController {
       if (!queueRef.current.length) {
         setPlaying(false);
         setBusy(false);
+        setActiveEvent(null);
         clearInterval(timer);
         // Align presentation with the authoritative end-of-turn state.
         void refresh();
@@ -215,6 +220,7 @@ export function useBattle(battleId: string): BattleController {
     loading,
     busy,
     error,
+    activeEvent,
     refresh,
     doMove,
     doSwitch,
