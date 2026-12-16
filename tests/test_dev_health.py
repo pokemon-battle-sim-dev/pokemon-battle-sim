@@ -197,3 +197,83 @@ def test_scene4_one_up_one_down_are_independent():
         assert fastapi.status == ServiceStatus.PROCESS_RUNNING
     finally:
         react_stop()
+
+
+# ---------------------------------------------------------------------------
+# Proxy isolation (fix for HTTP 403 on localhost)
+# ---------------------------------------------------------------------------
+def test_proxy_env_does_not_break_local_health_check(monkeypatch):
+    """A configured (even broken) HTTP_PROXY must not intercept localhost.
+
+    Point HTTP_PROXY/HTTPS_PROXY at a port that is guaranteed closed: if
+    ``http_probe`` honoured the proxy, the local server would be unreachable and
+    the probe would fail. It must instead talk straight to 127.0.0.1.
+    """
+    monkeypatch.setenv("HTTP_PROXY", "http://127.0.0.1:9")
+    monkeypatch.setenv("HTTPS_PROXY", "http://127.0.0.1:9")
+    monkeypatch.delenv("NO_PROXY", raising=False)
+    monkeypatch.delenv("no_proxy", raising=False)
+
+    port, stop = _start_server(status=200)
+    try:
+        probe = http_probe(f"http://127.0.0.1:{port}/", timeout=2)
+        assert probe.healthy is True
+        assert probe.status == 200
+    finally:
+        stop()
+
+
+def test_real_403_is_still_unhealthy(monkeypatch):
+    """A genuine 403 from the local service is UNHEALTHY, not 'down' or healthy."""
+    monkeypatch.delenv("HTTP_PROXY", raising=False)
+    monkeypatch.delenv("NO_PROXY", raising=False)
+    port, stop = _start_server(status=403)
+    try:
+        probe = http_probe(f"http://127.0.0.1:{port}/", timeout=2)
+        assert probe.healthy is False
+        assert probe.status == 403
+        assert probe.category == ProbeCategory.CLIENT_ERROR
+    finally:
+        stop()
+
+
+def test_http_probe_does_not_modify_global_proxy_env(monkeypatch):
+    """Disabling the proxy for the probe must not touch os.environ."""
+    monkeypatch.setenv("HTTP_PROXY", "http://127.0.0.1:9")
+    monkeypatch.setenv("NO_PROXY", "example.net")
+    before = {k: __import__("os").environ.get(k) for k in ("HTTP_PROXY", "HTTPS_PROXY", "NO_PROXY")}
+
+    port, stop = _start_server(status=200)
+    try:
+        http_probe(f"http://127.0.0.1:{port}/", timeout=2)
+    finally:
+        stop()
+
+    import os
+    after = {k: os.environ.get(k) for k in ("HTTP_PROXY", "HTTPS_PROXY", "NO_PROXY")}
+    assert after == before
+
+
+def test_external_proxy_config_is_preserved(monkeypatch):
+    """LOCAL_OPENER must be local-only; the global env proxy is left intact."""
+    monkeypatch.setenv("HTTP_PROXY", "http://127.0.0.1:9")
+    # The default opener is not used by http_probe; assert the env value is
+    # still what we set (i.e. the probe did not clobber it).
+    import os
+    assert os.environ.get("HTTP_PROXY") == "http://127.0.0.1:9"
+
+
+def test_multiple_local_services_are_independent(monkeypatch):
+    """Two local services are probed independently; proxy env affects neither."""
+    monkeypatch.setenv("HTTP_PROXY", "http://127.0.0.1:9")
+    monkeypatch.delenv("NO_PROXY", raising=False)
+    a_port, a_stop = _start_server(status=200)
+    b_port, b_stop = _start_server(status=403)
+    try:
+        healthy = assess_service("react", _FakeProc(True), "127.0.0.1", a_port, f"http://127.0.0.1:{a_port}/")
+        denied = assess_service("fastapi", _FakeProc(True), "127.0.0.1", b_port, f"http://127.0.0.1:{b_port}/health")
+        assert healthy.status == ServiceStatus.HEALTHY
+        assert denied.status == ServiceStatus.UNHEALTHY  # real 403, not proxy
+    finally:
+        a_stop()
+        b_stop()

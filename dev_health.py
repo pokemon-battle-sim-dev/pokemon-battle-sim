@@ -22,6 +22,15 @@ import urllib.error
 import urllib.request
 from enum import Enum
 
+# A no-proxy opener used ONLY for local health checks. The services probed here
+# (PokéAPI/FastAPI/Streamlit/React) all listen on localhost/127.0.0.1, so an
+# HTTP(S)_PROXY environment variable must never intercept them — otherwise a
+# proxy (school/office/VPN/Docker) can answer the probe with 403/407 even though
+# the local service is healthy. ``ProxyHandler({})`` disables proxying for this
+# opener only; it does NOT touch the environment, so external requests made
+# elsewhere in the app keep their normal proxy behaviour.
+LOCAL_OPENER = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+
 
 class ServiceStatus(str, Enum):
     STARTING = "STARTING"
@@ -65,6 +74,10 @@ class HttpProbe:
 def http_probe(url: str, timeout: float = 3.0) -> HttpProbe:
     """GET ``url`` and classify the response precisely.
 
+    Uses ``LOCAL_OPENER`` (proxy disabled) so a configured HTTP(S)_PROXY can
+    never intercept a localhost health check and fabricate a 4xx — the probe
+    must talk to the actual local service.
+
     - 2xx/3xx -> healthy
     - 4xx      -> CLIENT_ERROR (app answered, wrong/absent resource)
     - 5xx      -> SERVER_ERROR
@@ -73,7 +86,7 @@ def http_probe(url: str, timeout: float = 3.0) -> HttpProbe:
     """
     req = urllib.request.Request(url, method="GET")
     try:
-        with urllib.request.urlopen(req, timeout=timeout) as r:
+        with LOCAL_OPENER.open(req, timeout=timeout) as r:
             return HttpProbe(
                 healthy=r.status < 400,
                 status=r.status,
