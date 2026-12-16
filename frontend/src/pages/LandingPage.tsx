@@ -2,7 +2,7 @@ import { useTranslation } from "react-i18next";
 import type { PokedexCatalog } from "../types";
 import type { BootstrapError, CacheStatus } from "../hooks/useBootstrap";
 import type { ImagePreloadState } from "../hooks/useImagePreload";
-import { getPokemonImage } from "../utils/pokemonAssets";
+import { getPokemonSprite } from "../utils/pokemonAssets";
 
 /**
  * Landing (home) page — v3 redesign following the unified-preview.html design
@@ -82,10 +82,10 @@ export function LandingPage({
             <div className="visual-floor-v3 floor-enemy-v3"></div>
             <div className="visual-floor-v3 floor-player-v3"></div>
             <div className="visual-pokemon-v3 pokemon-enemy-v3">
-              <img src={getPokemonImage("pidgey")} alt="Pidgey" />
+              <img src={getPokemonSprite("pidgey", "front")} alt="Pidgey" />
             </div>
             <div className="visual-pokemon-v3 pokemon-player-v3">
-              <img src={getPokemonImage("kabutops")} alt="Kabutops" />
+              <img src={getPokemonSprite("kabutops", "back")} alt="Kabutops" />
             </div>
             <div className="visual-vs-v3"><span>VS</span></div>
             <div className="visual-mon-tag-v3 enemy-tag-v3">
