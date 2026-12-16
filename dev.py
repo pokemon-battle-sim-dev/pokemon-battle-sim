@@ -29,8 +29,14 @@ import os
 import subprocess
 import sys
 import time
-import urllib.error
-import urllib.request
+
+from dev_health import (
+    ServiceStatus,
+    assess_service,
+    http_probe,
+    port_open,
+    process_alive,
+)
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 FRONTEND_DIR = os.path.join(ROOT, "frontend")
@@ -40,11 +46,12 @@ CONDA_ENV = "pokemon-battle"
 POKEAPI_DIR = os.path.normpath(os.path.join(ROOT, "..", "pokeapi"))
 
 SERVICES = {
-    # 末尾带 "/" 直接命中 Django 路由，避免 APPEND_SLASH 触发一次 301 重定向。
-    "pokeapi": {"url": "http://localhost/api/v2/pokemon/?limit=1", "port": 80},
-    "fastapi": {"url": "http://127.0.0.1:8001/health", "port": 8001},
-    "streamlit": {"url": "http://localhost:8501/_stcore/health", "port": 8501},
-    "react": {"url": "http://localhost:5173/", "port": 5173},
+    # host/port 用于端口探测，url 用于 HTTP 健康检查。末尾带 "/" 直接命中
+    # Django 路由，避免 APPEND_SLASH 触发一次 301 重定向。
+    "pokeapi":   {"name": "PokéAPI",   "host": "localhost", "port": 80,   "url": "http://localhost/api/v2/pokemon/?limit=1", "doc": "http://localhost/api/v2"},
+    "fastapi":   {"name": "FastAPI",   "host": "127.0.0.1", "port": 8001, "url": "http://127.0.0.1:8001/health",          "doc": "http://127.0.0.1:8001/docs"},
+    "streamlit": {"name": "Streamlit", "host": "localhost", "port": 8501, "url": "http://localhost:8501/_stcore/health",  "doc": "http://localhost:8501"},
+    "react":     {"name": "React",     "host": "localhost", "port": 5173, "url": "http://localhost:5173/",                "doc": "http://localhost:5173"},
 }
 
 
@@ -90,14 +97,17 @@ def find_env_python() -> str:
     return sys.executable
 
 
-def http_ok(url: str, timeout: float = 3.0) -> bool:
-    """Return True when ``url`` responds with a non-5xx status."""
-    try:
-        req = urllib.request.Request(url, method="GET")
-        with urllib.request.urlopen(req, timeout=timeout) as r:
-            return r.status < 500
-    except Exception:
-        return False
+def is_healthy(name: str, timeout: float = 2.0) -> bool:
+    """Return True when ``name`` is already up and answering its health URL.
+
+    Uses the full tiered check (port then HTTP), so a service answering 404 or
+    5xx is *not* treated as already-running (that would mask a real problem).
+    """
+    svc = SERVICES[name]
+    assessment = assess_service(
+        name, None, svc["host"], svc["port"], svc["url"], timeout=timeout
+    )
+    return assessment.status == ServiceStatus.HEALTHY
 
 
 def tail(path: str, n: int = 12) -> str:
@@ -158,7 +168,7 @@ def ensure_pokeapi() -> bool:
     we only (a) short-circuit if it is already up, or (b) start the stack and
     move on. Health feedback for PokéAPI is deliberately not awaited here.
     """
-    if http_ok(SERVICES["pokeapi"]["url"], timeout=2):
+    if is_healthy("pokeapi", timeout=2):
         log("PokéAPI 已在运行")
         return True
     compose = os.path.join(POKEAPI_DIR, "docker-compose.yml")
@@ -240,7 +250,7 @@ def main() -> None:
             if name in skip:
                 log(f"跳过 {name}（--skip）")
                 continue
-            if http_ok(SERVICES[name]["url"], timeout=2):
+            if is_healthy(name, timeout=2):
                 log(f"{name} 已在运行，跳过启动")
                 continue
             start_process(name, cmd, cwd, procs)
@@ -249,36 +259,80 @@ def main() -> None:
             echo("没有需要启动的服务（可能都已运行或全部被跳过）。")
             return
 
-        # 3) 健康检查
+        # 3) 健康检查：每服务独立探测，不互相阻塞。
         echo("\n等待服务就绪…")
         pending = dict(procs)
+        # 记录每个服务最后观测到的状态，用于最终汇总与超时诊断。
+        last_status: dict = {name: ServiceStatus.STARTING for name in pending}
         deadline = time.time() + 60
         while pending and time.time() < deadline:
             time.sleep(1)
-            for name in list(pending):
-                if http_ok(SERVICES[name]["url"], timeout=2):
-                    log(f"✓ {name} 就绪")
+            for name in list(pending.keys()):
+                svc = SERVICES[name]
+                assessment = assess_service(
+                    svc["name"], pending[name], svc["host"], svc["port"], svc["url"], timeout=2
+                )
+                last_status[name] = assessment.status
+                if assessment.status == ServiceStatus.HEALTHY:
+                    log(f"✓ {svc['name']} 就绪 (HTTP {assessment.probe.status if assessment.probe else '?'})")
                     del pending[name]
-                elif pending[name].poll() is not None:
-                    log(f"✗ {name} 启动失败，日志尾部：\n{tail(os.path.join(LOGS_DIR, name + '.log'))}")
+                elif assessment.status == ServiceStatus.FAILED:
+                    log(f"✗ {svc['name']} 启动失败。日志尾部：\n{tail(os.path.join(LOGS_DIR, name + '.log'))}")
                     del pending[name]
-            # 所有仍在等待的进程都已退出（说明都启动失败了），不必空等到 60s。
-            if pending and all(p.poll() is not None for p in pending.values()):
+                # 其余状态（STARTING / PROCESS_RUNNING / PORT_OPEN / UNHEALTHY /
+                # TIMEOUT）继续等待，但每个服务独自推进，互不影响。
+            # 所有仍在等待的进程都已退出（全部启动失败），不必空等到 60s。
+            if pending and all(not process_alive(p) for p in pending.values()):
                 break
 
-        # 4) 汇总
+        # 4) 汇总（含未就绪服务的诊断信息）。
         echo("\n" + banner)
-        echo("  服务地址")
+        echo("  服务状态")
         echo(banner)
-        urls = [
-            ("pokeapi", "PokéAPI", "http://localhost/api/v2"),
-            ("fastapi", "FastAPI", "http://127.0.0.1:8001  (交互文档 /docs)"),
-            ("streamlit", "Streamlit", "http://localhost:8501"),
-            ("react", "React", "http://localhost:5173"),
-        ]
-        for key, label, u in urls:
-            mark = "✓" if http_ok(SERVICES[key]["url"], timeout=2) else "·"
-            echo(f"  {mark} {label:<10} {u}")
+        for key, svc in SERVICES.items():
+            if key in skip and key not in procs:
+                status_line = "SKIP"
+                detail = ""
+            else:
+                final = assess_service(
+                    svc["name"], procs.get(key), svc["host"], svc["port"], svc["url"], timeout=2
+                )
+                status_line = final.status.value
+                detail = final.detail
+            if status_line == "HEALTHY":
+                mark = "[OK]"
+            elif status_line == "SKIP":
+                mark = "[--]"
+            else:
+                mark = "[!!]"
+            echo(f"{mark} {svc['name']:<10} {status_line:<10} {detail}")
+        echo(banner)
+
+        # 超时仍未就绪的服务：明确输出检测点、HTTP 码/异常、日志文件位置。
+        if pending:
+            echo("\n以下服务在超时前仍未就绪：")
+            for name in pending.keys():
+                svc = SERVICES[name]
+                assessment = assess_service(
+                    svc["name"], pending[name], svc["host"], svc["port"], svc["url"], timeout=2
+                )
+                probe = assessment.probe
+                if probe is not None and probe.status is not None:
+                    reason = f"HTTP {probe.status}"
+                elif probe is not None and probe.category == "timeout":
+                    reason = "HTTP 响应超时"
+                else:
+                    reason = probe.error if probe else "端口未监听"
+                echo(f"  ✗ {svc['name']}")
+                echo(f"      状态: {assessment.status.value}")
+                echo(f"      URL:  {svc['url']}")
+                echo(f"      原因: {reason}")
+                echo(f"      日志: logs/{name}.log")
+
+        echo("\n  服务地址")
+        echo(banner)
+        for key, svc in SERVICES.items():
+            echo(f"  {svc['name']:<10} {svc['doc']}")
         echo(banner)
         echo("  日志目录: logs/   按 Ctrl+C 停止所有服务")
         echo(banner)

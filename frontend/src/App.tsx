@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { BattlePage } from "./pages/BattlePage";
 import { LandingPage } from "./pages/LandingPage";
+import { LocalBattlePage } from "./pages/LocalBattlePage";
 import { PokedexPage } from "./pages/PokedexPage";
 import { TeamBuilderPage } from "./pages/TeamBuilderPage";
 import { useBootstrap } from "./hooks/useBootstrap";
@@ -8,7 +9,7 @@ import { useImagePreload } from "./hooks/useImagePreload";
 import { TeamBuilderProvider, useTeamBuilder } from "./store/teamBuilder";
 import { AppHeader, type HeaderPage } from "./components/AppHeader";
 
-type Page = "landing" | "team" | "pokedex" | "battle";
+type Page = "landing" | "team" | "pokedex" | "battle" | "local";
 
 function toHeaderPage(page: Page): HeaderPage {
   if (page === "battle") return "battle";
@@ -19,6 +20,10 @@ function toHeaderPage(page: Page): HeaderPage {
 function battleIdFromHash(): string | null {
   const m = window.location.hash.match(/^#\/battle\/(.+)$/);
   return m ? decodeURIComponent(m[1]) : null;
+}
+
+function isLocalBattleHash(): boolean {
+  return window.location.hash === "#/local-battle";
 }
 
 export default function App() {
@@ -33,16 +38,22 @@ function AppInner() {
   const { catalog, status, error, retry } = useBootstrap();
   const imagePreload = useImagePreload(catalog);
   const { openNewBuilder } = useTeamBuilder();
-  const [page, setPage] = useState<Page>(() => (battleIdFromHash() ? "battle" : "landing"));
+  const [page, setPage] = useState<Page>(() =>
+    battleIdFromHash() ? "battle" : isLocalBattleHash() ? "local" : "landing"
+  );
   const [battleId, setBattleId] = useState<string | null>(battleIdFromHash);
 
   useEffect(() => {
     const onHashChange = () => {
+      if (isLocalBattleHash()) {
+        setPage("local");
+        return;
+      }
       const id = battleIdFromHash();
       if (id) {
         setBattleId(id);
         setPage("battle");
-      } else if (page === "battle") {
+      } else if (page === "battle" || page === "local") {
         setBattleId(null);
         setPage("team");
       }
@@ -91,7 +102,9 @@ function AppInner() {
   };
 
   let content: JSX.Element;
-  if (page === "battle" && battleId) {
+  if (page === "local") {
+    content = <LocalBattlePage onExit={exitBattle} />;
+  } else if (page === "battle" && battleId) {
     content = <BattlePage battleId={battleId} onExit={exitBattle} />;
   } else if (page === "landing") {
     content = (
@@ -102,6 +115,10 @@ function AppInner() {
         imagePreload={imagePreload}
         onRetry={retry}
         onStart={() => setPage("team")}
+        onLocalBattle={() => {
+          setPage("local");
+          window.location.hash = "#/local-battle";
+        }}
       />
     );
   } else if (page === "pokedex" && catalog) {

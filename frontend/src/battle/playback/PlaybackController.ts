@@ -26,6 +26,9 @@ export function createPlaybackController(
   let queue: BattleEvent[] = [];
   let timerId: ReturnType<typeof setTimeout> | null = null;
   let abortController: AbortController | null = null;
+  // Sequences already shown (cross-batch), so an event that arrives again via a
+  // later enqueue/play (e.g. an overlapping poll response) is never replayed.
+  const playedSequences = new Set<number>();
 
   const setState = (next: PlaybackState) => {
     state = next;
@@ -52,8 +55,14 @@ export function createPlaybackController(
       callbacks.onAdvance(event);
     } catch {
       // Swallow; playback continues with the next event.
+    } finally {
+      playedSequences.add(event.sequence);
     }
   };
+
+  /** Drop events whose sequence was already shown (duplicate-event prevention). */
+  const unseenOnly = (events: BattleEvent[]): BattleEvent[] =>
+    events.filter((e) => !playedSequences.has(e.sequence));
 
   /** Show one event and schedule the next (normal mode). */
   const step = () => {
@@ -102,7 +111,7 @@ export function createPlaybackController(
     },
 
     enqueue(events: BattleEvent[]): void {
-      const fresh = dedupeIncoming(queue, events);
+      const fresh = dedupeIncoming(queue, unseenOnly(events));
       if (!fresh.length) return;
       queue = [...queue, ...fresh].sort((a, b) => a.sequence - b.sequence);
       if (state === "idle") setState("queued");
@@ -111,7 +120,7 @@ export function createPlaybackController(
     play(events: BattleEvent[], mode: PlaybackMode): void {
       clearTimer();
       abortPending();
-      queue = [...events].sort((a, b) => a.sequence - b.sequence);
+      queue = [...unseenOnly(events)].sort((a, b) => a.sequence - b.sequence);
       if (queue.length === 0) {
         setState("completed");
         callbacks.onComplete();
@@ -170,6 +179,7 @@ export function createPlaybackController(
       clearTimer();
       abortPending();
       queue = [];
+      playedSequences.clear();
       setState("idle");
     },
   };

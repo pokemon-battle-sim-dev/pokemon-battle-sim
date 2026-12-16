@@ -351,6 +351,7 @@ Module-level explanations are in [ARCHITECTURE.md](./ARCHITECTURE.md). Code-volu
 |---|---|
 | [ARCHITECTURE.md](./ARCHITECTURE.md) | Layering, module responsibilities, API contract, data flow, design principles |
 | [API documentation](./docs/api/README.md) | HTTP contract, endpoint reference, battle event protocol, error handling |
+| [Local runtime](./docs/local-runtime.md) | Browser-first offline battle runtime (engine, data store, status) |
 | [DEPLOYMENT.md](./DEPLOYMENT.md) | Single-image, Docker Compose, and release deployment |
 | [CODE_STATS.md](./CODE_STATS.md) | Per-language / per-module line-of-code metrics |
 | [CONTRIBUTING.md](./CONTRIBUTING.md) | Development environment, testing, and PR process |
