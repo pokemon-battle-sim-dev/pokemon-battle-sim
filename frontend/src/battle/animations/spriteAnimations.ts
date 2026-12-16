@@ -37,7 +37,7 @@ interface SpriteTargets {
 }
 
 /** Keyframes for each effect, built relative to the current position. */
-function keyframesFor(
+export function keyframesFor(
   effect: SpriteEffect,
   attackColor: string | null,
   direction: 1 | -1

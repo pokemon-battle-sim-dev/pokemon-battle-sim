@@ -3,12 +3,11 @@ import { useEffect, useRef } from "react";
 import { useBattle } from "../hooks/useBattle";
 import { useBattleAnimations } from "../hooks/useBattleAnimations";
 import { mergeActive } from "../utils/presentation";
-import { getPokemonSprite } from "../utils/pokemonAssets";
 import { ActionSelector } from "../components/battle/ActionSelector";
 import { BattleEnvironment } from "../components/battle/BattleEnvironment";
 import { BattleHeader } from "../components/battle/BattleHeader";
 import { BattleLog } from "../components/battle/BattleLog";
-import { PokemonBattleCard } from "../components/battle/PokemonBattleCard";
+import { BattleScene } from "../components/battle/BattleScene";
 import { RecentBattle } from "../components/battle/RecentBattle";
 import { SwitchSelector } from "../components/battle/SwitchSelector";
 import { TurnInfo } from "../components/battle/TurnInfo";
@@ -120,52 +119,14 @@ export function BattlePage({
         </div>
       </div>
 
-      {/* Arena pro */}
-      <section ref={arenaRef} className="arena-pro" aria-label="Battlefield">
-        <div className="arena-sky-glow glow-left"></div>
-        <div className="arena-sky-glow glow-right"></div>
-        <div className="arena-vignette"></div>
-        <div className="arena-divider"><span>VS</span></div>
-        <div className="arena-platform-pro platform-enemy-pro"></div>
-        <div className="arena-platform-pro platform-player-pro"></div>
-
-        <div className="arena-side-label enemy-label">
-          <span className="side-dot enemy-dot"></span> OPPONENT
-        </div>
-        <div className="arena-side-label player-label">
-          <span className="side-dot player-dot"></span> YOUR TEAM
-        </div>
-
-        {/* Enemy sprite + HUD */}
-        <div
-          ref={enemySpriteRef}
-          className={`stage-mon stage-mon-enemy${opponentMember.fainted ? " fainted" : ""}`}
-        >
-          <div className="mon-aura aura-enemy"></div>
-          <img
-            src={getPokemonSprite(opponentMember.species, "front")}
-            alt={opponentMember.species}
-            onError={(e) => ((e.target as HTMLImageElement).style.visibility = "hidden")}
-          />
-        </div>
-        <PokemonBattleCard member={opponentMember} side="opponent" />
-
-        {/* Player sprite + HUD */}
-        <div
-          ref={playerSpriteRef}
-          className={`stage-mon stage-mon-player${playerMember.fainted ? " fainted" : ""}`}
-        >
-          <div className="mon-aura aura-player"></div>
-          <img
-            src={getPokemonSprite(playerMember.species, "back")}
-            alt={playerMember.species}
-            onError={(e) => ((e.target as HTMLImageElement).style.visibility = "hidden")}
-          />
-        </div>
-        <PokemonBattleCard member={playerMember} side="player" />
-
-        <div className="arena-bottom-shade"></div>
-      </section>
+      {/* Arena pro (presentation only — sprites, HUD, environment) */}
+      <BattleScene
+        opponentMember={opponentMember}
+        playerMember={playerMember}
+        enemySpriteRef={enemySpriteRef}
+        playerSpriteRef={playerSpriteRef}
+        arenaRef={arenaRef}
+      />
 
       <TurnInfo
         turnCount={state.turn_count}
