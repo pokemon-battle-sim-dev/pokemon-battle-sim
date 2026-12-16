@@ -1687,15 +1687,9 @@ select:focus {
   box-shadow: var(--shadow-soft);
 }
 
-.mon-card-top {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-
 .mon-art {
-  width: 56px;
-  height: 56px;
+  width: 96px;
+  height: 96px;
   flex-shrink: 0;
   border-radius: 14px;
   background: radial-gradient(
@@ -1708,6 +1702,7 @@ select:focus {
   place-items: center;
   overflow: hidden;
   padding: 4px;
+  align-self: center;
 }
 
 .mon-art img {
@@ -1716,17 +1711,36 @@ select:focus {
   object-fit: contain;
 }
 
-.mon-head-col {
-  flex: 1;
-  min-width: 0;
+.mon-name {
+  display: block;
+  font-family: var(--font-display);
+  font-size: 1.02rem;
+  font-weight: 800;
+  color: var(--text);
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+  text-align: center;
+}
+
+.mon-submeta {
+  font-size: 0.76rem;
+  color: var(--text-dim);
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+  text-align: center;
+}
+
+.mon-submeta b {
+  color: var(--text);
+  font-weight: 700;
 }
 
 .mon-slot-row {
   display: flex;
   align-items: center;
   gap: 6px;
-  margin-bottom: 3px;
   flex-wrap: wrap;
+  justify-content: center;
 }
 
 .slot-pill {
@@ -1745,28 +1759,6 @@ select:focus {
   background: color-mix(in srgb, var(--gold) 20%, transparent);
   border-color: color-mix(in srgb, var(--gold) 50%, transparent);
   color: var(--gold-text);
-}
-
-.mon-name {
-  display: block;
-  font-family: var(--font-display);
-  font-size: 1.02rem;
-  font-weight: 800;
-  color: var(--text);
-  line-height: 1.25;
-  overflow-wrap: anywhere;
-}
-
-.mon-submeta {
-  font-size: 0.76rem;
-  color: var(--text-dim);
-  line-height: 1.35;
-  overflow-wrap: anywhere;
-}
-
-.mon-submeta b {
-  color: var(--text);
-  font-weight: 700;
 }
 
 .card-tools {

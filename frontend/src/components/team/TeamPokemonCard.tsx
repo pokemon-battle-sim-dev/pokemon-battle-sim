@@ -68,42 +68,39 @@ export function TeamPokemonCard({
         </div>
       )}
 
-      <div className="mon-card-top">
-        <div className="mon-art">
-          <img
-            src={getPokemonImage(pokemon.name, "full")}
-            alt={pokemon.name}
-            onError={(e) => {
-              const img = e.target as HTMLImageElement;
-              if (!img.dataset.fallback) {
-                img.dataset.fallback = "1";
-                img.src = getPokemonImage(pokemon.name, "thumb");
-              } else {
-                img.style.visibility = "hidden";
-              }
-            }}
-          />
-        </div>
-
-        <div
-          className="mon-head-col"
-          style={{
-            paddingRight: actions?.length ? actions.length * 30 + 4 : 0,
+      {/* Artwork on top, centered */}
+      <div className="mon-art">
+        <img
+          src={getPokemonImage(pokemon.name, "full")}
+          alt={pokemon.name}
+          onError={(e) => {
+            const img = e.target as HTMLImageElement;
+            if (!img.dataset.fallback) {
+              img.dataset.fallback = "1";
+              img.src = getPokemonImage(pokemon.name, "thumb");
+            } else {
+              img.style.visibility = "hidden";
+            }
           }}
-        >
-          <div className="mon-slot-row">
-            {slotIndex != null && (
-              <span className={`slot-pill${slotIndex === 0 ? " lead" : ""}`}>
-                {slotIndex === 0 ? t("team.lead") : t("team.slot", { num: slotIndex + 1 })}
-              </span>
-            )}
-            <span className="slot-pill">Lv.{pokemon.level}</span>
-          </div>
-          <span className="mon-name" title={displayName}>{displayName}</span>
-          <div className="mon-submeta">
-            <b>{titleCase(pokemon.ability)}</b> · {pokemon.nature}
-          </div>
-        </div>
+        />
+      </div>
+
+      {/* Name → ability → nature → level, stacked under the artwork */}
+      <span className="mon-name" title={displayName}>{displayName}</span>
+      <div className="mon-submeta">
+        <b>{titleCase(pokemon.ability)}</b>
+      </div>
+      <div className="mon-submeta">{pokemon.nature}</div>
+      <div
+        className="mon-slot-row"
+        style={{ paddingRight: actions?.length ? actions.length * 30 + 4 : 0 }}
+      >
+        {slotIndex != null && (
+          <span className={`slot-pill${slotIndex === 0 ? " lead" : ""}`}>
+            {slotIndex === 0 ? t("team.lead") : t("team.slot", { num: slotIndex + 1 })}
+          </span>
+        )}
+        <span className="slot-pill">Lv.{pokemon.level}</span>
       </div>
 
       <div className="type-row">

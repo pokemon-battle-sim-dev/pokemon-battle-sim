@@ -37,7 +37,7 @@ export function BattleScene({
     activeEvent.amount > 0;
   const calloutSide =
     activeEvent?.type === "heal"
-      ? activeEvent.actor === "player"
+      ? activeEvent.target === "player"
         ? "player"
         : "enemy"
       : activeEvent?.target === "player"
