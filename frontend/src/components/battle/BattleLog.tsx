@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { BattleEvent } from "../../types";
 import { eventText } from "../../utils/format";
+import { BookIcon, ChevronDownIcon, ChevronUpIcon } from "../Icons";
 
 function eventTone(type: string): string {
   switch (type) {
@@ -28,10 +29,6 @@ function eventTone(type: string): string {
   }
 }
 
-/**
- * Full battle log rendered at the bottom of the page. Groups events by turn and
- * colours them by type. Collapsible: shows the last few turns by default.
- */
 export function BattleLog({ events }: { events: BattleEvent[] }) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
@@ -49,8 +46,6 @@ export function BattleLog({ events }: { events: BattleEvent[] }) {
     return out;
   }, [events]);
 
-  const visibleGroups = open ? groups : groups.slice(-3);
-
   return (
     <div className="nav-panel" style={{ marginTop: 14, overflow: "hidden" }}>
       <button
@@ -60,15 +55,18 @@ export function BattleLog({ events }: { events: BattleEvent[] }) {
         aria-expanded={open}
       >
         <span className="log-toggle-title">
-          {t("battle.logToggle", { count: events.length })}
+          <BookIcon size={16} />
+          <span>{t("battle.logToggle", { count: events.length })}</span>
         </span>
-        <span className="log-toggle-arrow">{open ? "▲" : "▼"}</span>
+        <span className="log-toggle-arrow">
+          {open ? <ChevronUpIcon size={16} /> : <ChevronDownIcon size={16} />}
+        </span>
       </button>
 
       {open && (
         <div className="log-toggle-body">
           {!events.length && <div className="muted">{t("battle.logEmpty")}</div>}
-          {visibleGroups.map((g) => (
+          {groups.map((g) => (
             <div key={g.turn}>
               <div className="log-turn-head">
                 {g.turn === 0 ? t("battle.opening") : t("battle.turnLabel", { turn: g.turn })}

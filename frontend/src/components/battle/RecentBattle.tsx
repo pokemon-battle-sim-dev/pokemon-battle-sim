@@ -1,6 +1,7 @@
 import { useTranslation } from "react-i18next";
 import type { BattleEvent } from "../../types";
 import { eventText } from "../../utils/format";
+import { ClockIcon } from "../Icons";
 
 function eventTone(type: string): string {
   switch (type) {
@@ -28,8 +29,7 @@ function eventTone(type: string): string {
 }
 
 /**
- * Live "recent activity" feed, rendered in the battle sidebar. Shows the most
- * recent events as they play back; a pulse indicates the match is live.
+ * Live battle event feed rendered alongside the command deck.
  */
 export function RecentBattle({
   recent,
@@ -46,24 +46,29 @@ export function RecentBattle({
     <div style={{ display: "flex", flexDirection: "column", height: "100%" }}>
       <div className="feed-head">
         <div>
-          <div className="feed-eyebrow">MATCH ACTIVITY</div>
+          <div className="feed-eyebrow">{t("battle.feedEyebrow")}</div>
           <h3>{t("battle.feedTitle")}</h3>
         </div>
-        <span className="event-count">{recent.length} EVENTS</span>
+        <span className="event-count">{t("battle.feedEvents", { count: recent.length })}</span>
       </div>
 
       <div className="feed-body">
         {!recent.length ? (
           <div className="feed-empty">
-            <span className="feed-orb">◷</span>
+            <span className="feed-orb">
+              <ClockIcon size={17} />
+            </span>
             <div>
               <b>{t("battle.feedAwaiting")}</b>
               <small>{t("battle.feedEmptyHint")}</small>
             </div>
           </div>
         ) : (
-          recent.map((e) => (
-            <div key={e.sequence} className={`feed-line log-line ${eventTone(e.type)} latest`}>
+          recent.map((e, idx) => (
+            <div
+              key={e.sequence}
+              className={`feed-line ${eventTone(e.type)}${idx === recent.length - 1 ? " latest" : ""}`}
+            >
               {eventText(e)}
             </div>
           ))
@@ -71,9 +76,11 @@ export function RecentBattle({
       </div>
 
       <div className="feed-footer">
-        <span className={`feed-pulse${playing ? " live" : ""}`}></span>
-        {playing ? t("battle.recentPlaying") : "Battle is ready"}
-        <span className="feed-lock">TURN {turn}</span>
+        <span className={`feed-pulse${playing ? " live" : ""}`} aria-hidden="true" />
+        <span>{playing ? t("battle.recentPlaying") : t("battle.recentIdle")}</span>
+        <span className="feed-lock">
+          {t("battle.turnBadge")} {turn}
+        </span>
       </div>
     </div>
   );

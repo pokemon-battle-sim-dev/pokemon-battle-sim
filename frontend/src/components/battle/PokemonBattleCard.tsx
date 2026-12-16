@@ -1,30 +1,49 @@
 import { useTranslation } from "react-i18next";
 import { type CSSProperties } from "react";
-import { titleCase, typeColor, typeName } from "../../utils/format";
+import { hpColor, titleCase, typeColor, typeName } from "../../utils/format";
 import { StatusChips } from "../StatusChips";
 import { StatStages } from "./StatStages";
 import type { TeamMemberInfo } from "../../types";
 
 /**
- * The fighter HUD card (unified-preview "fighter-hud"): trainer mark, name,
- * level, type badges, ability, HP bar, status chips and stat stages. Rendered
- * as an overlay inside the arena. The sprite itself lives in a sibling
- * `.stage-mon` element (managed by BattlePage); the Transform morph effect is
- * driven there via the animation layer.
+ * Tactical fighter HUD card: trainer role mark, species, level, party pokéball
+ * status dots, type badges, ability, dynamic HP bar, status chips, and active
+ * stat stage modifiers.
  */
 export function PokemonBattleCard({
   member,
   side,
+  team,
+  activeName,
 }: {
   member: TeamMemberInfo;
   side: "player" | "opponent";
+  team?: TeamMemberInfo[];
+  activeName?: string;
 }) {
   const { t } = useTranslation();
   const isOpponent = side === "opponent";
-  const fainted = member.current_hp <= 0;
+  const curHp = Math.max(0, member.current_hp);
+  const maxHp = Math.max(1, member.max_hp);
+  const ratio = Math.max(0, Math.min(1, curHp / maxHp));
+  const fainted = curHp <= 0;
+  const low = !fainted && ratio <= 0.2;
+  const warn = !fainted && ratio <= 0.5 && ratio > 0.2;
   const isTransformed = !!member.species && member.species !== member.name;
 
-  const accent = typeColor(member.types[0] ?? "");
+  const accent = typeColor(member.types[0] ?? "normal");
+  const fillBg = fainted
+    ? "#64748b"
+    : hpColor(curHp, maxHp);
+
+  const footerTone = fainted || low ? "danger" : warn ? "warn" : "";
+  const footerLabel = fainted
+    ? t("battle.faintedShort")
+    : low
+      ? t("battle.statusCritical")
+      : warn
+        ? t("battle.statusLowHp")
+        : t("battle.statusHealthy");
 
   return (
     <div
@@ -38,15 +57,33 @@ export function PokemonBattleCard({
           </span>
           <div>
             <strong>{titleCase(member.name)}</strong>
-            <small>{isOpponent ? "Wild opponent" : "Your active Pokémon"}</small>
+            <small>{isOpponent ? t("battle.opponentRole") : t("battle.playerRole")}</small>
           </div>
         </div>
         <span className="level-pill">Lv. {member.level}</span>
       </div>
 
+      {team && team.length > 0 && (
+        <div className="hud-party-dots" aria-label="Party status">
+          {team.map((tm, idx) => {
+            const isFainted = tm.fainted || tm.current_hp <= 0;
+            const isActive = activeName ? tm.name === activeName && !isFainted : idx === 0 && !isFainted;
+            return (
+              <span
+                key={tm.id ?? `${tm.name}-${idx}`}
+                className={`party-ball${isActive ? " active" : ""}${isFainted ? " fainted" : ""}`}
+                title={titleCase(tm.name)}
+              />
+            );
+          })}
+        </div>
+      )}
+
       <div className="hud-types">
         {member.types.map((tp) => (
-          <span key={tp} className={`nav-type ${tp}`}>{typeName(tp)}</span>
+          <span key={tp} className={`nav-type ${tp}`}>
+            {typeName(tp)}
+          </span>
         ))}
         <span className="ability-label">{titleCase(member.ability)}</span>
       </div>
@@ -54,16 +91,18 @@ export function PokemonBattleCard({
       <div className="hud-hp">
         <div>
           <span>HP</span>
-          <b>{Math.max(0, member.current_hp)} <i>/ {member.max_hp}</i></b>
+          <b>
+            {curHp} <i>/ {maxHp}</i>
+          </b>
         </div>
         <div className="hp-track-pro">
           <span
-            className="hp-fill-pro"
+            className={`hp-fill-pro${low ? " low" : ""}`}
             style={{
-              width: `${Math.max(0, Math.min(100, (member.current_hp / Math.max(1, member.max_hp)) * 100))}%`,
-              background: member.current_hp <= 0 ? "#8b95a1" : undefined,
+              width: `${ratio * 100}%`,
+              background: fillBg,
             }}
-          ></span>
+          />
         </div>
       </div>
 
@@ -74,18 +113,17 @@ export function PokemonBattleCard({
       />
 
       {isOpponent ? (
-        !fainted && (
-          <div className="hud-foot">
-            <span className="healthy-mark"></span> HEALTHY
-            <span className="hud-foot-right">STATUS NORMAL</span>
-          </div>
-        )
+        <div className={`hud-foot ${footerTone}`}>
+          <span className="healthy-mark" />
+          <span>{footerLabel}</span>
+          <span className="hud-foot-right tabular">{Math.round(ratio * 100)}% HP</span>
+        </div>
       ) : (
         <StatStages stages={member.stat_stages} />
       )}
 
       {isTransformed && (
-        <div className="transform-badge" style={{ marginTop: 8 }}>
+        <div className="transform-badge">
           {t("battle.transformed", { target: titleCase(member.species) })}
         </div>
       )}

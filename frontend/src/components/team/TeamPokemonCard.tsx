@@ -1,96 +1,149 @@
 import { useState, type CSSProperties } from "react";
 import { useTranslation } from "react-i18next";
 import type { BuiltPokemon } from "../../types";
-import { titleCase, typeColor, typeName } from "../../utils/format";
+import { statName, titleCase, typeColor, typeName } from "../../utils/format";
 import { getPokemonImage } from "../../utils/pokemonAssets";
+import { ChevronDownIcon, ChevronUpIcon, PencilIcon, PlusIcon, TrashIcon } from "../Icons";
+
+export interface TeamPokemonCardAction {
+  key: string;
+  label: string;
+  cls?: string;
+  onClick: () => void;
+}
 
 export interface TeamPokemonCardProps {
   id: string;
   pokemon: BuiltPokemon;
-  dexId?: number;
-  actions?: { key: string; label: string; cls?: string; onClick: () => void }[];
+  slotIndex?: number;
+  actions?: TeamPokemonCardAction[];
   defaultDetail?: boolean;
 }
 
 /**
- * A Pokémon card in the unified-preview "mon-card" design: sprite panel on the
- * left, name + level + type badges + ability/moves meta on the right, with tiny
- * edit/remove tool icons. Stats detail is collapsible.
+ * Tactical Pokémon roster card: type-tinted radial wash, high-res artwork,
+ * lead/slot indicator, type badges, 2x2 move chips with type dots, and
+ * collapsible stat breakdown.
  */
 export function TeamPokemonCard({
   pokemon,
+  slotIndex,
   actions,
   defaultDetail,
 }: TeamPokemonCardProps) {
   const { t } = useTranslation();
   const [showDetail, setShowDetail] = useState(!!defaultDetail);
   const displayName = pokemon.nickname
-    ? `${pokemon.nickname}（${titleCase(pokemon.name)}）`
+    ? `${pokemon.nickname} (${titleCase(pokemon.name)})`
     : titleCase(pokemon.name);
-  const accent = typeColor(pokemon.types[0] ?? "");
+  const accent = typeColor(pokemon.types[0] ?? "normal");
+
+  const renderActionIcon = (key: string) => {
+    if (key === "add") return <PlusIcon size={14} />;
+    if (key === "edit") return <PencilIcon size={13} />;
+    return <TrashIcon size={13} />;
+  };
 
   return (
     <div
       className="mon-card"
       style={{ "--mon-accent": accent } as CSSProperties}
     >
-      <div className="mon-art">
-        <img
-          src={getPokemonImage(pokemon.name, "thumb")}
-          alt={pokemon.name}
-          onError={(e) => ((e.target as HTMLImageElement).style.visibility = "hidden")}
-        />
-      </div>
-
       {actions && actions.length > 0 && (
         <div className="card-tools">
-          {actions.map((a, i) => (
+          {actions.map((a) => (
             <button
               key={a.key}
-              className="tiny-icon"
+              type="button"
+              className={`tiny-icon${a.key === "add" ? " add-btn" : a.cls === "danger" ? " danger-btn" : ""}`}
               title={a.label}
               aria-label={a.label}
               onClick={a.onClick}
               onPointerDown={(e) => e.stopPropagation()}
               onTouchStart={(e) => e.stopPropagation()}
             >
-              {a.key === "edit" ? "✎" : a.key === "remove" ? "×" : i === 0 ? "✎" : "···"}
+              {renderActionIcon(a.key)}
             </button>
           ))}
         </div>
       )}
 
-      <div className="mon-head">
-        <span className="mon-name">{displayName}</span>
-        <span className="level">Lv.{pokemon.level}</span>
+      {/* Artwork on top, centered */}
+      <div className="mon-art">
+        <img
+          src={getPokemonImage(pokemon.name, "full")}
+          alt={pokemon.name}
+          onError={(e) => {
+            const img = e.target as HTMLImageElement;
+            if (!img.dataset.fallback) {
+              img.dataset.fallback = "1";
+              img.src = getPokemonImage(pokemon.name, "thumb");
+            } else {
+              img.style.visibility = "hidden";
+            }
+          }}
+        />
+      </div>
+
+      {/* Name → ability → nature → level, stacked under the artwork */}
+      <span className="mon-name" title={displayName}>{displayName}</span>
+      <div className="mon-submeta">
+        <b>{titleCase(pokemon.ability)}</b>
+      </div>
+      <div className="mon-submeta">{pokemon.nature}</div>
+      <div
+        className="mon-slot-row"
+        style={{ paddingRight: actions?.length ? actions.length * 30 + 4 : 0 }}
+      >
+        {slotIndex != null && (
+          <span className={`slot-pill${slotIndex === 0 ? " lead" : ""}`}>
+            {slotIndex === 0 ? t("team.lead") : t("team.slot", { num: slotIndex + 1 })}
+          </span>
+        )}
+        <span className="slot-pill">Lv.{pokemon.level}</span>
       </div>
 
       <div className="type-row">
         {pokemon.types.map((tp) => (
-          <span key={tp} className={`nav-type ${tp}`}>{typeName(tp)}</span>
+          <span key={tp} className={`nav-type ${tp}`}>
+            {typeName(tp)}
+          </span>
         ))}
       </div>
 
-      <div className="mon-meta">
-        <b>{titleCase(pokemon.ability)}</b> · {pokemon.nature}
-        <br />
-        {pokemon.moves.slice(0, 3).map((m) => titleCase(m.name)).join(" / ")}
-        {pokemon.moves.length > 3 ? "…" : ""}
+      <div className="mon-moves-grid">
+        {pokemon.moves.slice(0, 4).map((m) => (
+          <div key={m.name} className="mon-move-pill" title={titleCase(m.name)}>
+            <span
+              className="mon-move-dot"
+              style={{ background: typeColor(m.move_type) }}
+              aria-hidden="true"
+            />
+            <span>{titleCase(m.name)}</span>
+          </div>
+        ))}
       </div>
 
       {showDetail && (
-        <div className="mon-meta" style={{ marginTop: 6 }}>
-          {pokemon.moves.map((m) => `${titleCase(m.name)} ${m.current_pp}/${m.pp}`).join(" · ")}
+        <div className="mon-stats-mini">
+          <span>{statName("hp")}: <b>{pokemon.max_hp}</b></span>
+          <span>{statName("attack")}: <b>{pokemon.stats.attack}</b></span>
+          <span>{statName("defense")}: <b>{pokemon.stats.defense}</b></span>
+          <span>{statName("sp_attack")}: <b>{pokemon.stats.sp_attack}</b></span>
+          <span>{statName("sp_defense")}: <b>{pokemon.stats.sp_defense}</b></span>
+          <span>{statName("speed")}: <b>{pokemon.stats.speed}</b></span>
         </div>
       )}
 
-      {/* toggle detail via the card itself if no explicit actions overlap */}
       <button
-        className="mon-meta"
-        style={{ display: "block", background: "none", border: "none", padding: 0, cursor: "pointer", marginTop: 4, color: "#eac45f" }}
+        type="button"
+        className="mon-detail-toggle"
         onClick={() => setShowDetail((v) => !v)}
+        onPointerDown={(e) => e.stopPropagation()}
+        onTouchStart={(e) => e.stopPropagation()}
       >
-        {showDetail ? t("team.collapseDetails") : t("team.viewDetails")}
+        {showDetail ? <ChevronUpIcon size={14} /> : <ChevronDownIcon size={14} />}
+        <span>{showDetail ? t("team.collapseDetails") : t("team.viewDetails")}</span>
       </button>
     </div>
   );

@@ -4,13 +4,43 @@ import type { PokedexCatalog } from "../types";
 import type { BootstrapError, CacheStatus } from "../hooks/useBootstrap";
 import type { ImagePreloadState } from "../hooks/useImagePreload";
 import { getPokemonSprite } from "../utils/pokemonAssets";
-import { titleCase } from "../utils/format";
+import { titleCase, typeColor, typeName } from "../utils/format";
+import { TypeIcon } from "../components/TypeIcon";
+import {
+  AlertIcon,
+  ArrowRightIcon,
+  ArrowUpRightIcon,
+  BarChartIcon,
+  CheckIcon,
+  CpuIcon,
+  LayersIcon,
+  PokeballIcon,
+  RefreshIcon,
+  ShuffleIcon,
+  SparklesIcon,
+  SwordsIcon,
+} from "../components/Icons";
+
+interface MatchupPreview {
+  player: string;
+  playerTypes: string[];
+  opponent: string;
+  opponentTypes: string[];
+}
+
+const FEATURED_MATCHUPS: MatchupPreview[] = [
+  { player: "charizard", playerTypes: ["fire", "flying"], opponent: "blastoise", opponentTypes: ["water"] },
+  { player: "pikachu", playerTypes: ["electric"], opponent: "gengar", opponentTypes: ["ghost", "poison"] },
+  { player: "dragonite", playerTypes: ["dragon", "flying"], opponent: "lapras", opponentTypes: ["water", "ice"] },
+  { player: "alakazam", playerTypes: ["psychic"], opponent: "machamp", opponentTypes: ["fighting"] },
+  { player: "venusaur", playerTypes: ["grass", "poison"], opponent: "arcanine", opponentTypes: ["fire"] },
+  { player: "kabutops", playerTypes: ["rock", "water"], opponent: "scyther", opponentTypes: ["bug", "flying"] },
+];
 
 /**
- * Landing (home) page — v3 redesign following the unified-preview.html design
- * language: a hero with a glass battle preview, a live-data metrics strip, a
- * three-step journey, and a bottom CTA. All live data (Pokédex size, move
- * count, sprite cache) is wired to the existing bootstrap hooks.
+ * Portfolio-grade landing screen: hero with interactive type-tinted arena
+ * showcase, live telemetry strip, graceful offline/loading status banner, and
+ * three-step interactive workflow overview.
  */
 export function LandingPage({
   catalog,
@@ -19,6 +49,7 @@ export function LandingPage({
   imagePreload,
   onRetry,
   onStart,
+  onOpenPokedex,
   onLocalBattle,
 }: {
   catalog: PokedexCatalog | null;
@@ -27,28 +58,54 @@ export function LandingPage({
   imagePreload: ImagePreloadState;
   onRetry: () => void;
   onStart: () => void;
+  onOpenPokedex?: () => void;
   onLocalBattle?: () => void;
 }) {
   const { t } = useTranslation();
-  const loading = status.status === "NOT_STARTED" || status.status === "INITIALIZING";
+  const loading = !error && (status.status === "NOT_STARTED" || status.status === "INITIALIZING");
 
-  const pokemonCount = catalog ? catalog.names.length : 0;
-  const moveCount = catalog ? Object.keys(catalog.moves).length : 0;
-  const spriteCount = imagePreload.done ? imagePreload.total : imagePreload.loaded;
+  const pokemonCount = catalog ? catalog.names.length : 151;
+  const moveCount = catalog ? Object.keys(catalog.moves).length : 937;
+  const spriteCount = imagePreload.total > 0
+    ? (imagePreload.done ? imagePreload.total : imagePreload.loaded)
+    : 302;
 
-  // Randomly pick one opponent and one player Pokémon each time the catalog is
-  // ready, so the landing's live arena preview varies on every visit.
-  const [preview, setPreview] = useState<{ opponent: string; player: string }>({
-    opponent: "pidgey",
-    player: "kabutops",
-  });
+  const [previewIdx, setPreviewIdx] = useState(0);
+  const [preview, setPreview] = useState<MatchupPreview>(FEATURED_MATCHUPS[0]);
+
   useEffect(() => {
     if (!catalog || catalog.names.length < 2) return;
     const pool = [...catalog.names];
-    const opponent = pool.splice(Math.floor(Math.random() * pool.length), 1)[0];
-    const player = pool[Math.floor(Math.random() * pool.length)];
-    setPreview({ opponent, player });
+    const opp = pool.splice(Math.floor(Math.random() * pool.length), 1)[0];
+    const ply = pool[Math.floor(Math.random() * pool.length)];
+    setPreview({
+      player: ply,
+      playerTypes: catalog.pokemon[ply]?.types ?? ["normal"],
+      opponent: opp,
+      opponentTypes: catalog.pokemon[opp]?.types ?? ["normal"],
+    });
   }, [catalog]);
+
+  const shufflePreview = () => {
+    if (catalog && catalog.names.length >= 2) {
+      const pool = [...catalog.names];
+      const opp = pool.splice(Math.floor(Math.random() * pool.length), 1)[0];
+      const ply = pool[Math.floor(Math.random() * pool.length)];
+      setPreview({
+        player: ply,
+        playerTypes: catalog.pokemon[ply]?.types ?? ["normal"],
+        opponent: opp,
+        opponentTypes: catalog.pokemon[opp]?.types ?? ["normal"],
+      });
+      return;
+    }
+    const next = (previewIdx + 1) % FEATURED_MATCHUPS.length;
+    setPreviewIdx(next);
+    setPreview(FEATURED_MATCHUPS[next]);
+  };
+
+  const playerColor = typeColor(preview.playerTypes[0] ?? "normal");
+  const enemyColor = typeColor(preview.opponentTypes[0] ?? "normal");
 
   return (
     <div className="app home-v3">
@@ -56,8 +113,8 @@ export function LandingPage({
       <section className="home-hero-v3">
         <div className="home-copy-v3">
           <div className="home-kicker-v3">
-            <span className="live-dot-v3"></span>
-            {t("landing.kicker")}
+            <span className="live-dot-v3" aria-hidden="true" />
+            <span>{t("landing.kicker")}</span>
           </div>
           <h1 className="home-title-v3">
             {t("landing.titleLine1")}
@@ -67,113 +124,242 @@ export function LandingPage({
           <p className="home-lead-v3">{t("landing.subtitle")}</p>
 
           <div className="home-actions-v3">
-            <button className="nav-btn nav-btn-primary home-primary-v3" onClick={onStart} disabled={!catalog || loading}>
-              ✦ {t("landing.featureTeam")}
-              <b>→</b>
-            </button>
-            {onLocalBattle && (
-              <button className="nav-btn nav-btn-secondary" onClick={onLocalBattle}>
-                Local battle demo
+            {catalog && !loading ? (
+              <button
+                type="button"
+                className="nav-btn nav-btn-primary home-primary-v3"
+                onClick={onStart}
+              >
+                <SparklesIcon size={16} />
+                <span>{t("landing.start")}</span>
+                <ArrowRightIcon size={16} />
+              </button>
+            ) : (
+              onLocalBattle && (
+                <button
+                  type="button"
+                  className="nav-btn nav-btn-primary home-primary-v3"
+                  onClick={onLocalBattle}
+                >
+                  <SwordsIcon size={16} />
+                  <span>{t("landing.localBattleCta")}</span>
+                  <ArrowRightIcon size={16} />
+                </button>
+              )
+            )}
+
+            {catalog && onOpenPokedex && (
+              <button
+                type="button"
+                className="nav-btn nav-btn-secondary"
+                onClick={onOpenPokedex}
+              >
+                <span>{t("landing.openPokedexCta")}</span>
               </button>
             )}
+
+            {catalog && onLocalBattle && (
+              <button
+                type="button"
+                className="nav-btn nav-btn-secondary"
+                onClick={onLocalBattle}
+              >
+                <SwordsIcon size={15} />
+                <span>{t("landing.localBattleCta")}</span>
+              </button>
+            )}
+
             {error && (
-              <button className="nav-btn nav-btn-secondary" onClick={onRetry}>
-                {t("landing.retry")}
+              <button type="button" className="nav-btn nav-btn-secondary" onClick={onRetry}>
+                <RefreshIcon size={15} />
+                <span>{t("landing.retry")}</span>
               </button>
             )}
           </div>
 
           <div className="home-proof-v3">
-            <span><i>✓</i> {t("landing.featureCache")}</span>
-            <span><i>✓</i> {t("landing.featureTeam")}</span>
-            <span><i>✓</i> {t("landing.featurePokedex")}</span>
+            <span>
+              <span className="home-proof-check"><CheckIcon size={11} /></span>
+              {t("landing.featureCache")}
+            </span>
+            <span>
+              <span className="home-proof-check"><CheckIcon size={11} /></span>
+              {t("landing.featureTeam")}
+            </span>
+            <span>
+              <span className="home-proof-check"><CheckIcon size={11} /></span>
+              {t("landing.featurePokedex")}
+            </span>
           </div>
         </div>
 
-        {/* right-side glass battle preview */}
-        <div className="home-visual-v3" aria-hidden>
+        {/* Right-side interactive battle showcase */}
+        <div className="home-visual-v3">
           <div className="visual-topline-v3">
-            <span><i></i> LIVE ARENA PREVIEW</span>
-            <b>01 <small>/ 151</small></b>
+            <span className="visual-topline-left">
+              <i aria-hidden="true" />
+              <span>{t("landing.previewLabel")}</span>
+            </span>
+            <button type="button" className="visual-shuffle-btn" onClick={shufflePreview}>
+              <ShuffleIcon size={13} />
+              <span>{t("landing.previewShuffle")}</span>
+            </button>
           </div>
+
           <div className="visual-stage-v3">
-            <div className="visual-glow-v3 glow-blue-v3"></div>
-            <div className="visual-glow-v3 glow-red-v3"></div>
-            <div className="visual-ring-v3 ring-one-v3"></div>
-            <div className="visual-ring-v3 ring-two-v3"></div>
-            <div className="visual-ring-v3 ring-three-v3"></div>
-            <div className="visual-floor-v3 floor-enemy-v3"></div>
-            <div className="visual-floor-v3 floor-player-v3"></div>
+            <div
+              className="visual-glow-v3 glow-player-v3"
+              style={{ background: playerColor }}
+              aria-hidden="true"
+            />
+            <div
+              className="visual-glow-v3 glow-enemy-v3"
+              style={{ background: enemyColor }}
+              aria-hidden="true"
+            />
+            <div className="visual-ring-v3 ring-one-v3" aria-hidden="true" />
+            <div className="visual-ring-v3 ring-two-v3" aria-hidden="true" />
+            <div className="visual-ring-v3 ring-three-v3" aria-hidden="true" />
+            <div className="visual-floor-v3 floor-enemy-v3" aria-hidden="true" />
+            <div className="visual-floor-v3 floor-player-v3" aria-hidden="true" />
+
             <div className="visual-pokemon-v3 pokemon-enemy-v3">
               <img src={getPokemonSprite(preview.opponent, "front")} alt={preview.opponent} />
             </div>
             <div className="visual-pokemon-v3 pokemon-player-v3">
               <img src={getPokemonSprite(preview.player, "back")} alt={preview.player} />
             </div>
-            <div className="visual-vs-v3"><span>VS</span></div>
+
+            <div className="visual-vs-v3" aria-hidden="true">
+              <span>VS</span>
+            </div>
+
             <div className="visual-mon-tag-v3 enemy-tag-v3">
               <span className="tag-mark-v3 enemy-mark-v3">NPC</span>
-              <div><small>OPPONENT</small><b>{titleCase(preview.opponent)} <i>Lv. 50</i></b></div>
+              <div>
+                <small>{t("landing.opponentTag")}</small>
+                <b>
+                  {titleCase(preview.opponent)} <i>Lv. 50</i>
+                </b>
+              </div>
+              <div style={{ flexDirection: "row", gap: 4 }}>
+                {preview.opponentTypes.map((tp) => (
+                  <TypeIcon key={tp} type={tp} size={17} />
+                ))}
+              </div>
             </div>
+
             <div className="visual-mon-tag-v3 player-tag-v3">
               <span className="tag-mark-v3 player-mark-v3">YOU</span>
-              <div><small>YOUR ACTIVE</small><b>{titleCase(preview.player)} <i>Lv. 50</i></b></div>
+              <div>
+                <small>{t("landing.playerTag")}</small>
+                <b>
+                  {titleCase(preview.player)} <i>Lv. 50</i>
+                </b>
+              </div>
+              <div style={{ flexDirection: "row", gap: 4 }}>
+                {preview.playerTypes.map((tp) => (
+                  <TypeIcon key={tp} type={tp} size={17} />
+                ))}
+              </div>
             </div>
-            <div className="visual-bottomline-v3">
-              <span><i className="arena-ready-v3"></i> MATCH READY</span>
-              <span>TRAINER BATTLE <b>·</b> TURN 01</span>
-            </div>
+          </div>
+
+          <div className="visual-bottomline-v3">
+            <span className="visual-bottomline-left">
+              <i className="arena-ready-v3" aria-hidden="true" />
+              <span>{t("landing.previewMatchReady")}</span>
+            </span>
+            <span>{t("landing.previewMode")}</span>
           </div>
         </div>
       </section>
 
-      {/* ---- Metrics strip (live data) ---- */}
+      {/* ---- Metrics strip ---- */}
       <section className="home-metrics-v3">
         <div className="metrics-intro-v3">
-          <span className="metrics-icon-v3">◈</span>
+          <span className="metrics-icon-v3">
+            <CpuIcon size={18} />
+          </span>
           <div>
-            <b>LOCAL DATA CACHE</b>
-            <small>{loading ? t("landing.initializing") : "Ready for your next match"}</small>
+            <b>{t("landing.metricsTitle")}</b>
+            <small>
+              {loading
+                ? t("landing.initializing")
+                : error
+                  ? t("landing.metricsOffline")
+                  : t("landing.metricsReady")}
+            </small>
           </div>
         </div>
-        <div className="metric-v3"><strong>{pokemonCount || "—"}</strong><span>{t("landing.statsPokemon")}</span></div>
-        <div className="metric-v3"><strong>{moveCount || "—"}</strong><span>{t("landing.statsMoves")}</span></div>
-        <div className="metric-v3"><strong>{spriteCount || "—"}</strong><span>{t("landing.statsImages")}</span></div>
-        <div className="metrics-status-v3">
-          {loading ? (
-            <><i></i>{t("landing.progress", { progress: status.progress })}</>
-          ) : error ? (
-            <>{t("landing.retry")}</>
-          ) : (
-            <><i></i> ALL SYSTEMS READY</>
-          )}
+
+        <div className="metric-v3">
+          <strong>{pokemonCount}</strong>
+          <span>{t("landing.statsPokemon")}</span>
+        </div>
+        <div className="metric-v3">
+          <strong>{moveCount}</strong>
+          <span>{t("landing.statsMoves")}</span>
+        </div>
+        <div className="metric-v3">
+          <strong>{spriteCount}</strong>
+          <span>{t("landing.statsImages")}</span>
+        </div>
+
+        <div className={`metrics-status-v3${error ? " offline" : ""}`}>
+          <i aria-hidden="true" />
+          <span>
+            {loading
+              ? t("landing.progress", { progress: status.progress })
+              : error
+                ? t("landing.systemsOffline")
+                : t("landing.systemsReady")}
+          </span>
         </div>
       </section>
 
-      {/* ---- Loading / error banner ---- */}
+      {/* ---- Loading / Offline notice ---- */}
       {loading && (
-        <div className="nav-panel" style={{ marginTop: 18, padding: 18 }}>
-          <div className="spinner pokeball-spinner" aria-hidden />
-          <div style={{ fontWeight: 800, marginBottom: 6 }}>
-            {t("landing.loadingTitle", { step: status.step, total: status.total_steps })}
-          </div>
-          <div className="muted" style={{ marginBottom: 10 }}>
-            {status.message || t("landing.initializing")}
-          </div>
-          <div className="hp-bar-track" style={{ height: 10, background: "#26303f" }}>
-            <div className="hp-bar-fill" style={{ width: `${status.progress}%`, background: "var(--accent-2)" }} />
-          </div>
-          <div className="muted" style={{ marginTop: 6 }}>
-            {t("landing.progress", { progress: status.progress })}
+        <div className="status-banner-card">
+          <div className="status-banner-copy" style={{ alignItems: "center" }}>
+            <div className="spinner" aria-hidden="true" />
+            <div style={{ flex: 1 }}>
+              <strong>{t("landing.loadingTitle", { step: status.step, total: status.total_steps })}</strong>
+              <p>{status.message || t("landing.initializing")}</p>
+              <div className="hp-bar-track" style={{ marginTop: 10 }}>
+                <div
+                  className="hp-bar-fill"
+                  style={{ width: `${status.progress}%`, background: "var(--accent-2)" }}
+                />
+              </div>
+            </div>
           </div>
         </div>
       )}
 
       {error && (
-        <div className="nav-panel" style={{ marginTop: 18, padding: 18 }}>
-          <div className="error-banner">{error.banner}</div>
-          <div className="muted" style={{ marginBottom: 10 }}>{error.detail}</div>
-          <button className="nav-btn nav-btn-primary" onClick={onRetry}>{t("landing.retry")}</button>
+        <div className="status-banner-card">
+          <div className="status-banner-copy">
+            <div className="status-banner-icon">
+              <AlertIcon size={18} />
+            </div>
+            <div>
+              <strong>{t("landing.offlineNoticeTitle")}</strong>
+              <p>{t("landing.offlineNoticeDesc")}</p>
+            </div>
+          </div>
+          <div className="status-banner-actions">
+            <button type="button" className="nav-btn nav-btn-secondary" onClick={onRetry}>
+              <RefreshIcon size={15} />
+              <span>{t("landing.retry")}</span>
+            </button>
+            {onLocalBattle && (
+              <button type="button" className="nav-btn nav-btn-primary" onClick={onLocalBattle}>
+                <SwordsIcon size={15} />
+                <span>{t("landing.localBattleCta")}</span>
+              </button>
+            )}
+          </div>
         </div>
       )}
 
@@ -181,12 +367,14 @@ export function LandingPage({
       <section className="home-journey-v3">
         <div className="journey-heading-v3">
           <div>
-            <div className="section-kicker-v3">YOUR PATH TO THE ARENA</div>
-            <h2>Prepare. Analyze. <span>Battle.</span></h2>
-            <p>Everything you need between picking your Pokémon and making the winning move.</p>
+            <div className="section-kicker-v3">{t("landing.journeyKicker")}</div>
+            <h2>
+              {t("landing.journeyTitle1")} <span>{t("landing.journeyTitle2")}</span>
+            </h2>
+            <p>{t("landing.journeySubtitle")}</p>
           </div>
-          <div className="journey-number-v3" style={{ color: "#7792a8", fontSize: "0.5rem", letterSpacing: "1px", fontWeight: 1000, paddingBottom: "5px" }}>
-            THREE STEPS <b style={{ color: "#c7d6e1", marginLeft: 9 }}>01 — 03</b>
+          <div className="journey-step-count">
+            {t("landing.journeyStepsLabel")} <b>01 — 03</b>
           </div>
         </div>
 
@@ -194,46 +382,82 @@ export function LandingPage({
           <article className="journey-card-v3">
             <div className="journey-card-top-v3">
               <span className="journey-number-v3">01</span>
-              <span className="journey-icon-v3">✦</span>
+              <span className="journey-icon-v3">
+                <LayersIcon size={17} />
+              </span>
             </div>
-            <h3 style={{ marginTop: 14 }}>Build your lineup</h3>
-            <p>Choose up to six Pokémon, customize their abilities and moves, and arrange your lead.</p>
-            <button className="journey-link-v3" onClick={onStart}>
-              Open Team Builder <b>↗</b>
+            <h3>{t("landing.step1Title")}</h3>
+            <p>{t("landing.step1Desc")}</p>
+            <button
+              type="button"
+              className="journey-link-v3"
+              onClick={catalog ? onStart : onLocalBattle ?? onStart}
+            >
+              <span>{t("landing.step1Action")}</span>
+              <ArrowUpRightIcon size={15} />
             </button>
           </article>
 
           <article className="journey-card-v3">
             <div className="journey-card-top-v3">
               <span className="journey-number-v3">02</span>
-              <span className="journey-icon-v3">⌁</span>
+              <span className="journey-icon-v3">
+                <BarChartIcon size={17} />
+              </span>
             </div>
-            <div className="journey-mini-analysis-v3">
-              <div className="mini-score-v3"><strong>86</strong><small>/ 100</small></div>
-              <div className="mini-score-bars-v3"><i></i><i></i><i></i><i></i><i></i></div>
-              <div className="mini-type-row-v3"><span>WATER</span><span>ROCK</span><span>GRASS</span><span>FIRE</span></div>
+            <div className="journey-mini-preview">
+              <div className="mini-score-v3">
+                <strong>88</strong>
+                <small>/ 100</small>
+              </div>
+              <div className="mini-score-bars-v3" aria-hidden="true">
+                <i /><i /><i /><i /><i />
+              </div>
+              <div className="mini-type-row-v3">
+                {(["water", "fire", "grass", "electric"] as const).map((tp) => (
+                  <TypeIcon key={tp} type={tp} size={20} title={typeName(tp)} />
+                ))}
+              </div>
             </div>
-            <h3>Read your team</h3>
-            <p>Check type coverage, shared weaknesses, resistances, and opportunities to balance your squad.</p>
-            <button className="journey-link-v3" onClick={onStart}>
-              Explore team analysis <b>↗</b>
+            <h3>{t("landing.step2Title")}</h3>
+            <p>{t("landing.step2Desc")}</p>
+            <button
+              type="button"
+              className="journey-link-v3"
+              onClick={catalog ? onStart : onOpenPokedex ?? onStart}
+            >
+              <span>{t("landing.step2Action")}</span>
+              <ArrowUpRightIcon size={15} />
             </button>
           </article>
 
           <article className="journey-card-v3">
             <div className="journey-card-top-v3">
               <span className="journey-number-v3">03</span>
-              <span className="journey-icon-v3">⚔</span>
+              <span className="journey-icon-v3">
+                <SwordsIcon size={17} />
+              </span>
             </div>
-            <div className="journey-mini-battle-v3">
-              <div className="mini-fighter-v3"><span>YOU</span><b>KABUTOPS</b><i><em></em></i></div>
-              <strong>VS</strong>
-              <div className="mini-fighter-v3 enemy-mini-v3"><span>NPC</span><b>PIDGEY</b><i><em></em></i></div>
+            <div className="journey-mini-preview">
+              <div className="mini-fighter-v3">
+                <span>YOU · {titleCase(preview.player)}</span>
+                <i><em /></i>
+              </div>
+              <strong className="journey-mini-vs">VS</strong>
+              <div className="mini-fighter-v3 enemy-mini-v3">
+                <span>NPC · {titleCase(preview.opponent)}</span>
+                <i><em /></i>
+              </div>
             </div>
-            <h3>Enter the arena</h3>
-            <p>Make tactical choices in turn-based battles and follow every event in the battle log.</p>
-            <button className="journey-link-v3" onClick={onStart}>
-              Enter Battle <b>↗</b>
+            <h3>{t("landing.step3Title")}</h3>
+            <p>{t("landing.step3Desc")}</p>
+            <button
+              type="button"
+              className="journey-link-v3"
+              onClick={onLocalBattle ?? onStart}
+            >
+              <span>{t("landing.step3Action")}</span>
+              <ArrowUpRightIcon size={15} />
             </button>
           </article>
         </div>
@@ -241,20 +465,25 @@ export function LandingPage({
 
       {/* ---- Bottom CTA ---- */}
       <section className="home-bottom-v3">
-        <div className="bottom-emblem-v3">◉</div>
-        <div>
-          <small>YOUR TEAM IS WAITING</small>
-          <h2>Ready to make your first move?</h2>
-          <p>Start with a lineup. The arena is just one click away.</p>
+        <div className="bottom-emblem-v3">
+          <PokeballIcon size={22} />
         </div>
-        <button className="nav-btn nav-btn-primary" onClick={onStart} disabled={!catalog || loading}>
-          Build your team <b>→</b>
+        <div>
+          <small>{t("landing.bottomKicker")}</small>
+          <h2>{t("landing.bottomTitle")}</h2>
+          <p>{t("landing.bottomDesc")}</p>
+        </div>
+        <button
+          type="button"
+          className="nav-btn nav-btn-primary"
+          onClick={catalog ? onStart : onLocalBattle ?? onStart}
+        >
+          <span>{t("landing.bottomCta")}</span>
+          <ArrowRightIcon size={15} />
         </button>
       </section>
 
-      <footer className="home-footer-v3">
-        Local PokéAPI <span>·</span> FastAPI <span>·</span> React <span>—</span> {t("landing.footer")}
-      </footer>
+      <footer className="home-footer-v3">{t("landing.footer")}</footer>
     </div>
   );
 }

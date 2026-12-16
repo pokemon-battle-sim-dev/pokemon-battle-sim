@@ -1,9 +1,47 @@
 import { useTranslation } from "react-i18next";
 import { weatherName, terrainName } from "../../utils/format";
+import {
+  CompassIcon,
+  MoonIcon,
+  RainIcon,
+  SnowflakeIcon,
+  SparklesIcon,
+  SunIcon,
+  WindIcon,
+  ZapIcon,
+} from "../Icons";
+
+function WeatherGlyph({ name }: { name?: string }) {
+  switch (name) {
+    case "rain":
+      return <RainIcon size={16} />;
+    case "sandstorm":
+      return <WindIcon size={16} />;
+    case "hail":
+    case "snow":
+      return <SnowflakeIcon size={16} />;
+    case "shadow-sky":
+      return <MoonIcon size={16} />;
+    default:
+      return <SunIcon size={16} />;
+  }
+}
+
+function TerrainGlyph({ name }: { name?: string }) {
+  switch (name) {
+    case "electric":
+      return <ZapIcon size={16} />;
+    case "grassy":
+    case "misty":
+    case "psychic":
+      return <SparklesIcon size={16} />;
+    default:
+      return <CompassIcon size={16} />;
+  }
+}
 
 /**
- * Compact weather/terrain readout for the match strip (unified-preview layout).
- * Short name + optional turn remaining; no full-sentence banner.
+ * Compact weather/terrain readout for the match strip.
  */
 export function BattleEnvironment({
   environment,
@@ -20,18 +58,37 @@ export function BattleEnvironment({
 
   return (
     <div className="field-condition">
-      <span className="condition-icon">☀</span>
-      <div>
-        <b>{weatherText}</b>
-        <small>{t("weather.label") ?? "Weather"}</small>
+      <div className="condition-pair">
+        <span className="condition-icon">
+          <WeatherGlyph name={weather?.name} />
+        </span>
+        <div>
+          <b>
+            {weatherText}
+            {weather?.turns ? ` ${t("battle.turnsLeft", { turns: weather.turns })}` : ""}
+          </b>
+          <small>{t("weather.label")}</small>
+        </div>
       </div>
-      <span className="strip-divider"></span>
-      <span className="condition-icon">⌁</span>
-      <div>
-        <b>{terrainText}</b>
-        <small>{t("terrain.label") ?? "Terrain"}</small>
+
+      <span className="strip-divider" aria-hidden="true" />
+
+      <div className="condition-pair">
+        <span className="condition-icon">
+          <TerrainGlyph name={terrain?.name} />
+        </span>
+        <div>
+          <b>
+            {terrainText}
+            {terrain?.turns ? ` ${t("battle.turnsLeft", { turns: terrain.turns })}` : ""}
+          </b>
+          <small>{t("terrain.label")}</small>
+        </div>
       </div>
-      {trickRoom && trickRoom > 0 ? <small>{t("battle.trickRoom", { turns: trickRoom })}</small> : null}
+
+      {trickRoom && trickRoom > 0 ? (
+        <span className="trick-room-pill">{t("battle.trickRoom", { turns: trickRoom })}</span>
+      ) : null}
     </div>
   );
 }

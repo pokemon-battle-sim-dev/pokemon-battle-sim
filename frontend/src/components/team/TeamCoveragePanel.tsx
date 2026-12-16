@@ -4,15 +4,10 @@ import type { BuiltPokemon, PokemonProfile } from "../../types";
 import { ALL_TYPES, titleCase, typeName } from "../../utils/format";
 import { getPokemonImage } from "../../utils/pokemonAssets";
 import { computeTeamCoverage, type Grade } from "../../utils/typeCoverage";
+import { TypeIcon } from "../TypeIcon";
+import { SparklesIcon } from "../Icons";
 
 type Chart = Record<string, Record<string, number>>;
-
-// Emoji glyphs for the compact type-coverage grid (matches the reference design).
-const TYPE_EMOJI: Record<string, string> = {
-  normal: "⚪", fire: "🔥", water: "💧", electric: "⚡", grass: "🌿", ice: "❄",
-  fighting: "🥊", poison: "☠", ground: "🌍", flying: "🪽", psychic: "🔮", bug: "🐛",
-  rock: "🪨", ghost: "👻", dragon: "🐉", dark: "🌑", steel: "⚙️", fairy: "🧚",
-};
 
 const GRADE_BG: Record<Grade, string> = {
   excellent: "linear-gradient(145deg,#3e9c6d,#1f7148)",
@@ -21,6 +16,49 @@ const GRADE_BG: Record<Grade, string> = {
   weak: "linear-gradient(145deg,#e16b62,#bc424e)",
   building: "linear-gradient(145deg,#5a6470,#3a424e)",
 };
+
+const GRADE_RING_COLOR: Record<Grade, string> = {
+  excellent: "#52c987",
+  solid: "#5b9ef5",
+  fair: "#f4c75b",
+  weak: "#ef4444",
+  building: "#678097",
+};
+
+function ScoreRing({ score, grade }: { score: number; grade: Grade }) {
+  const r = 26;
+  const c = 2 * Math.PI * r;
+  const pct = Math.max(0, Math.min(100, score));
+  const offset = c * (1 - pct / 100);
+  return (
+    <div className="score-ring-wrap">
+      <svg width="64" height="64" viewBox="0 0 64 64" aria-hidden="true">
+        <circle
+          cx="32"
+          cy="32"
+          r={r}
+          fill="none"
+          stroke="var(--border-strong)"
+          strokeWidth="5"
+        />
+        <circle
+          cx="32"
+          cy="32"
+          r={r}
+          fill="none"
+          stroke={GRADE_RING_COLOR[grade]}
+          strokeWidth="5"
+          strokeLinecap="round"
+          strokeDasharray={c}
+          strokeDashoffset={offset}
+          transform="rotate(-90 32 32)"
+          style={{ transition: "stroke-dashoffset 0.55s cubic-bezier(0.22, 1, 0.36, 1)" }}
+        />
+      </svg>
+      <span className="score-ring-num">{score}</span>
+    </div>
+  );
+}
 
 export function TeamCoveragePanel({
   team,
@@ -43,14 +81,20 @@ export function TeamCoveragePanel({
     return (
       <aside className="nav-panel analysis-panel">
         <div className="score-wrap">
-          <div>
-            <div className="score-label">{t("coverage.scoreLabel")}</div>
-            <div className="score"><strong>—</strong><span>/ 100</span></div>
+          <div className="score-gauge-row">
+            <ScoreRing score={0} grade="building" />
+            <div>
+              <div className="score-label">{t("coverage.scoreLabel")}</div>
+              <div className="score">
+                <strong>—</strong>
+                <span>/ 100</span>
+              </div>
+            </div>
           </div>
           <div className="grade" style={{ background: GRADE_BG.building }}>·</div>
         </div>
         <div className="analysis-block">
-          <div className="muted" style={{ fontSize: "0.68rem" }}>{t("coverage.empty")}</div>
+          <div className="muted">{t("coverage.empty")}</div>
         </div>
       </aside>
     );
@@ -61,22 +105,37 @@ export function TeamCoveragePanel({
     (tp) => !coverage.analysis.weaknesses[tp]
   );
 
+  const counts = ALL_TYPES.reduce(
+    (acc, tp) => {
+      const seg = coverage.grid[tp] ?? "neutral";
+      acc[seg] = (acc[seg] ?? 0) + 1;
+      return acc;
+    },
+    {} as Record<string, number>
+  );
+
+  const gradeLetter =
+    coverage.grade === "excellent" ? "A"
+      : coverage.grade === "solid" ? "B"
+      : coverage.grade === "fair" ? "C"
+      : coverage.grade === "weak" ? "D"
+      : "·";
+
   return (
     <aside className="nav-panel analysis-panel">
       <div className="score-wrap">
-        <div>
-          <div className="score-label">{t("coverage.scoreLabel")}</div>
-          <div className="score">
-            <strong>{coverage.score}</strong>
-            <span>/ 100</span>
+        <div className="score-gauge-row">
+          <ScoreRing score={coverage.score} grade={coverage.grade} />
+          <div>
+            <div className="score-label">{t("coverage.scoreLabel")}</div>
+            <div className="score">
+              <strong>{coverage.score}</strong>
+              <span>/ 100</span>
+            </div>
           </div>
         </div>
         <div className="grade" style={{ background: GRADE_BG[coverage.grade] }}>
-          {coverage.grade === "excellent" ? "A"
-            : coverage.grade === "solid" ? "B"
-            : coverage.grade === "fair" ? "C"
-            : coverage.grade === "weak" ? "D"
-            : "·"}
+          {gradeLetter}
         </div>
       </div>
 
@@ -89,16 +148,34 @@ export function TeamCoveragePanel({
         </span>
       </div>
 
+      <div className="coverage-bar-wrap">
+        <div className="coverage-bar" aria-label={t("coverage.title")}>
+          {counts.resisted > 0 && (
+            <div className="coverage-seg seg-resisted" style={{ flex: counts.resisted }} title={t("coverage.segResisted")} />
+          )}
+          {counts.neutral > 0 && (
+            <div className="coverage-seg seg-neutral" style={{ flex: counts.neutral }} title={t("coverage.segNeutral")} />
+          )}
+          {counts.unresisted > 0 && (
+            <div className="coverage-seg seg-unresisted" style={{ flex: counts.unresisted }} title={t("coverage.segUnresisted")} />
+          )}
+          {counts.critical > 0 && (
+            <div className="coverage-seg seg-critical" style={{ flex: counts.critical }} title={t("coverage.segCritical")} />
+          )}
+        </div>
+      </div>
+
       <div className="cover-grid">
         {ALL_TYPES.map((tp) => {
           const seg = coverage.grid[tp] ?? "neutral";
+          const cls =
+            seg === "resisted" ? "good"
+              : seg === "critical" ? "bad"
+              : seg === "unresisted" ? "warn"
+              : "";
           return (
-            <div
-              key={tp}
-              className={`type-cell ${seg === "resisted" ? "good" : seg === "critical" ? "bad" : ""}`}
-              title={typeName(tp)}
-            >
-              {TYPE_EMOJI[tp] ?? "·"}
+            <div key={tp} className={`type-cell ${cls}`} title={typeName(tp)}>
+              <TypeIcon type={tp} size={20} />
               {seg === "critical" || seg === "unresisted" ? (
                 <em>{seg === "critical" ? "2×" : "–"}</em>
               ) : null}
@@ -113,7 +190,9 @@ export function TeamCoveragePanel({
           <div className="chip-list">
             {weakTypes.map((tp) => (
               <span key={tp} className="nav-chip">
-                {TYPE_EMOJI[tp]} {typeName(tp)} <b>×{coverage.analysis.weaknesses[tp]}</b>
+                <TypeIcon type={tp} size={15} />
+                <span>{typeName(tp)}</span>
+                <b>×{coverage.analysis.weaknesses[tp]}</b>
               </span>
             ))}
           </div>
@@ -125,7 +204,10 @@ export function TeamCoveragePanel({
           <h3>{t("coverage.segResisted")}</h3>
           <div className="chip-list">
             {resistTypes.map((tp) => (
-              <span key={tp} className="nav-chip">{TYPE_EMOJI[tp]} {typeName(tp)}</span>
+              <span key={tp} className="nav-chip">
+                <TypeIcon type={tp} size={15} />
+                <span>{typeName(tp)}</span>
+              </span>
             ))}
           </div>
         </div>
@@ -138,8 +220,8 @@ export function TeamCoveragePanel({
             {coverage.suggestions.map((s) => (
               <button
                 key={s.name}
+                type="button"
                 className="recommend-card"
-                style={{ border: "none", cursor: "pointer", display: "inline-flex" }}
                 onClick={() => onPickSpecies?.(s.name)}
                 title={t("coverage.recommendPatches", { types: s.patches.map(typeName).join("/") || "—" })}
               >
@@ -153,11 +235,14 @@ export function TeamCoveragePanel({
       )}
 
       <div className="suggest">
-        ✦ {weakTypes.length === 0
-          ? "Your team has strong defensive coverage."
-          : (coverage.suggestedType
-            ? t("coverage.insightSuggest", { type: typeName(coverage.suggestedType) })
-            : "Consider balancing your shared weaknesses.")}
+        <SparklesIcon size={15} style={{ color: "var(--gold-text)", flexShrink: 0 }} />
+        <span>
+          {weakTypes.length === 0
+            ? t("coverage.insightBalanced")
+            : coverage.suggestedType
+              ? t("coverage.insightSuggest", { type: typeName(coverage.suggestedType) })
+              : t("coverage.insightGeneral")}
+        </span>
       </div>
     </aside>
   );

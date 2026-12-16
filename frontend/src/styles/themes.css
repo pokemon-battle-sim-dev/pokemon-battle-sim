@@ -1,149 +1,283 @@
-/*
-   Theme palettes: each theme overrides the surface/text/gradient tokens defined
-   in global.css. The naval (default, no data-theme override) palette lives in
-   global.css `:root`. When a theme is selected, every component — panels, cards,
-   arena, hero, HUD — recolours because those styles now read the CSS variables
-   defined here rather than hardcoded hex values. */
+/* ============================================================================
+   Theme Palettes — Classic (Naval), Light, Ocean, Meadow
+   Every surface, text, border, button, badge, and arena surface derives from
+   these tokens so switching themes recolours the entire application coherently.
+   ========================================================================== */
 
 [data-theme="classic"] {
-  /* "classic" is the default naval palette; no overrides needed (falls back to :root). */
+  /* Classic inherits all default deep-sea naval tokens from :root */
 }
 
 [data-theme="light"] {
-  --bg: #edf1f7;
-  --bg2: #e2e8f1;
+  --bg: #eef3f9;
+  --bg2: #e3ebf5;
   --bg-panel: #ffffff;
-  --bg-elevated: #f4f6fa;
+  --bg-elevated: #f6f8fc;
   --bg-input: #ffffff;
-  --border: rgba(20, 40, 70, 0.12);
-  --border-strong: rgba(20, 40, 70, 0.22);
-  --line-2: rgba(20, 40, 70, 0.22);
-  --bg-grad: radial-gradient(ellipse at 50% -20%, rgba(70, 110, 170, 0.12), transparent 48%),
-    radial-gradient(1200px 600px at 80% -10%, #dbe7fb 0%, transparent 55%),
-    radial-gradient(900px 500px at -10% 110%, #fbe4e8 0%, transparent 50%);
-  --text: #1b2433;
-  --text-dim: #55627a;
-  --text-faint: #8a94a8;
 
-  /* naval surface tokens → light equivalents */
-  --panel-grad: linear-gradient(145deg, #ffffff, #f2f5f9);
-  --card-grad: linear-gradient(145deg, #ffffff, #eef2f8);
-  --card-grad-2: linear-gradient(140deg, #ffffff, #e8eef6);
-  --elev-grad: linear-gradient(145deg, #ffffff, #f0f4fa);
-  --arena-grad: linear-gradient(180deg, #dfe9f4 0%, #d3e1ef 42%, #c4d6e8 100%);
-  --hero-grad:
-    radial-gradient(ellipse at 76% 18%, rgba(120, 150, 230, 0.28), transparent 34%),
-    radial-gradient(ellipse at 85% 93%, rgba(230, 140, 160, 0.22), transparent 36%),
-    linear-gradient(118deg, #1f3d68 0%, #2a4a7c 48%, #3d4a80 100%);
-  --hud-grad: linear-gradient(135deg, rgba(255, 255, 255, 0.97), rgba(240, 244, 250, 0.98));
   --surface: #ffffff;
-  --surface-2: #f4f6fa;
-  --surface-3: #eef2f7;
-  --surface-4: #eef2f7;
-  --surface-5: #e8eef5;
-  --surface-6: #dfe7f0;
-  --surface-deep: #f2f5f9;
-  --surface-deeper: #f4f7fb;
-  --gold: #c9961a;
-  --gold-soft: #c9961a;
-  --gold-text: #a97e14;
+  --surface-2: #f4f7fb;
+  --surface-3: #eaf0f8;
+  --surface-4: #e2eaf4;
+  --surface-5: #dbe5f2;
+  --surface-6: #d0dced;
+  --surface-deep: #f2f6fb;
+  --surface-deeper: #e8eef7;
 
-  --accent: #d9454f;
-  --accent-2: #3b74c9;
-  --accent-3: #d9a61f;
-  --shadow: 0 10px 30px rgba(30, 50, 90, 0.12);
-  --shadow-soft: 0 4px 16px rgba(30, 50, 90, 0.08);
+  --border: rgba(20, 42, 74, 0.12);
+  --border-strong: rgba(20, 42, 74, 0.22);
+  --line-2: rgba(20, 42, 74, 0.18);
+
+  --bg-grad:
+    radial-gradient(ellipse at 50% -18%, rgba(59, 130, 246, 0.12), transparent 52%),
+    radial-gradient(1100px 600px at 85% -8%, #dbeafe 0%, transparent 55%),
+    radial-gradient(900px 520px at -8% 110%, #fee2e2 0%, transparent 50%);
+
+  --text: #122033;
+  --text-dim: #4c5d75;
+  --text-faint: #7c8ca3;
+
+  --panel-grad: linear-gradient(155deg, rgba(255, 255, 255, 0.98), rgba(244, 248, 253, 0.96));
+  --card-grad: linear-gradient(150deg, #ffffff, #f2f6fc);
+  --card-grad-2: linear-gradient(145deg, #ffffff, #ebf1f9);
+  --elev-grad: linear-gradient(150deg, #ffffff, #f3f7fc);
+  --arena-grad: linear-gradient(180deg, #dbe8f6 0%, #cddff2 48%, #bfd4eb 100%);
+  --hero-grad:
+    radial-gradient(ellipse at 78% 18%, rgba(99, 145, 242, 0.28), transparent 36%),
+    radial-gradient(ellipse at 86% 92%, rgba(235, 118, 138, 0.22), transparent 38%),
+    linear-gradient(122deg, #1b3b66 0%, #244a7d 52%, #39447a 100%);
+  --hud-grad: linear-gradient(145deg, rgba(255, 255, 255, 0.94), rgba(241, 246, 252, 0.96));
+
+  --topbar-bg: rgba(255, 255, 255, 0.84);
+  --btn-sec-bg: #eef3fa;
+  --btn-sec-border: #c5d4e6;
+  --btn-sec-text: #1c314b;
+  --btn-hover-bg: #e2ebf6;
+  --btn-hover-border: #9eb6d4;
+  --chip-bg: #eaf0f8;
+  --chip-border: #c8d6e6;
+  --chip-text: #273c57;
+
+  --gold: #c88d12;
+  --gold-soft: #d49716;
+  --gold-text: #9d6c07;
+
+  --accent: #dc3f4d;
+  --accent-2: #2b6cb0;
+  --accent-3: #d49716;
+
+  --shadow: 0 18px 42px rgba(24, 48, 86, 0.12);
+  --shadow-soft: 0 6px 20px rgba(24, 48, 86, 0.07);
 }
 
-[data-theme="light"] .hp-bar-track {
-  background: rgba(0, 0, 0, 0.08);
-  border-color: rgba(0, 0, 0, 0.12);
+[data-theme="light"] .hp-bar-track,
+[data-theme="light"] .hp-track-pro {
+  background: rgba(15, 32, 56, 0.1);
+  border-color: rgba(15, 32, 56, 0.14);
 }
-[data-theme="light"] .stat-bar .track { background: rgba(0, 0, 0, 0.08); }
-[data-theme="light"] .hp-num { color: #1b2433; }
-[data-theme="light"] .naval-topbar { background: rgba(255, 255, 255, 0.78); border-bottom-color: rgba(20, 40, 70, 0.12); }
-[data-theme="light"] .naval-topbar .nav button { color: #55627a; }
-[data-theme="light"] .naval-topbar .nav button.active { color: #1b2433; background: #e6ecf4; box-shadow: inset 0 0 0 1px #c5d2e2; }
-[data-theme="light"] .naval-topbar .brand-mark { border-color: #c7d2df; }
-[data-theme="light"] .arena-divider { background: #eef2f7cc; }
-[data-theme="light"] .arena-divider span { color: #55627a; }
+[data-theme="light"] .stat-bar .track {
+  background: rgba(15, 32, 56, 0.09);
+}
+[data-theme="light"] .hp-num {
+  color: #122033;
+}
+[data-theme="light"] .arena-divider {
+  background: rgba(255, 255, 255, 0.86);
+  border-color: rgba(20, 42, 74, 0.18);
+}
+[data-theme="light"] .arena-divider span {
+  color: #36506e;
+}
+[data-theme="light"] .arena-vignette {
+  background: radial-gradient(ellipse at center, transparent 48%, rgba(28, 56, 92, 0.12) 100%);
+}
+[data-theme="light"] .arena-bottom-shade {
+  background: linear-gradient(180deg, transparent, rgba(164, 188, 214, 0.22));
+}
+[data-theme="light"] .arena-pro::before {
+  background:
+    radial-gradient(ellipse at 76% 30%, rgba(84, 138, 206, 0.16), transparent 36%),
+    radial-gradient(ellipse at 22% 74%, rgba(62, 168, 136, 0.14), transparent 38%);
+}
+[data-theme="light"] .arena-side-label {
+  color: #2b435d;
+}
+[data-theme="light"] .fighter-hud {
+  border-color: rgba(24, 50, 88, 0.16);
+  box-shadow: 0 12px 28px rgba(22, 46, 82, 0.12);
+}
+[data-theme="light"] .hud-name strong {
+  color: #112238;
+}
+[data-theme="light"] .hud-name small,
+[data-theme="light"] .ability-label,
+[data-theme="light"] .hud-hp > div:first-child,
+[data-theme="light"] .hud-hp b i {
+  color: #4b617a;
+}
+[data-theme="light"] .hud-hp b {
+  color: #112238;
+}
+[data-theme="light"] .level-pill {
+  background: #e5edf7;
+  border-color: #c5d4e7;
+  color: #243b57;
+}
+[data-theme="light"] .command-card {
+  background: linear-gradient(145deg, #ffffff, #f2f6fb);
+  border-color: #cfdbe9;
+}
+[data-theme="light"] .command-card:hover {
+  background: linear-gradient(145deg, #ffffff, #e8f0fa);
+  border-color: #7ea3cc;
+}
+[data-theme="light"] .command-copy strong {
+  color: #13253b;
+}
+[data-theme="light"] .command-copy small {
+  color: #546a82;
+}
+[data-theme="light"] .command-fight {
+  background: linear-gradient(145deg, #fff5f5, #fde9eb);
+  border-color: #ebb7bc;
+}
+[data-theme="light"] .command-fight:hover {
+  background: linear-gradient(145deg, #fff0f1, #fadadd);
+  border-color: #df848d;
+}
+[data-theme="light"] .mode-switch-pro {
+  background: #e8eef6;
+  border-color: #c8d6e6;
+}
+[data-theme="light"] .mode-switch-pro button {
+  color: #4e637b;
+}
+[data-theme="light"] .mode-switch-pro button.active {
+  background: linear-gradient(135deg, #2b6cb0, #1f538c);
+  color: #ffffff;
+}
+[data-theme="light"] .exit-pro {
+  background: #fdf2f3;
+  border-color: #eabec2;
+  color: #b9323d;
+}
+[data-theme="light"] .exit-pro:hover {
+  background: #fbe3e5;
+  border-color: #d97c84;
+}
 
 [data-theme="ocean"] {
-  --bg: #071522;
-  --bg2: #0a1c2c;
-  --bg-panel: #0c2030;
-  --bg-elevated: #10293d;
-  --bg-input: #081522;
-  --border: rgba(140, 190, 220, 0.16);
-  --border-strong: rgba(140, 190, 220, 0.3);
-  --line-2: rgba(140, 190, 220, 0.3);
-  --text: #eaf6ff;
-  --text-dim: #9cc4dd;
-  --text-faint: #5f88a6;
+  --bg: #061421;
+  --bg2: #091c2d;
+  --bg-panel: #0c2235;
+  --bg-elevated: #102b42;
+  --bg-input: #071625;
 
-  --panel-grad: linear-gradient(145deg, #0e2638, #0a1c2c);
-  --card-grad: linear-gradient(145deg, #10304a, #0c2236);
-  --card-grad-2: linear-gradient(140deg, #143850, #0f2a40);
-  --elev-grad: linear-gradient(145deg, #103048, #0c2438);
-  --arena-grad: linear-gradient(180deg, #123d58 0%, #103a52 42%, #0c2b42 100%);
+  --surface: #0c2235;
+  --surface-2: #102b42;
+  --surface-3: #133550;
+  --surface-4: #153c59;
+  --surface-5: #11324c;
+  --surface-6: #184464;
+  --surface-deep: #091b2b;
+  --surface-deeper: #0d263b;
+
+  --border: rgba(126, 198, 232, 0.16);
+  --border-strong: rgba(126, 198, 232, 0.3);
+  --line-2: rgba(126, 198, 232, 0.24);
+  --bg-grad:
+    radial-gradient(ellipse at 50% -20%, rgba(34, 195, 214, 0.18), transparent 48%),
+    radial-gradient(1200px 600px at 82% -10%, #0e324d 0%, transparent 55%),
+    radial-gradient(900px 500px at -10% 110%, #0d263d 0%, transparent 50%);
+
+  --text: #eaf6ff;
+  --text-dim: #98c1da;
+  --text-faint: #5e89a6;
+
+  --panel-grad: linear-gradient(145deg, rgba(14, 39, 59, 0.96), rgba(9, 27, 43, 0.98));
+  --card-grad: linear-gradient(145deg, #10324c, #0b2337);
+  --card-grad-2: linear-gradient(140deg, #143b57, #0e2c43);
+  --elev-grad: linear-gradient(145deg, #10314a, #0b2337);
+  --arena-grad: linear-gradient(180deg, #11415e 0%, #0f3a54 46%, #0a2940 100%);
   --hero-grad:
-    radial-gradient(ellipse at 76% 18%, rgba(60, 140, 190, 0.34), transparent 34%),
-    radial-gradient(ellipse at 85% 93%, rgba(60, 160, 180, 0.24), transparent 36%),
-    linear-gradient(118deg, #0e2f4c 0%, #113a5c 48%, #1b3a58 100%);
+    radial-gradient(ellipse at 76% 18%, rgba(45, 190, 215, 0.32), transparent 34%),
+    radial-gradient(ellipse at 85% 93%, rgba(60, 140, 220, 0.24), transparent 36%),
+    linear-gradient(118deg, #0b2e4a 0%, #103e61 48%, #153959 100%);
   --hud-grad: linear-gradient(135deg, rgba(13, 49, 74, 0.94), rgba(9, 34, 54, 0.97));
-  --surface: #0c2030;
-  --surface-2: #10293d;
-  --surface-3: #12334c;
-  --surface-4: #12334c;
-  --surface-5: #113048;
-  --surface-6: #153a54;
-  --surface-deep: #0a2030;
-  --surface-deeper: #0c2438;
+
+  --topbar-bg: rgba(6, 20, 33, 0.84);
+  --btn-sec-bg: #12334d;
+  --btn-sec-border: #2a597a;
+  --btn-sec-text: #daf0ff;
+  --btn-hover-bg: #184263;
+  --btn-hover-border: #4883ad;
+  --chip-bg: #143854;
+  --chip-border: #2d5c7d;
+  --chip-text: #cfe9fa;
+
   --gold: #f4c75b;
   --gold-soft: #f0c65d;
-  --gold-text: #eac45f;
+  --gold-text: #f3cc6d;
 
   --accent: #22c3d6;
-  --accent-2: #3b9df0;
+  --accent-2: #4ca8f5;
   --accent-3: #f4c75b;
 }
 
 [data-theme="meadow"] {
-  --bg: #0a140e;
-  --bg2: #0e1a12;
-  --bg-panel: #12201a;
-  --bg-elevated: #17291f;
-  --bg-input: #0a140e;
-  --border: rgba(150, 200, 170, 0.16);
-  --border-strong: rgba(150, 200, 170, 0.3);
-  --line-2: rgba(150, 200, 170, 0.3);
-  --text: #ecf9f0;
-  --text-dim: #a3cbb2;
-  --text-faint: #6b8f79;
+  --bg: #08130d;
+  --bg2: #0d1c14;
+  --bg-panel: #112219;
+  --bg-elevated: #162c20;
+  --bg-input: #0a1710;
 
-  --panel-grad: linear-gradient(145deg, #14281e, #0e1a12);
-  --card-grad: linear-gradient(145deg, #163225, #10251a);
-  --card-grad-2: linear-gradient(140deg, #1a3c2a, #142c1f);
-  --elev-grad: linear-gradient(145deg, #163227, #10271c);
-  --arena-grad: linear-gradient(180deg, #1c4330 0%, #183d2b 42%, #102a1e 100%);
+  --surface: #112219;
+  --surface-2: #162c20;
+  --surface-3: #193627;
+  --surface-4: #1d3f2d;
+  --surface-5: #173324;
+  --surface-6: #214834;
+  --surface-deep: #0b1811;
+  --surface-deeper: #102419;
+
+  --border: rgba(142, 204, 165, 0.16);
+  --border-strong: rgba(142, 204, 165, 0.3);
+  --line-2: rgba(142, 204, 165, 0.24);
+  --bg-grad:
+    radial-gradient(ellipse at 50% -20%, rgba(78, 203, 125, 0.16), transparent 48%),
+    radial-gradient(1200px 600px at 80% -10%, #163322 0%, transparent 55%),
+    radial-gradient(900px 500px at -10% 110%, #182b1d 0%, transparent 50%);
+
+  --text: #ecf9f0;
+  --text-dim: #9ec8ae;
+  --text-faint: #678f76;
+
+  --panel-grad: linear-gradient(145deg, rgba(20, 41, 30, 0.96), rgba(13, 27, 19, 0.98));
+  --card-grad: linear-gradient(145deg, #163324, #10251a);
+  --card-grad-2: linear-gradient(140deg, #1a3d2b, #132c1f);
+  --elev-grad: linear-gradient(145deg, #163226, #10261b);
+  --arena-grad: linear-gradient(180deg, #1b4430 0%, #163a28 46%, #0f291c 100%);
   --hero-grad:
-    radial-gradient(ellipse at 76% 18%, rgba(120, 190, 140, 0.3), transparent 34%),
-    radial-gradient(ellipse at 85% 93%, rgba(150, 180, 90, 0.22), transparent 36%),
-    linear-gradient(118deg, #143228 0%, #173d2d 48%, #1f3528 100%);
-  --hud-grad: linear-gradient(135deg, rgba(18, 42, 30, 0.94), rgba(11, 28, 20, 0.97));
-  --surface: #12201a;
-  --surface-2: #17291f;
-  --surface-3: #1a3525;
-  --surface-4: #1a3525;
-  --surface-5: #183023;
-  --surface-6: #1e3d2b;
-  --surface-deep: #0a140e;
-  --surface-deeper: #10251a;
+    radial-gradient(ellipse at 76% 18%, rgba(110, 205, 145, 0.3), transparent 34%),
+    radial-gradient(ellipse at 85% 93%, rgba(180, 195, 85, 0.2), transparent 36%),
+    linear-gradient(118deg, #123326 0%, #17402e 48%, #1f3626 100%);
+  --hud-grad: linear-gradient(135deg, rgba(18, 43, 30, 0.94), rgba(11, 28, 20, 0.97));
+
+  --topbar-bg: rgba(8, 19, 13, 0.84);
+  --btn-sec-bg: #173525;
+  --btn-sec-border: #2e5d44;
+  --btn-sec-text: #daf5e4;
+  --btn-hover-bg: #1f4531;
+  --btn-hover-border: #498a67;
+  --chip-bg: #1a3a29;
+  --chip-border: #326348;
+  --chip-text: #d0eedb;
+
   --gold: #f4c75b;
   --gold-soft: #f0c65d;
-  --gold-text: #eac45f;
+  --gold-text: #f3cb6c;
 
   --accent: #4ecb7d;
-  --accent-2: #6ec9a0;
+  --accent-2: #62cf9e;
   --accent-3: #f4c75b;
 }

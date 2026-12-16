@@ -1,9 +1,11 @@
+import type { CSSProperties } from "react";
 import { useTranslation } from "react-i18next";
 import type { TeamMemberInfo } from "../../types";
-import { titleCase } from "../../utils/format";
+import { titleCase, typeColor } from "../../utils/format";
 import { getPokemonImage } from "../../utils/pokemonAssets";
 import { StatusChips } from "../StatusChips";
 import { HealthBar } from "./HealthBar";
+import { ArrowLeftIcon } from "../Icons";
 
 export function SwitchSelector({
   team,
@@ -22,49 +24,79 @@ export function SwitchSelector({
 }) {
   const { t } = useTranslation();
   return (
-    <div className="card">
-      <h4>{forced ? t("battle.forcedSwitchTitle") : t("battle.switchTitle")}</h4>
+    <div>
+      <div className="command-head">
+        <div>
+          <div className="command-eyebrow">{t("battle.pokemon")}</div>
+          <h2>{forced ? t("battle.forcedSwitchTitle") : t("battle.switchTitle")}</h2>
+        </div>
+        {!forced && onBack && (
+          <button
+            type="button"
+            className="nav-btn nav-btn-secondary"
+            onClick={onBack}
+            style={{ padding: "8px 14px" }}
+          >
+            <ArrowLeftIcon size={14} />
+            <span>{t("common.back")}</span>
+          </button>
+        )}
+      </div>
+
       {forced && <div className="error-banner">{t("battle.forcedNotice")}</div>}
       {!forced && <div className="muted">{t("battle.switchHint")}</div>}
-      {team.map((member, idx) => {
-        const fainted = member.fainted;
-        const active = idx === activeIdx;
-        const selectable = !fainted && !active;
-        return (
-          <div key={member.id ?? idx} className="pokemon-card">
-            <img
-              className="thumb"
-              src={getPokemonImage(member.name, "full")}
-              alt={member.name}
-              onError={(e) => ((e.target as HTMLImageElement).style.visibility = "hidden")}
-            />
-            <div className="info">
-              <div style={{ fontWeight: 700 }}>
-                {titleCase(member.name)} · Lv.{member.level}{" "}
-                {active ? t("battle.onField") : fainted ? t("battle.faintedTag") : ""}
-              </div>
-              <HealthBar current={member.current_hp} max={member.max_hp} />
-              <StatusChips
-                status={member.status}
-                volatileStatuses={member.volatile_statuses}
-                substituteHp={member.substitute_hp}
+
+      <div className="switch-grid">
+        {team.map((member, idx) => {
+          const fainted = member.fainted || member.current_hp <= 0;
+          const active = idx === activeIdx;
+          return (
+            <div
+              key={member.id ?? idx}
+              className="pokemon-card"
+              style={{ "--type-accent": typeColor(member.types[0] ?? "normal") } as CSSProperties}
+            >
+              <img
+                className="thumb"
+                src={getPokemonImage(member.name, "full")}
+                alt={member.name}
+                onError={(e) => ((e.target as HTMLImageElement).style.visibility = "hidden")}
               />
+              <div className="info">
+                <div style={{ fontWeight: 700, display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
+                  <span>{titleCase(member.name)}</span>
+                  <span className="slot-pill">Lv.{member.level}</span>
+                  {active && <span className="slot-pill lead">{t("battle.onField")}</span>}
+                  {fainted && <span className="slot-pill">{t("battle.faintedTag")}</span>}
+                </div>
+                <HealthBar current={member.current_hp} max={member.max_hp} />
+                <StatusChips
+                  status={member.status}
+                  volatileStatuses={member.volatile_statuses}
+                  substituteHp={member.substitute_hp}
+                />
+              </div>
+              <div className="actions">
+                {active ? (
+                  <span className="muted">{t("battle.currentActive")}</span>
+                ) : fainted ? (
+                  <span className="muted">{t("battle.cannotSwitch")}</span>
+                ) : (
+                  <button
+                    type="button"
+                    className="nav-btn nav-btn-primary"
+                    style={{ padding: "8px 12px", fontSize: "0.78rem" }}
+                    disabled={busy}
+                    onClick={() => onSwitch(idx)}
+                  >
+                    {t("battle.switchIn")}
+                  </button>
+                )}
+              </div>
             </div>
-            <div className="actions">
-              {active ? (
-                <span className="muted">{t("battle.currentActive")}</span>
-              ) : fainted ? (
-                <span className="muted">{t("battle.cannotSwitch")}</span>
-              ) : (
-                <button className="primary" disabled={busy} onClick={() => onSwitch(idx)}>
-                  {t("battle.switchIn")}
-                </button>
-              )}
-            </div>
-          </div>
-        );
-      })}
-      {!forced && onBack && <button onClick={onBack}>{t("common.back")}</button>}
+          );
+        })}
+      </div>
     </div>
   );
 }
