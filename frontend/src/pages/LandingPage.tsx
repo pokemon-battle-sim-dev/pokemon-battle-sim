@@ -1,8 +1,10 @@
+import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { PokedexCatalog } from "../types";
 import type { BootstrapError, CacheStatus } from "../hooks/useBootstrap";
 import type { ImagePreloadState } from "../hooks/useImagePreload";
 import { getPokemonSprite } from "../utils/pokemonAssets";
+import { titleCase } from "../utils/format";
 
 /**
  * Landing (home) page — v3 redesign following the unified-preview.html design
@@ -31,6 +33,20 @@ export function LandingPage({
   const pokemonCount = catalog ? catalog.names.length : 0;
   const moveCount = catalog ? Object.keys(catalog.moves).length : 0;
   const spriteCount = imagePreload.done ? imagePreload.total : imagePreload.loaded;
+
+  // Randomly pick one opponent and one player Pokémon each time the catalog is
+  // ready, so the landing's live arena preview varies on every visit.
+  const [preview, setPreview] = useState<{ opponent: string; player: string }>({
+    opponent: "pidgey",
+    player: "kabutops",
+  });
+  useEffect(() => {
+    if (!catalog || catalog.names.length < 2) return;
+    const pool = [...catalog.names];
+    const opponent = pool.splice(Math.floor(Math.random() * pool.length), 1)[0];
+    const player = pool[Math.floor(Math.random() * pool.length)];
+    setPreview({ opponent, player });
+  }, [catalog]);
 
   return (
     <div className="app home-v3">
@@ -82,19 +98,19 @@ export function LandingPage({
             <div className="visual-floor-v3 floor-enemy-v3"></div>
             <div className="visual-floor-v3 floor-player-v3"></div>
             <div className="visual-pokemon-v3 pokemon-enemy-v3">
-              <img src={getPokemonSprite("pidgey", "front")} alt="Pidgey" />
+              <img src={getPokemonSprite(preview.opponent, "front")} alt={preview.opponent} />
             </div>
             <div className="visual-pokemon-v3 pokemon-player-v3">
-              <img src={getPokemonSprite("kabutops", "back")} alt="Kabutops" />
+              <img src={getPokemonSprite(preview.player, "back")} alt={preview.player} />
             </div>
             <div className="visual-vs-v3"><span>VS</span></div>
             <div className="visual-mon-tag-v3 enemy-tag-v3">
               <span className="tag-mark-v3 enemy-mark-v3">NPC</span>
-              <div><small>OPPONENT</small><b>Pidgey <i>Lv. 50</i></b></div>
+              <div><small>OPPONENT</small><b>{titleCase(preview.opponent)} <i>Lv. 50</i></b></div>
             </div>
             <div className="visual-mon-tag-v3 player-tag-v3">
               <span className="tag-mark-v3 player-mark-v3">YOU</span>
-              <div><small>YOUR ACTIVE</small><b>Kabutops <i>Lv. 50</i></b></div>
+              <div><small>YOUR ACTIVE</small><b>{titleCase(preview.player)} <i>Lv. 50</i></b></div>
             </div>
             <div className="visual-bottomline-v3">
               <span><i className="arena-ready-v3"></i> MATCH READY</span>
