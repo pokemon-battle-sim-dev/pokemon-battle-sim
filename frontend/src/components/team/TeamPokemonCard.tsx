@@ -68,10 +68,7 @@ export function TeamPokemonCard({
         </div>
       )}
 
-      <div
-        className="mon-card-top"
-        style={{ paddingRight: actions?.length ? actions.length * 32 + 6 : 0 }}
-      >
+      <div className="mon-card-top">
         <div className="mon-art">
           <img
             src={getPokemonImage(pokemon.name, "full")}
@@ -88,7 +85,12 @@ export function TeamPokemonCard({
           />
         </div>
 
-        <div className="mon-head-col">
+        <div
+          className="mon-head-col"
+          style={{
+            paddingRight: actions?.length ? actions.length * 30 + 4 : 0,
+          }}
+        >
           <div className="mon-slot-row">
             {slotIndex != null && (
               <span className={`slot-pill${slotIndex === 0 ? " lead" : ""}`}>

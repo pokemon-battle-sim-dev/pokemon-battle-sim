@@ -1694,8 +1694,8 @@ select:focus {
 }
 
 .mon-art {
-  width: 68px;
-  height: 68px;
+  width: 56px;
+  height: 56px;
   flex-shrink: 0;
   border-radius: 14px;
   background: radial-gradient(
@@ -1726,6 +1726,7 @@ select:focus {
   align-items: center;
   gap: 6px;
   margin-bottom: 3px;
+  flex-wrap: wrap;
 }
 
 .slot-pill {
@@ -1752,17 +1753,15 @@ select:focus {
   font-size: 1.02rem;
   font-weight: 800;
   color: var(--text);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
 }
 
 .mon-submeta {
   font-size: 0.76rem;
   color: var(--text-dim);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
 }
 
 .mon-submeta b {
