@@ -30,7 +30,9 @@ export function BattleScene({
   const weatherCls = weather ? ` weather-${weather}` : "";
   const showCallout =
     activeEvent &&
-    (activeEvent.type === "damage" || activeEvent.type === "heal") &&
+    (activeEvent.type === "damage" ||
+      activeEvent.type === "status_damage" ||
+      activeEvent.type === "heal") &&
     activeEvent.amount != null &&
     activeEvent.amount > 0;
   const calloutSide =
