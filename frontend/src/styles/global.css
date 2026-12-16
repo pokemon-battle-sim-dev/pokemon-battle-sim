@@ -1063,8 +1063,8 @@ button.primary:active:not(:disabled) {
   filter: drop-shadow(0 15px 10px rgba(0, 0, 0, 0.48));
 }
 .visual-pokemon-v3 img { width: 100%; height: 100%; object-fit: contain; image-rendering: pixelated; position: relative; z-index: 2; }
-.pokemon-enemy-v3 { width: 160px; height: 160px; right: 11%; top: 30px; }
-.pokemon-player-v3 { width: 230px; height: 230px; left: 5%; bottom: 6px; }
+.pokemon-enemy-v3 { width: 150px; height: 150px; right: 13%; top: 52px; }
+.pokemon-player-v3 { width: 200px; height: 200px; left: 6%; bottom: 52px; }
 .visual-vs-v3 {
   position: absolute; z-index: 4; left: 50%; top: 52%; transform: translate(-50%, -50%);
   width: 47px; height: 47px; border-radius: 50%; display: grid; place-items: center;
@@ -1249,8 +1249,8 @@ button.primary:active:not(:disabled) {
 /* stage pokemon sprites */
 .stage-mon { position: absolute; z-index: 3; display: grid; place-items: center; pointer-events: none; }
 .stage-mon img { position: relative; z-index: 2; object-fit: contain; image-rendering: pixelated; filter: drop-shadow(0 16px 11px #030b1280) saturate(1.08); width: 100%; height: 100%; }
-.stage-mon-enemy { width: 190px; height: 190px; right: 15%; top: 66px; }
-.stage-mon-player { width: 240px; height: 240px; left: 12%; bottom: 18px; }
+.stage-mon-enemy { width: 210px; height: 210px; right: 13%; top: 48px; }
+.stage-mon-player { width: 260px; height: 260px; left: 10%; bottom: 14px; }
 .mon-aura { position: absolute; width: 78%; height: 40%; bottom: 9%; border-radius: 50%; filter: blur(17px); opacity: 0.55; }
 .aura-enemy { background: #7b9db0; }
 .aura-player { background: #64b797; }
@@ -1338,8 +1338,8 @@ button.primary:active:not(:disabled) {
   .fighter-hud { width: calc(100% - 28px); padding: 12px; }
   .fighter-hud-enemy { left: 14px; top: 42px; }
   .fighter-hud-player { right: 14px; bottom: 25px; }
-  .stage-mon-enemy { width: 175px; height: 175px; right: 5%; top: 196px; }
-  .stage-mon-player { width: 200px; height: 200px; left: 3%; bottom: 160px; }
+  .stage-mon-enemy { width: 195px; height: 195px; right: 3%; top: 186px; }
+  .stage-mon-player { width: 230px; height: 230px; left: 2%; bottom: 150px; }
   .platform-enemy-pro { width: 280px; height: 130px; right: -4%; top: 226px; }
   .platform-player-pro { width: 310px; height: 140px; left: -8%; bottom: 126px; }
   .arena-divider { width: 48px; height: 48px; top: 51%; }
