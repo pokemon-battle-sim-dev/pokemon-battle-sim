@@ -1,11 +1,6 @@
-// PokemonSprite (Layer C — presentation): a single stage sprite.
-//
-// Renders one Pokémon's `.stage-mon` container (aura + image) inside the arena.
-// The container ref is passed in so the animation layer can drive WAAPI effects
-// on it directly, while element identity stays stable across events.
-
-import type { RefObject } from "react";
+import type { CSSProperties, RefObject } from "react";
 import { getPokemonSprite } from "../../utils/pokemonAssets";
+import { typeColor } from "../../utils/format";
 import type { TeamMemberInfo } from "../../types";
 
 export function PokemonSprite({
@@ -20,13 +15,15 @@ export function PokemonSprite({
   const isPlayer = side === "player";
   const facing = isPlayer ? "back" : "front";
   const fainted = member.current_hp <= 0;
+  const accent = typeColor(member.types[0] ?? "normal");
 
   return (
     <div
       ref={spriteRef}
       className={`stage-mon ${isPlayer ? "stage-mon-player" : "stage-mon-enemy"}${fainted ? " fainted" : ""}`}
+      style={{ "--type-accent": accent } as CSSProperties}
     >
-      <div className={`mon-aura ${isPlayer ? "aura-player" : "aura-enemy"}`}></div>
+      <div className={`mon-aura ${isPlayer ? "aura-player" : "aura-enemy"}`} />
       <img
         src={getPokemonSprite(member.species, facing)}
         alt={member.species}

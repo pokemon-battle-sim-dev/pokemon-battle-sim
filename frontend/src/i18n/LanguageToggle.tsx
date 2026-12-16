@@ -1,10 +1,9 @@
 import { useTranslation } from "react-i18next";
 import { getLanguage, setLanguage, type Language } from "./index";
+import { GlobeIcon } from "../components/Icons";
 
 /**
- * Fixed-position language switch. Toggles between English and Chinese and
- * persists the choice for the next visit. Rendered once at the app root so it
- * is available on every page.
+ * Language switch toggling between English and Chinese, persisted to localStorage.
  */
 export function LanguageToggle() {
   const { t } = useTranslation();
@@ -18,8 +17,8 @@ export function LanguageToggle() {
       title={t("language.label")}
       aria-label={t("language.label")}
     >
-      <span aria-hidden>🌐</span>
-      {next === "zh" ? "中文" : "EN"}
+      <GlobeIcon size={15} />
+      <span>{next === "zh" ? "中文" : "EN"}</span>
     </button>
   );
 }

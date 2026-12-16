@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { BattlePage } from "./pages/BattlePage";
 import { LandingPage } from "./pages/LandingPage";
 import { LocalBattlePage } from "./pages/LocalBattlePage";
@@ -8,11 +9,13 @@ import { useBootstrap } from "./hooks/useBootstrap";
 import { useImagePreload } from "./hooks/useImagePreload";
 import { TeamBuilderProvider, useTeamBuilder } from "./store/teamBuilder";
 import { AppHeader, type HeaderPage } from "./components/AppHeader";
+import { RefreshIcon, SwordsIcon } from "./components/Icons";
 
 type Page = "landing" | "team" | "pokedex" | "battle" | "local";
 
 function toHeaderPage(page: Page): HeaderPage {
-  if (page === "battle") return "battle";
+  if (page === "battle" || page === "local") return "battle";
+  if (page === "pokedex") return "pokedex";
   if (page === "landing") return "landing";
   return "team";
 }
@@ -35,6 +38,7 @@ export default function App() {
 }
 
 function AppInner() {
+  const { t } = useTranslation();
   const { catalog, status, error, retry } = useBootstrap();
   const imagePreload = useImagePreload(catalog);
   const { openNewBuilder } = useTeamBuilder();
@@ -68,30 +72,37 @@ function AppInner() {
     window.location.hash = `#/battle/${id}`;
   };
 
+  const launchLocalBattle = () => {
+    setPage("local");
+    window.location.hash = "#/local-battle";
+  };
+
   const exitBattle = () => {
     setBattleId(null);
-    setPage("team");
+    setPage(catalog ? "team" : "landing");
     window.location.hash = "";
   };
 
   const navigate = (target: HeaderPage) => {
     if (target === "battle") {
-      // Battle requires an active battle id; fall through to team if none.
       if (battleId) {
         setPage("battle");
+        window.location.hash = `#/battle/${battleId}`;
         return;
       }
-      setPage("team");
-      window.location.hash = "";
+      launchLocalBattle();
       return;
     }
     if (target === "landing") {
-      setBattleId(null);
       setPage("landing");
       window.location.hash = "";
       return;
     }
-    // team
+    if (target === "pokedex") {
+      setPage("pokedex");
+      window.location.hash = "";
+      return;
+    }
     setPage("team");
     window.location.hash = "";
   };
@@ -103,9 +114,20 @@ function AppInner() {
 
   let content: JSX.Element;
   if (page === "local") {
-    content = <LocalBattlePage onExit={exitBattle} />;
+    content = (
+      <LocalBattlePage
+        typeChart={catalog?.type_chart}
+        onExit={exitBattle}
+      />
+    );
   } else if (page === "battle" && battleId) {
-    content = <BattlePage battleId={battleId} onExit={exitBattle} />;
+    content = (
+      <BattlePage
+        battleId={battleId}
+        typeChart={catalog?.type_chart}
+        onExit={exitBattle}
+      />
+    );
   } else if (page === "landing") {
     content = (
       <LandingPage
@@ -115,30 +137,55 @@ function AppInner() {
         imagePreload={imagePreload}
         onRetry={retry}
         onStart={() => setPage("team")}
-        onLocalBattle={() => {
-          setPage("local");
-          window.location.hash = "#/local-battle";
-        }}
+        onOpenPokedex={() => setPage("pokedex")}
+        onLocalBattle={launchLocalBattle}
       />
     );
-  } else if (page === "pokedex" && catalog) {
-    content = (
+  } else if (page === "pokedex") {
+    content = catalog ? (
       <PokedexPage catalog={catalog} onBack={() => setPage("team")} onBuild={buildFromPokedex} />
+    ) : (
+      <div className="app">
+        <div className="status-banner-card">
+          <div className="status-banner-copy">
+            <div>
+              <strong>{error ? error.banner : t("team.loading")}</strong>
+              <p>{error ? error.detail : t("landing.initializing")}</p>
+            </div>
+          </div>
+          <div className="status-banner-actions">
+            <button type="button" className="nav-btn nav-btn-secondary" onClick={retry}>
+              <RefreshIcon size={15} />
+              <span>{t("landing.retry")}</span>
+            </button>
+            <button type="button" className="nav-btn nav-btn-primary" onClick={launchLocalBattle}>
+              <SwordsIcon size={15} />
+              <span>{t("landing.localBattleCta")}</span>
+            </button>
+          </div>
+        </div>
+      </div>
     );
   } else {
     content = (
       <TeamBuilderPage
         catalog={catalog}
         catalogError={error ? `${error.banner} ${error.detail}` : null}
+        onRetryCatalog={retry}
         onOpenPokedex={() => setPage("pokedex")}
         onStartBattle={startBattle}
+        onLocalBattle={launchLocalBattle}
       />
     );
   }
 
   return (
     <>
-      <AppHeader currentPage={toHeaderPage(page)} onNavigate={navigate} />
+      <AppHeader
+        currentPage={toHeaderPage(page)}
+        hasActiveBattle={Boolean(battleId)}
+        onNavigate={navigate}
+      />
       {content}
     </>
   );

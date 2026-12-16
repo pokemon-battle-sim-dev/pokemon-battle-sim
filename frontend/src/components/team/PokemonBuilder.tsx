@@ -1,10 +1,11 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { useTranslation } from "react-i18next";
 import { api } from "../../api/client";
 import type { BuiltPokemon, PokedexCatalog, RecommendedMove } from "../../types";
 import {
   titleCase,
   typeName,
+  typeColor,
   statName,
   moveClassName,
   ALL_TYPES,
@@ -13,15 +14,26 @@ import {
 } from "../../utils/format";
 import { getPokemonImage } from "../../utils/pokemonAssets";
 import { MoveCard } from "./MoveCard";
+import { TypeIcon } from "../TypeIcon";
+import {
+  ArrowLeftIcon,
+  CloseIcon,
+  RefreshIcon,
+  SearchIcon,
+  ShieldIcon,
+  SlidersIcon,
+  SparklesIcon,
+  SwordsIcon,
+  ZapIcon,
+} from "../Icons";
 
-// Build strategies. ``value`` is the stable business key sent to the backend.
-const BUILD_STYLES: { value: string; icon: string; labelKey: string; descKey: string }[] = [
-  { value: "均衡型", icon: "⚖️", labelKey: "builder.style.balanced", descKey: "builder.style.balancedDesc" },
-  { value: "物理强攻", icon: "⚔️", labelKey: "builder.style.physical", descKey: "builder.style.physicalDesc" },
-  { value: "特殊强攻", icon: "✨", labelKey: "builder.style.special", descKey: "builder.style.specialDesc" },
-  { value: "高速压制", icon: "⚡", labelKey: "builder.style.speed", descKey: "builder.style.speedDesc" },
-  { value: "耐久防守", icon: "🛡️", labelKey: "builder.style.tank", descKey: "builder.style.tankDesc" },
-  { value: "异常控制", icon: "🌀", labelKey: "builder.style.control", descKey: "builder.style.controlDesc" },
+const BUILD_STYLES: { value: string; icon: JSX.Element; labelKey: string; descKey: string }[] = [
+  { value: "均衡型", icon: <SparklesIcon size={16} />, labelKey: "builder.style.balanced", descKey: "builder.style.balancedDesc" },
+  { value: "物理强攻", icon: <SwordsIcon size={16} />, labelKey: "builder.style.physical", descKey: "builder.style.physicalDesc" },
+  { value: "特殊强攻", icon: <ZapIcon size={16} />, labelKey: "builder.style.special", descKey: "builder.style.specialDesc" },
+  { value: "高速压制", icon: <ZapIcon size={16} />, labelKey: "builder.style.speed", descKey: "builder.style.speedDesc" },
+  { value: "耐久防守", icon: <ShieldIcon size={16} />, labelKey: "builder.style.tank", descKey: "builder.style.tankDesc" },
+  { value: "异常控制", icon: <SlidersIcon size={16} />, labelKey: "builder.style.control", descKey: "builder.style.controlDesc" },
 ];
 
 const NATURE_OPTIONS: { value: string; labelKey: string }[] = [
@@ -75,7 +87,7 @@ export function PokemonBuilder({
     stats: Record<string, number>;
     total: number;
   } | null>(null);
-  const [level, setLevel] = useState(initial?.level ?? 50);
+  const [level] = useState(initial?.level ?? 50);
   const [nickname, setNickname] = useState(initial?.nickname ?? "");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -96,7 +108,6 @@ export function PokemonBuilder({
     [profile]
   );
 
-  // Weaknesses: attacking types that hit this species for 2× or more.
   const weaknesses = useMemo(() => {
     if (!profile) return [];
     const out: string[] = [];
@@ -294,12 +305,19 @@ export function PokemonBuilder({
     [catalog, speciesSearch, speciesTypeFilter, speciesSort]
   );
 
+  const primaryColor = typeColor(profile?.types[0] ?? "normal");
+
   return (
     <div className="modal-backdrop" onClick={onCancel}>
-      <div className={`builder-modal${species ? "" : " picking"}`} onClick={(e) => e.stopPropagation()}>
-        {/* ---- left: profile sidebar (hidden while picking a species) ---- */}
+      <div
+        className={`builder-modal${species ? "" : " picking"}`}
+        onClick={(e) => e.stopPropagation()}
+      >
         {species && (
-          <aside className="builder-profile">
+          <aside
+            className="builder-profile"
+            style={{ "--mon-accent": primaryColor } as CSSProperties}
+          >
             <div className="builder-portrait-wrap">
               <img
                 className="builder-portrait"
@@ -308,10 +326,16 @@ export function PokemonBuilder({
                 onError={(e) => ((e.target as HTMLImageElement).style.visibility = "hidden")}
               />
             </div>
-            <h1 className="builder-pokemon-name">{titleCase(species)}</h1>
+
+            <div className="muted" style={{ fontSize: "0.78rem", fontWeight: 800 }}>
+              #{String(profile?.id ?? 0).padStart(3, "0")}
+            </div>
+            <h2 className="builder-pokemon-name">{titleCase(species)}</h2>
             <div className="builder-types">
               {profile?.types.map((tp) => (
-                <span key={tp} className={`nav-type ${tp}`}>{typeName(tp)}</span>
+                <span key={tp} className={`nav-type ${tp}`}>
+                  {typeName(tp)}
+                </span>
               ))}
             </div>
 
@@ -320,9 +344,7 @@ export function PokemonBuilder({
                 <span>{t("pokedex.weakTo")}</span>
                 <div className="builder-weak-icons">
                   {weaknesses.slice(0, 6).map((tp) => (
-                    <span key={tp} className={`builder-weak-icon nav-type ${tp}`}>
-                      {tp[0].toUpperCase()}
-                    </span>
+                    <TypeIcon key={tp} type={tp} size={20} />
                   ))}
                 </div>
               </div>
@@ -335,7 +357,9 @@ export function PokemonBuilder({
               </div>
               <div className="builder-summary-line">
                 <span className="key">{t("common.nature")}</span>
-                <span className="val">{t(NATURE_OPTIONS.find((n) => n.value === nature)?.labelKey ?? "builder.nature.neutral")}</span>
+                <span className="val">
+                  {t(NATURE_OPTIONS.find((n) => n.value === nature)?.labelKey ?? "builder.nature.neutral")}
+                </span>
               </div>
               <div className="builder-summary-line">
                 <span className="key">{t("common.moves")}</span>
@@ -344,33 +368,58 @@ export function PokemonBuilder({
             </div>
 
             <div className="builder-selected-moves">
-              {selectedMoves.map((name) => (
-                <div key={name} className="builder-selected-move">
-                  <span className="move-label">{titleCase(name)}</span>
-                  <button className="remove" onClick={() => toggleMove(name)} aria-label={t("team.remove")}>×</button>
-                </div>
-              ))}
+              {selectedMoves.map((name) => {
+                const mv = catalog.moves[name];
+                return (
+                  <div key={name} className="builder-selected-move">
+                    <span
+                      className="mon-move-dot"
+                      style={{ background: typeColor(mv?.move_type ?? "normal") }}
+                      aria-hidden="true"
+                    />
+                    <span className="move-label">{titleCase(name)}</span>
+                    <button
+                      type="button"
+                      className="remove"
+                      onClick={() => toggleMove(name)}
+                      aria-label={t("team.remove")}
+                    >
+                      <CloseIcon size={14} />
+                    </button>
+                  </div>
+                );
+              })}
               {!selectedMoves.length && (
-                <div className="muted" style={{ fontSize: "0.72rem" }}>{t("builder.noneSelected")}</div>
+                <div className="muted" style={{ fontSize: "0.8rem" }}>
+                  {t("builder.noneSelected")}
+                </div>
               )}
             </div>
           </aside>
         )}
 
-        {/* ---- right: main editor ---- */}
         <main className="builder-main">
-          <button className="builder-close" onClick={onCancel} aria-label={t("common.cancel")}>×</button>
+          <button
+            type="button"
+            className="builder-close"
+            onClick={onCancel}
+            aria-label={t("common.cancel")}
+          >
+            <CloseIcon size={16} />
+          </button>
 
           {species && (
             <header className="builder-main-header">
               <nav className="builder-tabs" aria-label="Editor sections">
                 <button
+                  type="button"
                   className={`builder-tab${tab === "build" ? " active" : ""}`}
                   onClick={() => setTab("build")}
                 >
                   {t("builder.buildTab")}
                 </button>
                 <button
+                  type="button"
                   className={`builder-tab${tab === "stats" ? " active" : ""}`}
                   onClick={() => setTab("stats")}
                 >
@@ -383,22 +432,28 @@ export function PokemonBuilder({
           <div className="builder-content">
             {!species ? (
               <>
-                <div className="muted" style={{ marginBottom: 8, paddingRight: 40 }}>
+                <h2 style={{ marginBottom: 6, paddingRight: 42 }}>{t("builder.newTitle")}</h2>
+                <div className="muted" style={{ marginBottom: 14 }}>
                   {t("builder.pickSpecies", { count: catalog.names.length })}
                 </div>
                 <div className="filter-bar">
-                  <input
-                    placeholder={t("builder.searchSpecies")}
-                    value={speciesSearch}
-                    onChange={(e) => setSpeciesSearch(e.target.value)}
-                  />
+                  <div className="search-input-wrap">
+                    <SearchIcon size={15} />
+                    <input
+                      placeholder={t("builder.searchSpecies")}
+                      value={speciesSearch}
+                      onChange={(e) => setSpeciesSearch(e.target.value)}
+                    />
+                  </div>
                   <select
                     value={speciesTypeFilter ?? ""}
                     onChange={(e) => setSpeciesTypeFilter(e.target.value || null)}
                   >
                     <option value="">{t("builder.allTypes")}</option>
                     {ALL_TYPES.map((tp) => (
-                      <option key={tp} value={tp}>{typeName(tp)}</option>
+                      <option key={tp} value={tp}>
+                        {typeName(tp)}
+                      </option>
                     ))}
                   </select>
                   <select
@@ -408,32 +463,48 @@ export function PokemonBuilder({
                     <option value="asc">{t("builder.asc")}</option>
                     <option value="desc">{t("builder.desc")}</option>
                   </select>
-                  <div className="muted" style={{ alignSelf: "center" }}>
+                  <div className="muted">
                     {t("builder.count", { filtered: filteredSpecies.length, total: catalog.names.length })}
                   </div>
                 </div>
                 <div className="species-grid">
-                  {filteredSpecies.map((name) => (
-                    <div key={name} className="species-cell" onClick={() => pickSpecies(name)}>
-                      <div className="dex">#{String(catalog.pokemon[name]?.id).padStart(3, "0")}</div>
-                      <img
-                        src={getPokemonImage(name, "thumb")}
-                        alt={name}
-                        onError={(e) => ((e.target as HTMLImageElement).style.visibility = "hidden")}
-                      />
-                      <div className="name">{titleCase(name)}</div>
-                    </div>
-                  ))}
+                  {filteredSpecies.map((name) => {
+                    const p = catalog.pokemon[name];
+                    return (
+                      <div
+                        key={name}
+                        className="species-cell"
+                        style={{ "--type-accent": typeColor(p?.types[0] ?? "normal") } as CSSProperties}
+                        onClick={() => pickSpecies(name)}
+                      >
+                        <div className="species-cell-top">
+                          <span className="dex">#{String(p?.id ?? 0).padStart(3, "0")}</span>
+                          <span className="species-types-row">
+                            {p?.types.map((tp) => (
+                              <TypeIcon key={tp} type={tp} size={15} />
+                            ))}
+                          </span>
+                        </div>
+                        <img
+                          src={getPokemonImage(name, "full")}
+                          alt={name}
+                          onError={(e) => ((e.target as HTMLImageElement).style.visibility = "hidden")}
+                        />
+                        <div className="name">{titleCase(name)}</div>
+                      </div>
+                    );
+                  })}
                 </div>
                 {!filteredSpecies.length && (
-                  <div className="empty-state" style={{ marginTop: 10 }}>
+                  <div className="empty-state" style={{ marginTop: 12 }}>
                     {t("builder.noMatchSpecies")}
                     <button
+                      type="button"
                       onClick={() => {
                         setSpeciesSearch("");
                         setSpeciesTypeFilter(null);
                       }}
-                      style={{ marginLeft: 8 }}
+                      style={{ marginLeft: 10 }}
                     >
                       {t("builder.clearFilter")}
                     </button>
@@ -443,14 +514,23 @@ export function PokemonBuilder({
             ) : tab === "build" ? (
               <>
                 <div className="builder-section-label">
-                  <span className="sparkle">✧</span> {t("builder.moveBuild")}
+                  <SparklesIcon size={16} className="sparkle" />
+                  <span>{t("builder.moveBuild")}</span>
                 </div>
 
-                <div className="seg" style={{ marginBottom: 10 }}>
-                  <button className={mode === "guided" ? "active" : ""} onClick={() => changeMode("guided")}>
+                <div className="seg" style={{ marginBottom: 14 }}>
+                  <button
+                    type="button"
+                    className={mode === "guided" ? "active" : ""}
+                    onClick={() => changeMode("guided")}
+                  >
                     {t("builder.guided")}
                   </button>
-                  <button className={mode === "manual" ? "active" : ""} onClick={() => changeMode("manual")}>
+                  <button
+                    type="button"
+                    className={mode === "manual" ? "active" : ""}
+                    onClick={() => changeMode("manual")}
+                  >
                     {t("builder.manual")}
                   </button>
                 </div>
@@ -461,6 +541,7 @@ export function PokemonBuilder({
                       {BUILD_STYLES.map((s) => (
                         <button
                           key={s.value}
+                          type="button"
                           className={`builder-style-card${style === s.value ? " active" : ""}`}
                           onClick={() => changeStyle(s.value)}
                         >
@@ -470,40 +551,45 @@ export function PokemonBuilder({
                         </button>
                       ))}
                     </div>
-                    <div className="muted" style={{ margin: "10px 0 6px" }}>
+                    <div className="muted" style={{ margin: "12px 0 8px" }}>
                       {t("builder.recommendedMoves")}
                     </div>
-                    {recommended.map((m) => (
-                      <div key={m.name} style={{ marginBottom: 6 }}>
+                    <div style={{ display: "grid", gap: 8 }}>
+                      {recommended.map((m) => (
                         <MoveCard
+                          key={m.name}
                           move={m}
                           selected={selectedMoves.includes(m.name)}
                           reason={m.reason}
                           onToggle={() => toggleMove(m.name)}
                         />
-                      </div>
-                    ))}
+                      ))}
+                    </div>
                     {!recommended.length && <div className="muted">{t("builder.fetchingRec")}</div>}
                   </>
                 ) : (
                   <>
-                    <div className="muted" style={{ marginBottom: 6 }}>
+                    <div className="muted" style={{ marginBottom: 8 }}>
                       {t("builder.learnable", { total: learnableNames.length, count: filteredLearnable.length })}
                     </div>
-                    <div className="filter-bar" style={{ marginBottom: 8 }}>
-                      <input
-                        placeholder={t("builder.searchMoves")}
-                        value={moveSearch}
-                        onChange={(e) => setMoveSearch(e.target.value)}
-                        style={{ flex: 1, minWidth: 120 }}
-                      />
+                    <div className="filter-bar" style={{ marginBottom: 10 }}>
+                      <div className="search-input-wrap">
+                        <SearchIcon size={15} />
+                        <input
+                          placeholder={t("builder.searchMoves")}
+                          value={moveSearch}
+                          onChange={(e) => setMoveSearch(e.target.value)}
+                        />
+                      </div>
                       <select
                         value={moveTypeFilter ?? ""}
                         onChange={(e) => setMoveTypeFilter(e.target.value || null)}
                       >
                         <option value="">{t("builder.allTypes")}</option>
                         {ALL_TYPES.map((tp) => (
-                          <option key={tp} value={tp}>{typeName(tp)}</option>
+                          <option key={tp} value={tp}>
+                            {typeName(tp)}
+                          </option>
                         ))}
                       </select>
                       <select
@@ -512,22 +598,23 @@ export function PokemonBuilder({
                       >
                         <option value="">{t("builder.allClasses")}</option>
                         {CLASS_OPTIONS.map((c) => (
-                          <option key={c} value={c}>{moveClassName(c)}</option>
+                          <option key={c} value={c}>
+                            {moveClassName(c)}
+                          </option>
                         ))}
                       </select>
                     </div>
-                    <div>
+                    <div style={{ display: "grid", gap: 8 }}>
                       {filteredLearnable.map((name) => {
                         const mv = catalog.moves[name];
                         if (!mv) return null;
                         return (
-                          <div key={name} style={{ marginBottom: 6 }}>
-                            <MoveCard
-                              move={mv}
-                              selected={selectedMoves.includes(name)}
-                              onToggle={() => toggleMove(name)}
-                            />
-                          </div>
+                          <MoveCard
+                            key={name}
+                            move={mv}
+                            selected={selectedMoves.includes(name)}
+                            onToggle={() => toggleMove(name)}
+                          />
                         );
                       })}
                       {!filteredLearnable.length && (
@@ -540,26 +627,37 @@ export function PokemonBuilder({
             ) : (
               <>
                 <div className="builder-section-label">
-                  <span className="sparkle">✧</span> {t("builder.individual")}
-                  <button className="nav-btn nav-btn-secondary" style={{ marginLeft: "auto", padding: "6px 12px" }} onClick={refreshIndividual}>
-                    {t("builder.refresh")}
+                  <SlidersIcon size={16} className="sparkle" />
+                  <span>{t("builder.individual")}</span>
+                  <button
+                    type="button"
+                    className="nav-btn nav-btn-secondary"
+                    style={{ marginLeft: "auto", padding: "7px 12px", fontSize: "0.8rem" }}
+                    onClick={refreshIndividual}
+                  >
+                    <RefreshIcon size={14} />
+                    <span>{t("builder.refresh")}</span>
                   </button>
                 </div>
 
-                <label className="muted" style={{ display: "block", marginBottom: 10 }}>
+                <label className="muted" style={{ display: "block", marginBottom: 12 }}>
                   {t("builder.nicknameLabel")}
                   <input
                     value={nickname}
                     placeholder={t("builder.nicknamePlaceholder")}
                     onChange={(e) => setNickname(e.target.value)}
-                    style={{ width: "100%", marginTop: 4 }}
+                    style={{ width: "100%", marginTop: 5 }}
                   />
                 </label>
 
-                <div className="two-col" style={{ marginBottom: 8 }}>
+                <div className="two-col" style={{ marginBottom: 10 }}>
                   <label className="muted" style={{ display: "block" }}>
                     {t("builder.abilityLabel")}
-                    <select value={ability} onChange={(e) => setAbility(e.target.value)} style={{ width: "100%", marginTop: 4 }}>
+                    <select
+                      value={ability}
+                      onChange={(e) => setAbility(e.target.value)}
+                      style={{ width: "100%", marginTop: 5 }}
+                    >
                       {profile?.abilities.map((a) => (
                         <option key={a} value={a}>
                           {titleCase(a)}
@@ -570,17 +668,23 @@ export function PokemonBuilder({
                   </label>
                   <label className="muted" style={{ display: "block" }}>
                     {t("builder.natureLabel")}
-                    <select value={nature} onChange={(e) => setNature(e.target.value)} style={{ width: "100%", marginTop: 4 }}>
+                    <select
+                      value={nature}
+                      onChange={(e) => setNature(e.target.value)}
+                      style={{ width: "100%", marginTop: 5 }}
+                    >
                       {NATURE_OPTIONS.map((n) => (
-                        <option key={n.value} value={n.value}>{t(n.labelKey)}</option>
+                        <option key={n.value} value={n.value}>
+                          {t(n.labelKey)}
+                        </option>
                       ))}
                     </select>
                   </label>
                 </div>
 
                 {nature === "custom" ? (
-                  <div className="card" style={{ marginTop: 10, padding: "10px 14px" }}>
-                    <div className="muted" style={{ marginBottom: 6 }}>
+                  <div className="card" style={{ marginTop: 10, padding: "12px 16px" }}>
+                    <div className="muted" style={{ marginBottom: 8 }}>
                       {t("builder.customStats", { budget })}
                     </div>
                     {STAT_FIELDS.map((key) => {
@@ -590,35 +694,44 @@ export function PokemonBuilder({
                         <div key={key} className="stat-bar">
                           <span className="label">{statName(key)}</span>
                           <input
+                            type="range"
+                            min={1}
+                            max={255}
+                            value={val}
+                            onChange={(e) => setCustomStat(key, Number(e.target.value))}
+                            style={{ flex: 1, padding: 0 }}
+                          />
+                          <input
                             type="number"
                             min={1}
                             max={255}
                             value={val}
                             onChange={(e) => setCustomStat(key, Number(e.target.value))}
-                            style={{ width: 90 }}
+                            style={{ width: 74 }}
                           />
-                          <span className="muted" style={{ fontSize: "0.7rem" }}>{t("builder.base", { base })}</span>
+                          <span className="muted" style={{ fontSize: "0.75rem", width: 64 }}>
+                            {t("builder.base", { base })}
+                          </span>
                         </div>
                       );
                     })}
-                    <div className="muted" style={{ marginTop: 4 }}>
+                    <div className="muted" style={{ marginTop: 6 }}>
                       {t("builder.statTotal", { total: customTotal, budget })}
                     </div>
                   </div>
                 ) : (
-                  <label className="muted" style={{ display: "block", marginTop: 10 }}>
+                  <label className="muted" style={{ display: "flex", alignItems: "center", gap: 8, marginTop: 10 }}>
                     <input
                       type="checkbox"
                       checked={randomizeIvs}
                       onChange={(e) => setRandomizeIvs(e.target.checked)}
-                      style={{ marginRight: 6 }}
                     />
-                    {t("builder.randomize")}
+                    <span>{t("builder.randomize")}</span>
                   </label>
                 )}
 
                 {statsPreview && (
-                  <div className="card" style={{ marginTop: 10, padding: "10px 14px" }}>
+                  <div className="card" style={{ marginTop: 12, padding: "12px 16px" }}>
                     <div className="stat-preview-grid">
                       {([
                         ["hp", statsPreview.stats.hp],
@@ -642,10 +755,11 @@ export function PokemonBuilder({
           </div>
 
           <footer className="builder-footer">
-            <button className="nav-btn nav-btn-quiet" onClick={() => setSpecies(null)}>
-              {t("builder.reselect")}
+            <button type="button" className="nav-btn nav-btn-quiet" onClick={() => setSpecies(null)}>
+              <ArrowLeftIcon size={15} />
+              <span>{t("builder.reselect")}</span>
             </button>
-            <div className="muted" style={{ fontSize: "0.72rem", flex: 1, textAlign: "center" }}>
+            <div className="muted" style={{ fontSize: "0.8rem", flex: 1, textAlign: "center" }}>
               {notice || error ? (
                 <span style={{ color: error ? "var(--danger)" : "var(--text-dim)" }}>
                   {error || notice}
@@ -658,6 +772,7 @@ export function PokemonBuilder({
               )}
             </div>
             <button
+              type="button"
               className="nav-btn nav-btn-primary"
               disabled={busy || !species || !selectedMoves.length}
               onClick={build}

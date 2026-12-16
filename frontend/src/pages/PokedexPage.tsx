@@ -1,4 +1,4 @@
-import { useState, type CSSProperties } from "react";
+import { useMemo, useState, type CSSProperties } from "react";
 import { useTranslation } from "react-i18next";
 import type { PokedexCatalog } from "../types";
 import {
@@ -11,7 +11,15 @@ import {
 } from "../utils/format";
 import { getPokemonImage } from "../utils/pokemonAssets";
 import { PokedexDetail } from "../components/pokedex/PokedexDetail";
-import { TypeIcon } from "../components/TypeIcon";
+import { TypeBadge, TypeIcon } from "../components/TypeIcon";
+import { ArrowLeftIcon, DenseGridIcon, GridIcon, SearchIcon } from "../components/Icons";
+
+type ExtendedSort = SortOrder | "bst";
+
+function baseStatTotal(stats: Record<string, number> | undefined): number {
+  if (!stats) return 0;
+  return Object.values(stats).reduce((sum, v) => sum + Number(v || 0), 0);
+}
 
 export function PokedexPage({
   catalog,
@@ -26,8 +34,23 @@ export function PokedexPage({
   const [selected, setSelected] = useState<string | null>(null);
   const [query, setQuery] = useState("");
   const [typeFilter, setTypeFilter] = useState<string | null>(null);
-  const [sortOrder, setSortOrder] = useState<SortOrder>("asc");
+  const [sortOrder, setSortOrder] = useState<ExtendedSort>("asc");
   const [dense, setDense] = useState(false);
+
+  const filtered = useMemo(() => {
+    const base = filterAndSortSpecies(
+      catalog,
+      query,
+      typeFilter,
+      sortOrder === "desc" ? "desc" : "asc"
+    );
+    if (sortOrder === "bst") {
+      return [...base].sort(
+        (a, b) => baseStatTotal(catalog.pokemon[b]?.stats) - baseStatTotal(catalog.pokemon[a]?.stats)
+      );
+    }
+    return base;
+  }, [catalog, query, typeFilter, sortOrder]);
 
   if (selected) {
     return (
@@ -40,79 +63,135 @@ export function PokedexPage({
     );
   }
 
-  const filtered = filterAndSortSpecies(catalog, query, typeFilter, sortOrder);
-
   return (
     <div className="app">
-      <div className="topbar">
-        <h1>{t("pokedex.title")}</h1>
-        <div className="row">
-          <button onClick={() => setDense((v) => !v)}>
-            {dense ? t("pokedex.looseGrid") : t("pokedex.denseGrid")}
+      <div className="page-heading">
+        <div>
+          <div className="nav-kicker">{t("pokedex.kicker")}</div>
+          <h1>{t("pokedex.title")}</h1>
+        </div>
+        <div className="heading-actions">
+          <button
+            type="button"
+            className="nav-btn nav-btn-secondary"
+            onClick={() => setDense((v) => !v)}
+          >
+            {dense ? <GridIcon size={15} /> : <DenseGridIcon size={15} />}
+            <span>{dense ? t("pokedex.looseGrid") : t("pokedex.denseGrid")}</span>
           </button>
-          <button onClick={onBack}>{t("pokedex.backToTeam")}</button>
+          <button type="button" className="nav-btn nav-btn-quiet" onClick={onBack}>
+            <ArrowLeftIcon size={15} />
+            <span>{t("pokedex.backToTeam")}</span>
+          </button>
         </div>
       </div>
 
       <div className="filter-bar">
-        <input
-          placeholder={t("pokedex.searchPlaceholder")}
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-        />
-        <select value={typeFilter ?? ""} onChange={(e) => setTypeFilter(e.target.value || null)}>
-          <option value="">{t("pokedex.allTypes")}</option>
-          {ALL_TYPES.map((tp) => (
-            <option key={tp} value={tp}>{typeName(tp)}</option>
-          ))}
-        </select>
-        <select value={sortOrder} onChange={(e) => setSortOrder(e.target.value as "asc" | "desc")}>
+        <div className="search-input-wrap">
+          <SearchIcon size={15} />
+          <input
+            placeholder={t("pokedex.searchPlaceholder")}
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+          />
+        </div>
+        <select
+          value={sortOrder}
+          onChange={(e) => setSortOrder(e.target.value as ExtendedSort)}
+        >
           <option value="asc">{t("pokedex.asc")}</option>
           <option value="desc">{t("pokedex.desc")}</option>
+          <option value="bst">{t("pokedex.bstDesc")}</option>
         </select>
-        <div className="muted" style={{ alignSelf: "center" }}>
+        <div className="count">
           {t("pokedex.count", { filtered: filtered.length, total: catalog.names.length })}
         </div>
       </div>
 
-      <div
-        className="species-grid"
-        style={{
-          maxHeight: "none",
-          gridTemplateColumns: dense
-            ? "repeat(auto-fill, minmax(66px, 1fr))"
-            : "repeat(auto-fill, minmax(110px, 1fr))",
-        }}
-      >
+      <div className="type-filter-pills" role="group" aria-label={t("common.types")}>
+        <button
+          type="button"
+          className={`type-filter-pill${typeFilter === null ? " active" : ""}`}
+          onClick={() => setTypeFilter(null)}
+        >
+          {t("pokedex.allTypes")}
+        </button>
+        {ALL_TYPES.map((tp) => (
+          <button
+            key={tp}
+            type="button"
+            className={`type-filter-pill${typeFilter === tp ? " active" : ""}`}
+            onClick={() => setTypeFilter((cur) => (cur === tp ? null : tp))}
+          >
+            <TypeIcon type={tp} size={15} />
+            <span>{typeName(tp)}</span>
+          </button>
+        ))}
+      </div>
+
+      <div className={`species-grid${dense ? " dense" : ""}`}>
         {filtered.map((name) => {
           const p = catalog.pokemon[name];
+          const bst = baseStatTotal(p.stats);
           return (
             <div
               key={name}
               className="species-cell"
-              style={{ "--type-accent": typeColor(p.types[0] ?? "") } as CSSProperties}
+              style={{ "--type-accent": typeColor(p.types[0] ?? "normal") } as CSSProperties}
               onClick={() => setSelected(name)}
+              role="button"
+              tabIndex={0}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" || e.key === " ") {
+                  e.preventDefault();
+                  setSelected(name);
+                }
+              }}
             >
-              <div className="dex">#{String(p.id).padStart(3, "0")}</div>
+              <div className="species-cell-top">
+                <span className="dex">#{String(p.id).padStart(3, "0")}</span>
+                {!dense && <span className="bst-tag">BST {bst}</span>}
+              </div>
               <img
-                src={getPokemonImage(name, "thumb")}
+                src={getPokemonImage(name, dense ? "thumb" : "full")}
                 alt={name}
-                onError={(e) => ((e.target as HTMLImageElement).style.visibility = "hidden")}
+                onError={(e) => {
+                  const img = e.target as HTMLImageElement;
+                  if (!dense && !img.dataset.fallback) {
+                    img.dataset.fallback = "1";
+                    img.src = getPokemonImage(name, "thumb");
+                  } else {
+                    img.style.visibility = "hidden";
+                  }
+                }}
               />
               <div className="name">{titleCase(name)}</div>
-              <div style={{ display: "flex", gap: 3, justifyContent: "center" }}>
-                {p.types.map((tp) => (
-                  <TypeIcon key={tp} type={tp} size={15} />
-                ))}
+              <div className="species-types-row">
+                {p.types.map((tp) =>
+                  dense ? (
+                    <TypeIcon key={tp} type={tp} size={15} />
+                  ) : (
+                    <TypeBadge key={tp} type={tp} size={14} />
+                  )
+                )}
               </div>
             </div>
           );
         })}
       </div>
+
       {!filtered.length && (
-        <div className="empty-state" style={{ marginTop: 14 }}>
+        <div className="empty-state" style={{ marginTop: 16 }}>
           {t("pokedex.noMatch")}
-          <button onClick={() => { setQuery(""); setTypeFilter(null); }} style={{ marginLeft: 8 }}>
+          <button
+            type="button"
+            className="nav-btn nav-btn-secondary"
+            onClick={() => {
+              setQuery("");
+              setTypeFilter(null);
+            }}
+            style={{ marginLeft: 10, padding: "6px 12px" }}
+          >
             {t("pokedex.clearFilter")}
           </button>
         </div>

@@ -6,7 +6,7 @@ import type { BuiltPokemon } from "../../types";
 import { TeamPokemonCard } from "./TeamPokemonCard";
 
 /**
- * A reorderable slot inside "My Team". Uses a stable `team:{entryId}` id so
+ * Reorderable slot inside "My Team". Uses a stable `team:{entryId}` id so
  * drag identities never depend on array indices.
  */
 export function SortableTeamCard({
@@ -42,6 +42,7 @@ export function SortableTeamCard({
       <TeamPokemonCard
         id={entryId}
         pokemon={pokemon}
+        slotIndex={index}
         actions={[
           { key: "edit", label: t("team.edit"), onClick: onEdit },
           { key: "remove", label: t("team.remove"), cls: "danger", onClick: onRemove },

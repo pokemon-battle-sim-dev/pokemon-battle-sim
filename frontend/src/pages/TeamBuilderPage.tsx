@@ -14,8 +14,24 @@ import { TeamDropZone } from "../components/team/TeamDropZone";
 import { TeamCoveragePanel } from "../components/team/TeamCoveragePanel";
 import { useTeamBuilder } from "../store/teamBuilder";
 import { useTeamDragSensors } from "../hooks/useTeamDrag";
+import {
+  AlertIcon,
+  ArrowRightIcon,
+  BookIcon,
+  LayersIcon,
+  PlusIcon,
+  RefreshIcon,
+  SparklesIcon,
+  SwordsIcon,
+} from "../components/Icons";
 
 const MAX_TEAM = 6;
+
+const STARTER_PRESETS = [
+  { species: "charizard", moves: ["flamethrower", "air-slash", "dragon-pulse", "roost"] },
+  { species: "lapras", moves: ["surf", "ice-beam", "thunderbolt", "psychic"] },
+  { species: "jolteon", moves: ["thunderbolt", "shadow-ball", "signal-beam", "quick-attack"] },
+];
 
 interface ActiveDrag {
   id: string;
@@ -26,13 +42,17 @@ interface ActiveDrag {
 export function TeamBuilderPage({
   catalog,
   catalogError,
+  onRetryCatalog,
   onOpenPokedex,
   onStartBattle,
+  onLocalBattle,
 }: {
   catalog: PokedexCatalog | null;
   catalogError: string | null;
+  onRetryCatalog?: () => void;
   onOpenPokedex: () => void;
   onStartBattle: (battleId: string) => void;
+  onLocalBattle?: () => void;
 }) {
   const { t } = useTranslation();
   const {
@@ -52,10 +72,10 @@ export function TeamBuilderPage({
   } = useTeamBuilder();
 
   const [busy, setBusy] = useState(false);
+  const [starterBusy, setStarterBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
-  // Drag state.
   const [activeDrag, setActiveDrag] = useState<ActiveDrag | null>(null);
   const [hoverTeam, setHoverTeam] = useState(false);
   const sensors = useTeamDragSensors();
@@ -63,12 +83,39 @@ export function TeamBuilderPage({
   if (!catalog) {
     return (
       <div className="app">
-        <h1>{t("team.title")}</h1>
-        {catalogError ? (
-          <div className="error-banner">{t("team.loadFailed", { error: catalogError })}</div>
-        ) : (
-          <div className="loading">{t("team.loading")}</div>
-        )}
+        <div className="page-heading">
+          <div>
+            <div className="nav-kicker">{t("team.kicker")}</div>
+            <h1>{t("team.title")}</h1>
+            <p>{t("team.subtitle")}</p>
+          </div>
+        </div>
+
+        <div className="status-banner-card">
+          <div className="status-banner-copy">
+            <div className="status-banner-icon">
+              <AlertIcon size={18} />
+            </div>
+            <div>
+              <strong>{catalogError ? t("landing.offlineNoticeTitle") : t("team.loading")}</strong>
+              <p>{catalogError ?? t("landing.initializing")}</p>
+            </div>
+          </div>
+          <div className="status-banner-actions">
+            {onRetryCatalog && (
+              <button type="button" className="nav-btn nav-btn-secondary" onClick={onRetryCatalog}>
+                <RefreshIcon size={15} />
+                <span>{t("landing.retry")}</span>
+              </button>
+            )}
+            {onLocalBattle && (
+              <button type="button" className="nav-btn nav-btn-primary" onClick={onLocalBattle}>
+                <SwordsIcon size={15} />
+                <span>{t("landing.localBattleCta")}</span>
+              </button>
+            )}
+          </div>
+        </div>
       </div>
     );
   }
@@ -88,8 +135,6 @@ export function TeamBuilderPage({
     closeBuilder();
   };
 
-  // Shared add-to-team path (enforces the team size limit). Used by the
-  // cross-container drag; the old "加入队伍" button is gone.
   const addToTeamWithLimit = (pokemon: BuiltPokemon) => {
     if (team.length >= MAX_TEAM) {
       setNotice(t("team.teamFull", { max: MAX_TEAM }));
@@ -97,6 +142,34 @@ export function TeamBuilderPage({
     }
     addToTeam(pokemon);
     setNotice(t("team.addedToTeam"));
+  };
+
+  const generateStarterSquad = async () => {
+    setStarterBusy(true);
+    setError(null);
+    try {
+      const available = new Set(catalog.names);
+      const picks = STARTER_PRESETS.filter((p) => available.has(p.species));
+      const targets = picks.length
+        ? picks
+        : catalog.names.slice(0, 3).map((sp) => ({ species: sp, moves: undefined as string[] | undefined }));
+
+      for (const item of targets) {
+        if (team.length >= MAX_TEAM) break;
+        const validMoves = item.moves?.filter((m) => Boolean(catalog.moves[m]));
+        const built = await api.buildPokemon({
+          name: item.species,
+          moves: validMoves && validMoves.length ? validMoves : undefined,
+        });
+        addToPool(built);
+        addToTeam(built);
+      }
+      setNotice(t("team.starterBuilt"));
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setStarterBusy(false);
+    }
   };
 
   const startBattle = async () => {
@@ -130,8 +203,6 @@ export function TeamBuilderPage({
     }
   };
 
-  // --- Drag handlers -------------------------------------------------------
-
   const onDragStart = (event: DragStartEvent) => {
     const id = String(event.active.id);
     if (id.startsWith("pool:")) {
@@ -158,8 +229,6 @@ export function TeamBuilderPage({
     const overId = String(over.id);
 
     if (activeId.startsWith("team:")) {
-      // Reorder within the team. Reordering is applied once, on drop, so we
-      // don't thrash sessionStorage during the drag.
       const from = team.findIndex((e) => `team:${e.id}` === activeId);
       const to = overId.startsWith("team:")
         ? team.findIndex((e) => `team:${e.id}` === overId)
@@ -183,34 +252,53 @@ export function TeamBuilderPage({
   };
 
   const teamIds = team.map((e) => `team:${e.id}`);
+  const emptySlotsCount = team.length > 0 ? Math.max(0, MAX_TEAM - team.length) : 0;
 
   return (
     <div className="app">
       <div className="page-heading">
         <div>
-          <div className="nav-kicker">Plan your lineup</div>
+          <div className="nav-kicker">{t("team.kicker")}</div>
           <h1>{t("team.title")}</h1>
           <p>{t("team.subtitle")}</p>
         </div>
         <div className="heading-actions">
-          <button className="nav-btn nav-btn-quiet" onClick={onOpenPokedex}>
-            {t("team.openPokedex")}
+          <button type="button" className="nav-btn nav-btn-secondary" onClick={onOpenPokedex}>
+            <BookIcon size={15} />
+            <span>{t("team.openPokedex")}</span>
           </button>
+          {team.length < MAX_TEAM && (
+            <button
+              type="button"
+              className="nav-btn nav-btn-secondary"
+              disabled={starterBusy}
+              onClick={generateStarterSquad}
+            >
+              <SparklesIcon size={15} />
+              <span>{starterBusy ? t("team.buildingStarter") : t("team.quickStarter")}</span>
+            </button>
+          )}
           <button
+            type="button"
             className="nav-btn nav-btn-primary"
             disabled={!team.length || busy}
             onClick={startBattle}
           >
-            {busy ? t("team.generating") : t("team.startBattle")}
+            <SwordsIcon size={16} />
+            <span>{busy ? t("team.generating") : t("team.startBattle")}</span>
+            <ArrowRightIcon size={15} />
           </button>
         </div>
       </div>
 
-      {notice && <div className="muted" style={{ marginBottom: 8 }}>{notice}</div>}
+      {notice && (
+        <div className="nav-chip" style={{ marginBottom: 14 }}>
+          {notice}
+        </div>
+      )}
       {error && <div className="error-banner">{error}</div>}
 
       <div className="builder-layout">
-        {/* left column: team + build pool, both inside the drag context */}
         <div>
           <DndContext
             sensors={sensors}
@@ -223,7 +311,10 @@ export function TeamBuilderPage({
             <section className="nav-panel">
               <div className="panel-head">
                 <div>
-                  <h2>{t("team.teamTitle", { count: team.length, max: MAX_TEAM })}</h2>
+                  <h2>
+                    <SwordsIcon size={18} style={{ color: "var(--gold-text)" }} />
+                    <span>{t("team.teamTitle", { count: team.length, max: MAX_TEAM })}</span>
+                  </h2>
                   <p>{t("team.teamHint")}</p>
                 </div>
                 <span className="count">{team.length} / {MAX_TEAM}</span>
@@ -232,12 +323,40 @@ export function TeamBuilderPage({
               <TeamDropZone active={hoverTeam}>
                 <div className="team-grid">
                   {team.length === 0 && (
-                    <div className="slot-empty">
-                      <span className="plus">+</span>
-                      <strong>{t("team.emptyTeam")}</strong>
-                      <span>{t("team.dragHint")}</span>
+                    <div className="slot-empty-banner">
+                      <span className="plus">
+                        <PlusIcon size={18} />
+                      </span>
+                      <strong style={{ color: "var(--text)", fontSize: "0.95rem" }}>
+                        {t("team.emptyTeam")}
+                      </strong>
+                      <span style={{ fontSize: "0.82rem", maxWidth: 420 }}>
+                        {t("team.emptyTeamSub")}
+                      </span>
+                      <div style={{ display: "flex", gap: 8, marginTop: 6, flexWrap: "wrap" }}>
+                        <button
+                          type="button"
+                          className="nav-btn nav-btn-secondary"
+                          style={{ padding: "8px 14px", fontSize: "0.82rem" }}
+                          onClick={() => openNewBuilder()}
+                        >
+                          <PlusIcon size={14} />
+                          <span>{t("team.buildPokemon")}</span>
+                        </button>
+                        <button
+                          type="button"
+                          className="nav-btn nav-btn-primary"
+                          style={{ padding: "8px 14px", fontSize: "0.82rem" }}
+                          disabled={starterBusy}
+                          onClick={generateStarterSquad}
+                        >
+                          <SparklesIcon size={14} />
+                          <span>{starterBusy ? t("team.buildingStarter") : t("team.quickStarter")}</span>
+                        </button>
+                      </div>
                     </div>
                   )}
+
                   <SortableContext items={teamIds} strategy={rectSortingStrategy}>
                     {team.map((entry, idx) => (
                       <SortableTeamCard
@@ -245,31 +364,50 @@ export function TeamBuilderPage({
                         entryId={entry.id}
                         pokemon={entry.pokemon}
                         index={idx}
-                        onEdit={() => openEditor({ entryId: entry.id, source: "team", pokemon: entry.pokemon })}
+                        onEdit={() =>
+                          openEditor({ entryId: entry.id, source: "team", pokemon: entry.pokemon })
+                        }
                         onRemove={() => removeTeamEntry(entry.id)}
                       />
                     ))}
                   </SortableContext>
+
+                  {Array.from({ length: emptySlotsCount }).map((_, idx) => (
+                    <div key={`empty-${idx}`} className="slot-empty-slot">
+                      <span className="plus">
+                        <PlusIcon size={16} />
+                      </span>
+                      <span>{t("team.emptySlotLabel", { num: team.length + idx + 1 })}</span>
+                    </div>
+                  ))}
                 </div>
               </TeamDropZone>
 
               {team.length > 0 && (
-                <div className="muted" style={{ padding: "0 16px 14px", fontSize: "0.72rem" }}>
+                <div className="muted" style={{ padding: "4px 20px 16px", fontSize: "0.8rem" }}>
                   {t("team.order", {
-                    order: team.map((e, i) => `${i + 1}.${titleCase(e.pokemon.name)}`).join(" → "),
+                    order: team.map((e, i) => `${i + 1}. ${titleCase(e.pokemon.name)}`).join(" → "),
                   })}
                 </div>
               )}
             </section>
 
-            <section className="nav-panel pool">
+            <section className="nav-panel" style={{ marginTop: 18 }}>
               <div className="panel-head">
                 <div>
-                  <h2>{t("team.poolTitle", { count: pool.length })}</h2>
+                  <h2>
+                    <LayersIcon size={18} style={{ color: "var(--accent-2)" }} />
+                    <span>{t("team.poolTitle", { count: pool.length })}</span>
+                  </h2>
                   <p>{t("team.dragHint")}</p>
                 </div>
-                <button className="nav-btn nav-btn-secondary" onClick={() => openNewBuilder()}>
-                  {t("team.buildPokemon")}
+                <button
+                  type="button"
+                  className="nav-btn nav-btn-secondary"
+                  onClick={() => openNewBuilder()}
+                >
+                  <PlusIcon size={15} />
+                  <span>{t("team.buildPokemon")}</span>
                 </button>
               </div>
 
@@ -279,12 +417,15 @@ export function TeamBuilderPage({
                     key={entry.id}
                     entryId={entry.id}
                     pokemon={entry.pokemon}
-                    onEdit={() => openEditor({ entryId: entry.id, source: "pool", pokemon: entry.pokemon })}
+                    onAdd={() => addToTeamWithLimit(entry.pokemon)}
+                    onEdit={() =>
+                      openEditor({ entryId: entry.id, source: "pool", pokemon: entry.pokemon })
+                    }
                     onRemove={() => removePoolEntry(entry.id)}
                   />
                 ))}
                 {!pool.length && (
-                  <div className="muted" style={{ padding: "12px 16px", fontSize: "0.72rem" }}>
+                  <div className="muted" style={{ gridColumn: "1 / -1", padding: "12px 4px" }}>
                     {t("team.noSaved")}
                   </div>
                 )}
@@ -302,7 +443,6 @@ export function TeamBuilderPage({
           </DndContext>
         </div>
 
-        {/* right column: coverage analysis */}
         <TeamCoveragePanel
           team={team}
           chart={catalog.type_chart}

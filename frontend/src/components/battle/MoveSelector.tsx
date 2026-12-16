@@ -1,17 +1,41 @@
-import { useState } from "react";
+import { useState, type CSSProperties } from "react";
 import { useTranslation } from "react-i18next";
 import type { MoveInfo } from "../../types";
-import { titleCase } from "../../utils/format";
+import { moveClassName, titleCase, typeColor } from "../../utils/format";
+import { TYPE_CHART } from "../../battle/engine/typeChart";
 import { MoveTooltip } from "../MoveTooltip";
 import { TypeIcon } from "../TypeIcon";
+import { ArrowLeftIcon, ArrowRightIcon } from "../Icons";
+
+function computeEffectiveness(
+  move: MoveInfo,
+  defenderTypes: string[],
+  defenderAbility: string,
+  chart: Record<string, Record<string, number>>
+): number | null {
+  if (move.damage_class === "status" || !defenderTypes.length) return null;
+  if (defenderAbility.toLowerCase() === "levitate" && move.move_type === "ground") return 0;
+  const row = chart[move.move_type] ?? TYPE_CHART[move.move_type] ?? {};
+  let mult = 1;
+  for (const dt of defenderTypes) {
+    mult *= row[dt] ?? 1;
+  }
+  return mult;
+}
 
 export function MoveSelector({
   moves,
+  opponentTypes = [],
+  opponentAbility = "",
+  typeChart,
   onUse,
   onBack,
   busy,
 }: {
   moves: MoveInfo[];
+  opponentTypes?: string[];
+  opponentAbility?: string;
+  typeChart?: Record<string, Record<string, number>>;
   onUse: (index: number) => void;
   onBack: () => void;
   busy: boolean;
@@ -21,42 +45,55 @@ export function MoveSelector({
   const [tip, setTip] = useState<{ x: number; y: number; move: MoveInfo } | null>(null);
   const idx = moves[selected] ? selected : 0;
   const chosen = moves[idx];
+  const chart = typeChart ?? TYPE_CHART;
 
   return (
     <div>
       <div className="command-head">
         <div>
-          <div className="command-eyebrow">SELECT A MOVE</div>
+          <div className="command-eyebrow">{t("battle.moveEyebrow")}</div>
           <h2>{t("battle.chooseMove")}</h2>
         </div>
-        <button className="nav-btn nav-btn-secondary" onClick={onBack} style={{ padding: "9px 14px" }}>
-          {t("common.back")}
+        <button
+          type="button"
+          className="nav-btn nav-btn-secondary"
+          onClick={onBack}
+          style={{ padding: "8px 14px" }}
+        >
+          <ArrowLeftIcon size={14} />
+          <span>{t("common.back")}</span>
         </button>
       </div>
 
       <div className="command-grid-pro">
         {moves.slice(0, 4).map((m, i) => {
           const usable = m.current_pp > 0;
+          const accent = typeColor(m.move_type);
+          const eff = computeEffectiveness(m, opponentTypes, opponentAbility, chart);
           return (
             <button
               key={m.name}
+              type="button"
               className={`command-card command-move${i === idx ? " active" : ""}${usable ? "" : " disabled"}`}
+              style={{ "--move-accent": accent } as CSSProperties}
               disabled={!usable}
               onClick={() => setSelected(i)}
+              onDoubleClick={() => usable && !busy && onUse(i)}
               onMouseMove={(e) => setTip({ x: e.clientX, y: e.clientY, move: m })}
               onMouseLeave={() => setTip(null)}
               onFocus={(e) => {
                 const r = e.currentTarget.getBoundingClientRect();
-                setTip((t) => t ?? { x: r.right, y: r.top, move: m });
+                setTip((cur) => cur ?? { x: r.right, y: r.top, move: m });
               }}
               onBlur={() => setTip(null)}
             >
-              <span className="command-icon" style={{ background: "#3a4f68" }}>
-                <TypeIcon type={m.move_type} size={18} />
+              <span className="command-icon">
+                <TypeIcon type={m.move_type} size={20} />
               </span>
               <span className="command-copy">
                 <strong>{titleCase(m.name)}</strong>
                 <small>
+                  {moveClassName(m.damage_class)} ·{" "}
                   {t("battle.moveInfo", {
                     power: m.power || "—",
                     accuracy: m.accuracy,
@@ -65,19 +102,34 @@ export function MoveSelector({
                   })}
                 </small>
               </span>
-              {!usable && <span className="command-copy"><small>{t("battle.noPP")}</small></span>}
+
+              {!usable ? (
+                <span className="eff-pill immune">{t("battle.noPP")}</span>
+              ) : eff != null && eff !== 1 ? (
+                <span
+                  className={`eff-pill ${eff === 0 ? "immune" : eff > 1 ? "super" : "resist"}`}
+                >
+                  {eff === 0
+                    ? t("battle.effImmune")
+                    : eff > 1
+                      ? t("battle.effSuper", { mult: eff })
+                      : t("battle.effResist", { mult: eff === 0.5 ? "½" : eff === 0.25 ? "¼" : eff })}
+                </span>
+              ) : null}
             </button>
           );
         })}
       </div>
 
-      <div style={{ marginTop: 12, display: "flex", justifyContent: "flex-end" }}>
+      <div style={{ marginTop: 14, display: "flex", justifyContent: "flex-end" }}>
         <button
+          type="button"
           className="nav-btn nav-btn-primary"
           disabled={busy || !chosen || chosen.current_pp <= 0}
           onClick={() => onUse(idx)}
         >
-          {t("battle.use", { name: chosen ? titleCase(chosen.name) : "" })}
+          <span>{t("battle.use", { name: chosen ? titleCase(chosen.name) : "" })}</span>
+          <ArrowRightIcon size={15} />
         </button>
       </div>
 

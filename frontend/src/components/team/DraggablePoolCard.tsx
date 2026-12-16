@@ -6,18 +6,19 @@ import type { BuiltPokemon } from "../../types";
 import { TeamPokemonCard } from "./TeamPokemonCard";
 
 /**
- * A draggable card in the build pool. It can be dragged into "My Team" to add
- * the Pokémon. The "add to team" button has been removed; dragging is the
- * primary way to add a pooled Pokémon to the team.
+ * Draggable card in the build pool. Supports both drag-and-drop into "My Team"
+ * and a quick one-click "+" button for trackpad/mobile ergonomics.
  */
 export function DraggablePoolCard({
   entryId,
   pokemon,
+  onAdd,
   onEdit,
   onRemove,
 }: {
   entryId: string;
   pokemon: BuiltPokemon;
+  onAdd?: () => void;
   onEdit: () => void;
   onRemove: () => void;
 }) {
@@ -30,6 +31,12 @@ export function DraggablePoolCard({
     transform: CSS.Translate.toString(transform),
   };
 
+  const actions = [
+    ...(onAdd ? [{ key: "add", label: t("team.addToTeam"), onClick: onAdd }] : []),
+    { key: "edit", label: t("team.edit"), onClick: onEdit },
+    { key: "remove", label: t("team.remove"), cls: "danger", onClick: onRemove },
+  ];
+
   return (
     <div
       ref={setNodeRef}
@@ -38,14 +45,7 @@ export function DraggablePoolCard({
       {...listeners}
       className={isDragging ? "pool-slot dragging" : "pool-slot"}
     >
-      <TeamPokemonCard
-        id={entryId}
-        pokemon={pokemon}
-        actions={[
-          { key: "edit", label: t("team.edit"), onClick: onEdit },
-          { key: "remove", label: t("team.remove"), cls: "danger", onClick: onRemove },
-        ]}
-      />
+      <TeamPokemonCard id={entryId} pokemon={pokemon} actions={actions} />
     </div>
   );
 }

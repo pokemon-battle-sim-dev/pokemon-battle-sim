@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { getTheme, setTheme, nextTheme, type Theme } from "./index";
+import { PaletteIcon } from "../components/Icons";
 
 /**
  * Compact theme cycler (classic → light → ocean → meadow). Rendered once at the
@@ -23,8 +24,8 @@ export function ThemeToggle() {
       title={t("theme.label")}
       aria-label={t("theme.label")}
     >
-      <span aria-hidden>🎨</span>
-      {t(`theme.${theme}`)}
+      <PaletteIcon size={15} />
+      <span className="toggle-label-text">{t(`theme.${theme}`)}</span>
     </button>
   );
 }
