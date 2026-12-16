@@ -36,42 +36,25 @@ export function BattlePage({
     setMode,
   } = useBattle(battleId);
 
-  if (loading && !state) {
-    return <div className="app"><div className="loading">{t("battle.entering")}</div></div>;
-  }
-
-  if (!state) {
-    return (
-      <div className="app">
-        <div className="error-banner">
-          {t("battle.loadFailed", { error: error ? `：${error}` : "" })}
-        </div>
-      </div>
-    );
-  }
-
-  const finished = !playing && state.winner != null;
-  const needsSwitch = !playing && state.needs_switch && !finished;
-
-  const opponentMember = presentation
-    ? mergeActive(state.opponent_active, state.opponent_team, presentation.opponent)
-    : state.opponent_active;
-  const playerMember = presentation
-    ? mergeActive(state.player_active, state.player_team, presentation.player)
-    : state.player_active;
-
-  // Sprite animation targets (stable element identity; effects run via the
-  // Web Animations API, never by remounting on an event-sequence key).
+  // All hooks must run unconditionally (React Rules of Hooks), so the sprite
+  // refs, animation glue and shake effect live here — before any early return.
   const enemySpriteRef = useRef<HTMLDivElement>(null);
   const playerSpriteRef = useRef<HTMLDivElement>(null);
   const arenaRef = useRef<HTMLElement>(null);
+
+  const opponentMember = presentation && state
+    ? mergeActive(state.opponent_active, state.opponent_team, presentation.opponent)
+    : state?.opponent_active;
+  const playerMember = presentation && state
+    ? mergeActive(state.player_active, state.player_team, presentation.player)
+    : state?.player_active;
 
   useBattleAnimations(
     activeEvent,
     { enemy: enemySpriteRef, player: playerSpriteRef },
     {
-      player: playerMember.moves,
-      opponent: opponentMember.moves,
+      player: playerMember?.moves ?? [],
+      opponent: opponentMember?.moves ?? [],
     }
   );
 
@@ -97,6 +80,23 @@ export function BattlePage({
       { duration: 400, easing: "ease" }
     );
   }, [activeEvent]);
+
+  if (loading && !state) {
+    return <div className="app"><div className="loading">{t("battle.entering")}</div></div>;
+  }
+
+  if (!state || !playerMember || !opponentMember) {
+    return (
+      <div className="app">
+        <div className="error-banner">
+          {t("battle.loadFailed", { error: error ? `：${error}` : "" })}
+        </div>
+      </div>
+    );
+  }
+
+  const finished = !playing && state.winner != null;
+  const needsSwitch = !playing && state.needs_switch && !finished;
 
   return (
     <div className="app" id="battle">
