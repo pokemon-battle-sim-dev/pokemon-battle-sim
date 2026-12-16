@@ -14,6 +14,19 @@ Pokémon Battle Simulator. The project itself is licensed under the
     the containerised deployment and are subject to their respective upstream
     licenses.
 
+## Pokémon sprites
+
+The battle arena renders Generation-5 pixel sprites (96×96 front/back) from the
+official **[PokeAPI/sprites](https://github.com/PokeAPI/sprites)** repository,
+fetched and stored locally under `src/assets/pokemon_sprites/`. These are the
+same sprites used by community tools such as
+[pokemonbuilder.app](https://pokemonbuilder.app).
+
+Pokémon sprites, artwork, and all related names and trademarks are the property
+of **Nintendo, Game Freak, and The Pokémon Company**. They are used here solely
+for the non-commercial, fan-made purpose of illustrating battle gameplay and are
+**not** licensed under this project's Apache 2.0 license.
+
 ## Reference material (not distributed as code)
 
 The battle system was developed with reference to the mechanics of the following

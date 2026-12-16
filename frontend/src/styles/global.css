@@ -1063,7 +1063,7 @@ button.primary:active:not(:disabled) {
   filter: drop-shadow(0 15px 10px rgba(0, 0, 0, 0.48));
 }
 .visual-pokemon-v3 img { width: 100%; height: 100%; object-fit: contain; image-rendering: pixelated; position: relative; z-index: 2; }
-.pokemon-enemy-v3 { width: 132px; height: 132px; right: 12%; top: 34px; }
+.pokemon-enemy-v3 { width: 132px; height: 132px; right: 12%; top: 56px; }
 .pokemon-player-v3 { width: 190px; height: 190px; left: 7%; bottom: 10px; }
 .visual-vs-v3 {
   position: absolute; z-index: 4; left: 50%; top: 52%; transform: translate(-50%, -50%);
@@ -1078,7 +1078,7 @@ button.primary:active:not(:disabled) {
   padding: 7px 10px 7px 7px; border: 1px solid rgba(180, 207, 227, 0.2); border-radius: 11px;
   background: rgba(10, 27, 44, 0.86); box-shadow: 0 8px 18px rgba(0, 0, 0, 0.2); backdrop-filter: blur(9px);
 }
-.enemy-tag-v3 { right: 9px; top: 10px; }
+.enemy-tag-v3 { right: 9px; top: 30px; }
 .player-tag-v3 { left: 9px; bottom: 10px; }
 .tag-mark-v3 {
   width: 26px; height: 26px; display: grid; place-items: center; border-radius: 8px;
@@ -1090,7 +1090,7 @@ button.primary:active:not(:disabled) {
 .visual-mon-tag-v3 small { font-size: 0.38rem; color: #89a5b9; font-weight: 1000; letter-spacing: 1px; }
 .visual-mon-tag-v3 b { font-size: 0.56rem; color: #eff5f8; white-space: nowrap; }
 .visual-mon-tag-v3 b i { font-style: normal; color: #9db3c3; font-size: 0.44rem; margin-left: 3px; }
-.visual-bottomline-v3 { height: 20px; font-size: 0.44rem; letter-spacing: 1px; }
+.visual-bottomline-v3 { position: absolute; left: 0; right: 0; bottom: 6px; height: 20px; font-size: 0.44rem; letter-spacing: 1px; }
 .arena-ready-v3 { width: 6px; height: 6px; border-radius: 50%; background: #70d69d; box-shadow: 0 0 8px #70d69d; }
 .visual-bottomline-v3 b { color: #607d94; margin: 0 4px; }
 
@@ -1248,9 +1248,9 @@ button.primary:active:not(:disabled) {
 .player-dot { background: #73c99a; box-shadow: 0 0 10px #73c99a77; }
 /* stage pokemon sprites */
 .stage-mon { position: absolute; z-index: 3; display: grid; place-items: center; pointer-events: none; }
-.stage-mon img { position: relative; z-index: 2; object-fit: contain; filter: drop-shadow(0 16px 11px #030b1280) saturate(1.08); width: 100%; height: 100%; }
-.stage-mon-enemy { width: 158px; height: 158px; right: 17%; top: 76px; }
-.stage-mon-player { width: 196px; height: 196px; left: 14%; bottom: 26px; }
+.stage-mon img { position: relative; z-index: 2; object-fit: contain; image-rendering: pixelated; filter: drop-shadow(0 16px 11px #030b1280) saturate(1.08); width: 100%; height: 100%; }
+.stage-mon-enemy { width: 210px; height: 210px; right: 13%; top: 48px; }
+.stage-mon-player { width: 260px; height: 260px; left: 10%; bottom: 14px; }
 .mon-aura { position: absolute; width: 78%; height: 40%; bottom: 9%; border-radius: 50%; filter: blur(17px); opacity: 0.55; }
 .aura-enemy { background: #7b9db0; }
 .aura-player { background: #64b797; }
@@ -1338,8 +1338,8 @@ button.primary:active:not(:disabled) {
   .fighter-hud { width: calc(100% - 28px); padding: 12px; }
   .fighter-hud-enemy { left: 14px; top: 42px; }
   .fighter-hud-player { right: 14px; bottom: 25px; }
-  .stage-mon-enemy { width: 145px; height: 145px; right: 7%; top: 208px; }
-  .stage-mon-player { width: 165px; height: 165px; left: 4%; bottom: 170px; }
+  .stage-mon-enemy { width: 195px; height: 195px; right: 3%; top: 186px; }
+  .stage-mon-player { width: 230px; height: 230px; left: 2%; bottom: 150px; }
   .platform-enemy-pro { width: 280px; height: 130px; right: -4%; top: 226px; }
   .platform-player-pro { width: 310px; height: 140px; left: -8%; bottom: 126px; }
   .arena-divider { width: 48px; height: 48px; top: 51%; }

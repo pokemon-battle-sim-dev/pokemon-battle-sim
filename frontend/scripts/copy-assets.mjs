@@ -13,6 +13,9 @@ const ROOT = join(__dirname, "..", "..", "src", "assets");
 const TARGETS = [
   { src: join(ROOT, "pokemon_webp"), dst: join(__dirname, "..", "public", "pokemon_webp"), ext: ".webp" },
   { src: join(ROOT, "pokemon_thumbnails"), dst: join(__dirname, "..", "public", "pokemon_thumbnails"), ext: ".png" },
+  // Generation-5 battle sprites (front + back) used by the battle arena.
+  { src: join(ROOT, "pokemon_sprites", "front"), dst: join(__dirname, "..", "public", "pokemon_sprites", "front"), ext: ".png" },
+  { src: join(ROOT, "pokemon_sprites", "back"), dst: join(__dirname, "..", "public", "pokemon_sprites", "back"), ext: ".png" },
 ];
 
 for (const { src, dst, ext } of TARGETS) {
