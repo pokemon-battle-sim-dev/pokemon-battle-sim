@@ -26,6 +26,7 @@ from src.server.schemas import (
     CreateBattleRequest,
     CreateBattleResponse,
     ModeUpdateRequest,
+    ModeUpdateResponse,
     MoveRequest,
     SwitchRequest,
     TurnActionResponse,
@@ -87,7 +88,14 @@ def _latest_sequence(session) -> int:
 # ---------------------------------------------------------------------------
 # Routes
 # ---------------------------------------------------------------------------
-@router.post("/battles", response_model=CreateBattleResponse, status_code=201)
+@router.post(
+    "/battles",
+    response_model=CreateBattleResponse,
+    status_code=201,
+    tags=["battle"],
+    summary="Create a battle",
+    description="Create and initialize a battle, returning its id and status.",
+)
 async def create_battle(
     req: CreateBattleRequest,
     manager: BattleSessionManager = Depends(get_manager),
@@ -105,7 +113,13 @@ async def create_battle(
     return {"battle_id": battle_id, "status": session.status.value}
 
 
-@router.get("/battles/{battle_id}", response_model=BattleStateResponse)
+@router.get(
+    "/battles/{battle_id}",
+    response_model=BattleStateResponse,
+    tags=["battle"],
+    summary="Get battle state",
+    description="Return the full authoritative state DTO for a battle.",
+)
 async def get_battle_state(
     battle_id: str,
     manager: BattleSessionManager = Depends(get_manager),
@@ -123,7 +137,13 @@ async def get_battle_state(
         return dto.session_state_dict(battle_id, session)
 
 
-@router.patch("/battles/{battle_id}/mode")
+@router.patch(
+    "/battles/{battle_id}/mode",
+    response_model=ModeUpdateResponse,
+    tags=["battle"],
+    summary="Update battle mode",
+    description="Update a battle's playback mode (fast/normal). Fast skips visual pacing; normal replays events one at a time.",
+)
 async def update_battle_mode(
     battle_id: str,
     req: ModeUpdateRequest,
@@ -145,7 +165,13 @@ async def update_battle_mode(
         return {"battle_id": battle_id, "mode": session.mode}
 
 
-@router.post("/battles/{battle_id}/moves", response_model=TurnActionResponse)
+@router.post(
+    "/battles/{battle_id}/moves",
+    response_model=TurnActionResponse,
+    tags=["battle"],
+    summary="Submit a move",
+    description="Resolve a turn where the player uses the move at `move_index`.",
+)
 async def submit_move(
     battle_id: str,
     req: MoveRequest,
@@ -182,7 +208,13 @@ async def submit_move(
         return dto.turn_result_dict(result)
 
 
-@router.post("/battles/{battle_id}/switch", response_model=TurnActionResponse)
+@router.post(
+    "/battles/{battle_id}/switch",
+    response_model=TurnActionResponse,
+    tags=["battle"],
+    summary="Submit a switch",
+    description="Resolve a player switch to the team member at `target_index`.",
+)
 async def submit_switch(
     battle_id: str,
     req: SwitchRequest,
@@ -207,7 +239,16 @@ async def submit_switch(
         return dto.turn_result_dict(result)
 
 
-@router.get("/battles/{battle_id}/events", response_model=BattleEventsResponse)
+@router.get(
+    "/battles/{battle_id}/events",
+    response_model=BattleEventsResponse,
+    tags=["battle-events"],
+    summary="Get battle events",
+    description=(
+        "Return the battle's ordered events. Pass `after_sequence` to fetch only "
+        "events with a strictly greater sequence number (incremental polling)."
+    ),
+)
 async def get_battle_events(
     battle_id: str,
     after_sequence: Optional[int] = Query(default=None, ge=0),
@@ -230,7 +271,13 @@ async def get_battle_events(
         }
 
 
-@router.get("/battles/{battle_id}/result", response_model=BattleResultResponse)
+@router.get(
+    "/battles/{battle_id}/result",
+    response_model=BattleResultResponse,
+    tags=["battle"],
+    summary="Get battle result",
+    description="Return the final result summary (winner, turn count, survivors) if finished.",
+)
 async def get_battle_result(
     battle_id: str,
     manager: BattleSessionManager = Depends(get_manager),
@@ -257,7 +304,13 @@ async def get_battle_result(
         }
 
 
-@router.delete("/battles/{battle_id}", status_code=204)
+@router.delete(
+    "/battles/{battle_id}",
+    status_code=204,
+    tags=["battle"],
+    summary="Delete a battle",
+    description="Delete a battle and its lock (204 on success).",
+)
 async def delete_battle(
     battle_id: str,
     manager: BattleSessionManager = Depends(get_manager),

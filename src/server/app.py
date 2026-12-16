@@ -30,7 +30,30 @@ logger = logging.getLogger("pokemon.server")
 
 def create_app(manager: BattleSessionManager | None = None) -> FastAPI:
     """Build a FastAPI app with CORS, routes, and a fresh session manager."""
-    app = FastAPI(title="Pokemon Battle Simulator API", version="0.1.0")
+    app = FastAPI(
+        title="Pokemon Battle Simulator API",
+        version="1.0.0",
+        description=(
+            "HTTP API for the Pokémon battle simulator.\n\n"
+            "The backend is the single source of truth for battle state: HP, PP, "
+            "winner, turn counts and events are all computed server-side by "
+            "`BattleSession`. The React frontend consumes these responses and the "
+            "battle event stream only for presentation — it never recomputes battle "
+            "outcomes.\n\n"
+            "**Sessions are in-memory** and are lost on restart (no persistence).\n\n"
+            "Interactive docs: [`/docs`](/docs) (Swagger UI) · "
+            "[`/redoc`](/redoc) (ReDoc). The machine-readable contract is "
+            "[`/openapi.json`](/openapi.json)."
+        ),
+        openapi_tags=[
+            {"name": "system", "description": "Health and liveness."},
+            {"name": "battle", "description": "Create, drive and delete a battle session."},
+            {"name": "battle-events", "description": "The ordered, monotonic battle event stream."},
+            {"name": "pokedex", "description": "Pokédex catalog and its cache lifecycle."},
+            {"name": "team-building", "description": "Build battle-ready Pokémon and preview stats."},
+            {"name": "battle-planning", "description": "Move and ability recommendations."},
+        ],
+    )
     app.state.manager = manager if manager is not None else BattleSessionManager()
     app.state._catalog_status = {
         "status": "NOT_STARTED", "task_id": None, "step": 0, "total_steps": 3,
@@ -47,7 +70,13 @@ def create_app(manager: BattleSessionManager | None = None) -> FastAPI:
         allow_headers=["*"],
     )
 
-    @app.get("/health", response_model=HealthResponse)
+    @app.get(
+        "/health",
+        response_model=HealthResponse,
+        tags=["system"],
+        summary="Health check",
+        description="Return `{\"status\": \"ok\"}` when the service is up.",
+    )
     async def health() -> dict:
         """Health-check endpoint returning ``{"status": "ok"}``."""
         return {"status": "ok"}

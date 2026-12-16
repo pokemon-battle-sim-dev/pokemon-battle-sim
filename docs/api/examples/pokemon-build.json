@@ -1,0 +1,83 @@
+{
+  "_note": "Subset of PokemonBattleData.to_dict() — the full blob carries additional internal battle fields (friendship, stockpile, bide, boss/dynamax/tera state, etc.).",
+  "name": "pikachu",
+  "level": 50,
+  "types": [
+    "normal"
+  ],
+  "ability": "none",
+  "stats": {
+    "hp": 211,
+    "attack": 100,
+    "defense": 100,
+    "sp_attack": 100,
+    "sp_defense": 100,
+    "speed": 100
+  },
+  "max_hp": 211,
+  "current_hp": 211,
+  "moves": [
+    {
+      "name": "thunderbolt",
+      "power": 90,
+      "accuracy": 100,
+      "pp": 20,
+      "move_type": "electric",
+      "damage_class": "special",
+      "effect_chance": null,
+      "effect_entries": [],
+      "stat_changes": {},
+      "stat_change_target": null,
+      "ailment_target": null,
+      "ailment": null,
+      "ailment_chance": null,
+      "current_pp": 20,
+      "min_hits": 1,
+      "max_hits": 1,
+      "is_charge_move": false,
+      "accuracy_per_hit": false,
+      "priority": 0,
+      "meta_category": null
+    },
+    {
+      "name": "quick-attack",
+      "power": 40,
+      "accuracy": 100,
+      "pp": 20,
+      "move_type": "normal",
+      "damage_class": "physical",
+      "effect_chance": null,
+      "effect_entries": [],
+      "stat_changes": {},
+      "stat_change_target": null,
+      "ailment_target": null,
+      "ailment": null,
+      "ailment_chance": null,
+      "current_pp": 20,
+      "min_hits": 1,
+      "max_hits": 1,
+      "is_charge_move": false,
+      "accuracy_per_hit": false,
+      "priority": 0,
+      "meta_category": null
+    }
+  ],
+  "nickname": null,
+  "nature": "neutral",
+  "base_stats": null,
+  "weight": 0,
+  "sprite_url": null,
+  "status": null,
+  "volatile_statuses": {},
+  "stat_stages": {
+    "attack": 0,
+    "defense": 0,
+    "sp_attack": 0,
+    "sp_defense": 0,
+    "speed": 0,
+    "accuracy": 0,
+    "evasion": 0
+  },
+  "substitute_hp": 0,
+  "transformed_into": null
+}

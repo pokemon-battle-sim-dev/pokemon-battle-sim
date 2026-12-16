@@ -1,0 +1,11 @@
+{
+  "status": "NOT_STARTED",
+  "task_id": null,
+  "step": 0,
+  "total_steps": 3,
+  "progress": 0,
+  "message": "",
+  "completed": false,
+  "error": null,
+  "error_code": null
+}
