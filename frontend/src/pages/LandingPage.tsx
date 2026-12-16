@@ -19,6 +19,7 @@ export function LandingPage({
   imagePreload,
   onRetry,
   onStart,
+  onLocalBattle,
 }: {
   catalog: PokedexCatalog | null;
   status: CacheStatus;
@@ -26,6 +27,7 @@ export function LandingPage({
   imagePreload: ImagePreloadState;
   onRetry: () => void;
   onStart: () => void;
+  onLocalBattle?: () => void;
 }) {
   const { t } = useTranslation();
   const loading = status.status === "NOT_STARTED" || status.status === "INITIALIZING";
@@ -69,6 +71,11 @@ export function LandingPage({
               ✦ {t("landing.featureTeam")}
               <b>→</b>
             </button>
+            {onLocalBattle && (
+              <button className="nav-btn nav-btn-secondary" onClick={onLocalBattle}>
+                Local battle demo
+              </button>
+            )}
             {error && (
               <button className="nav-btn nav-btn-secondary" onClick={onRetry}>
                 {t("landing.retry")}

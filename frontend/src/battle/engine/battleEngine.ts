@@ -32,6 +32,8 @@ interface EngineState {
   winner: BattleStateResponse["winner"];
   player: Combatant;
   opponent: Combatant;
+  playerTeam: TeamEntryInput[];
+  opponentTeam: TeamEntryInput[];
   nextSequence: number;
   events: BattleEvent[];
 }
@@ -117,6 +119,8 @@ export function createBattleEngine(seed = 1): BattleEngine {
       winner: snap.winner,
       player,
       opponent,
+      playerTeam: [...snap.player_team],
+      opponentTeam: [...snap.opponent_team],
       nextSequence: snap.last_sequence + 1,
       events: [...snap.events],
     };
@@ -250,9 +254,9 @@ export function createBattleEngine(seed = 1): BattleEngine {
         winner: state.winner,
         player_idx: 0,
         opponent_idx: 0,
-        player_team: [],
-        opponent_team: [],
-        events: state.events,
+        player_team: [...state.playerTeam],
+        opponent_team: [...state.opponentTeam],
+        events: [...state.events],
         last_sequence: state.nextSequence - 1,
       };
     },
