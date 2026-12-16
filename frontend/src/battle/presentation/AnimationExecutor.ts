@@ -73,17 +73,17 @@ function runEffect(
 
   return new Promise<void>((resolve) => {
     let done = false;
-    let guard: number | null = null;
+    let guard: ReturnType<typeof setTimeout> | null = null;
     const finish = () => {
       if (done) return;
       done = true;
-      if (guard !== null) window.clearTimeout(guard);
+      if (guard !== null) clearTimeout(guard);
       resolve();
     };
     animation.addEventListener("finish", finish, { once: true });
     animation.addEventListener("cancel", finish, { once: true });
     // Failsafe: never block on a stalled animation.
-    guard = window.setTimeout(finish, durationMs + 200);
+    guard = setTimeout(finish, durationMs + 200);
     animation.finished.catch(() => {}); // swallow a cancellation rejection
   });
 }

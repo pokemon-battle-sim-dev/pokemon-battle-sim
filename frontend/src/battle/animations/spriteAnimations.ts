@@ -7,7 +7,7 @@
 // sprites. Element identity stays stable across events; only the running
 // animation is replaced.
 
-import { eventDuration, DEFAULT_EVENT_DURATION } from "../eventDurations";
+import { eventDuration } from "../eventDurations";
 
 export type SpriteEffect =
   | "attack-physical"
@@ -135,45 +135,9 @@ export function keyframesFor(
 }
 
 /**
- * Run a one-shot effect on a sprite element, cancelling any effect already
- * running on it. Resolves when the animation finishes, is cancelled, or the
- * duration elapses (guarding against a stuck animation).
- *
- * Respects `prefers-reduced-motion`: motion effects are skipped entirely
- * (resolving immediately) but the persistent state (e.g. faint) is unaffected.
+ * Run a one-shot effect on a sprite element via the Web Animations API is now
+ * handled by the AnimationExecutor (src/battle/presentation/AnimationExecutor.ts),
+ * which owns completion signals, cancellation and reduced-motion handling. See
+ * `keyframesFor` for the effect definitions shared by that executor.
  */
-export function runSpriteAnimation(
-  el: HTMLElement | null,
-  effect: SpriteEffect,
-  attackColor: string | null = null,
-  direction: 1 | -1 = 1
-): Promise<void> {
-  if (!el || effect === "none" || effect === "idle") {
-    return Promise.resolve();
-  }
-  if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) {
-    return Promise.resolve();
-  }
-  const { keyframes, options, fill } = keyframesFor(effect, attackColor, direction);
-  if (!keyframes) {
-    return Promise.resolve();
-  }
-  const anim = el.animate(keyframes, { ...options, fill });
-  const durationMs =
-    typeof options.duration === "number" ? options.duration : DEFAULT_EVENT_DURATION * 1000;
-  return new Promise<void>((resolve) => {
-    let done = false;
-    let guard: number | null = null;
-    const finish = () => {
-      if (done) return;
-      done = true;
-      if (guard !== null) window.clearTimeout(guard);
-      resolve();
-    };
-    anim.addEventListener("finish", finish, { once: true });
-    anim.addEventListener("cancel", finish, { once: true });
-    // Failsafe: never block the queue on a stalled animation.
-    guard = window.setTimeout(finish, durationMs + 200);
-    anim.finished.catch(() => {}); // swallow rejection from a cancelled animation
-  });
-}
+
