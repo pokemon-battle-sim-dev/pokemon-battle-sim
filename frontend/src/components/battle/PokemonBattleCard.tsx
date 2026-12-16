@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { useTranslation } from "react-i18next";
+import { type CSSProperties } from "react";
 import { titleCase, typeColor, typeName } from "../../utils/format";
 import { StatusChips } from "../StatusChips";
 import { StatStages } from "./StatStages";
@@ -9,8 +9,8 @@ import type { TeamMemberInfo } from "../../types";
  * The fighter HUD card (unified-preview "fighter-hud"): trainer mark, name,
  * level, type badges, ability, HP bar, status chips and stat stages. Rendered
  * as an overlay inside the arena. The sprite itself lives in a sibling
- * `.stage-mon` element (managed by BattlePage) so the transform morph effect
- * still triggers via a data-attribute hint.
+ * `.stage-mon` element (managed by BattlePage); the Transform morph effect is
+ * driven there via the animation layer.
  */
 export function PokemonBattleCard({
   member,
@@ -24,26 +24,11 @@ export function PokemonBattleCard({
   const fainted = member.current_hp <= 0;
   const isTransformed = !!member.species && member.species !== member.name;
 
-  // Morph effect: flash when the species key changes (e.g. Ditto -> target).
-  const [morphing, setMorphing] = useState(false);
-  const prevSpecies = useRef<string | null>(null);
-  useEffect(() => {
-    const prev = prevSpecies.current;
-    const curr = member.species ?? null;
-    prevSpecies.current = curr;
-    if (prev !== null && curr !== null && prev !== curr && curr !== member.name) {
-      setMorphing(true);
-      const id = setTimeout(() => setMorphing(false), 900);
-      return () => clearTimeout(id);
-    }
-  }, [member.species, member.name]);
-
   const accent = typeColor(member.types[0] ?? "");
 
   return (
     <div
       className={`fighter-hud ${isOpponent ? "fighter-hud-enemy" : "fighter-hud-player"}${fainted ? " fainted" : ""}`}
-      data-morphing={morphing ? "true" : undefined}
       style={{ "--type-accent": accent } as CSSProperties}
     >
       <div className="hud-top">

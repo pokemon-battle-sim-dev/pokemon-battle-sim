@@ -1,0 +1,147 @@
+{
+  "player_team": [
+    {
+      "id": "p1",
+      "pokemon": {
+        "name": "bulbasaur",
+        "level": 50,
+        "types": [
+          "normal"
+        ],
+        "ability": "none",
+        "max_hp": 300,
+        "current_hp": 300,
+        "moves": [
+          {
+            "name": "tackle",
+            "power": 40,
+            "accuracy": 100,
+            "pp": 20,
+            "move_type": "normal",
+            "damage_class": "physical",
+            "effect_chance": null,
+            "effect_entries": [],
+            "stat_changes": {},
+            "stat_change_target": null,
+            "ailment_target": null,
+            "ailment": null,
+            "ailment_chance": null,
+            "current_pp": 20,
+            "min_hits": 1,
+            "max_hits": 1,
+            "is_charge_move": false,
+            "accuracy_per_hit": false,
+            "priority": 0,
+            "meta_category": null
+          },
+          {
+            "name": "splash",
+            "power": 0,
+            "accuracy": 100,
+            "pp": 20,
+            "move_type": "normal",
+            "damage_class": "status",
+            "effect_chance": null,
+            "effect_entries": [],
+            "stat_changes": {},
+            "stat_change_target": null,
+            "ailment_target": null,
+            "ailment": null,
+            "ailment_chance": null,
+            "current_pp": 20,
+            "min_hits": 1,
+            "max_hits": 1,
+            "is_charge_move": false,
+            "accuracy_per_hit": false,
+            "priority": 0,
+            "meta_category": null
+          }
+        ],
+        "nickname": null,
+        "nature": "neutral"
+      }
+    },
+    {
+      "id": "p2",
+      "pokemon": {
+        "name": "pikachu",
+        "level": 50,
+        "types": [
+          "normal"
+        ],
+        "ability": "none",
+        "max_hp": 250,
+        "current_hp": 250,
+        "moves": [
+          {
+            "name": "tackle",
+            "power": 40,
+            "accuracy": 100,
+            "pp": 20,
+            "move_type": "normal",
+            "damage_class": "physical",
+            "effect_chance": null,
+            "effect_entries": [],
+            "stat_changes": {},
+            "stat_change_target": null,
+            "ailment_target": null,
+            "ailment": null,
+            "ailment_chance": null,
+            "current_pp": 20,
+            "min_hits": 1,
+            "max_hits": 1,
+            "is_charge_move": false,
+            "accuracy_per_hit": false,
+            "priority": 0,
+            "meta_category": null
+          }
+        ],
+        "nickname": null,
+        "nature": "neutral"
+      }
+    }
+  ],
+  "opponent_team": [
+    {
+      "id": "o1",
+      "pokemon": {
+        "name": "charmander",
+        "level": 50,
+        "types": [
+          "normal"
+        ],
+        "ability": "none",
+        "max_hp": 300,
+        "current_hp": 300,
+        "moves": [
+          {
+            "name": "splash",
+            "power": 0,
+            "accuracy": 100,
+            "pp": 20,
+            "move_type": "normal",
+            "damage_class": "status",
+            "effect_chance": null,
+            "effect_entries": [],
+            "stat_changes": {},
+            "stat_change_target": null,
+            "ailment_target": null,
+            "ailment": null,
+            "ailment_chance": null,
+            "current_pp": 20,
+            "min_hits": 1,
+            "max_hits": 1,
+            "is_charge_move": false,
+            "accuracy_per_hit": false,
+            "priority": 0,
+            "meta_category": null
+          }
+        ],
+        "nickname": null,
+        "nature": "neutral"
+      }
+    }
+  ],
+  "mode": "normal",
+  "lang": "en"
+}

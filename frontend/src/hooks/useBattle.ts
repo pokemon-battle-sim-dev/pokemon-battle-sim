@@ -1,64 +1,60 @@
-// Battle state polling hook with normal/fast playback.
+// Battle data hook (Layer A) — backend communication + authoritative state.
 //
-// Normal speed replays a turn's events one at a time: each event advances both
-// the "最近战况" list and the Pokémon cards (HP / status / stat stages / switch)
-// from that event's snapshot, so the two never drift. Fast speed applies the
-// whole turn at once.
+// This hook owns only the battle data: the authoritative state, the full event
+// log, and the submit/refresh/setMode API calls. Playback (event pacing, the
+// recent log, the active event, and the advanced presentation) is delegated to
+// useBattlePlayback, and sprite effects to useBattleAnimations (Layer C).
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "../api/client";
 import type { BattleEvent, BattleStateResponse, TurnActionResponse } from "../types";
-import {
-  applyEvent,
-  initialPresentation,
-  type Presentation,
-} from "../utils/presentation";
+import { mergeEvents, maxSequence } from "../battle/playback/EventScheduler";
+import { initialPresentation } from "../utils/presentation";
+import { useBattlePlayback } from "./useBattlePlayback";
 
 export interface BattleController {
   state: BattleStateResponse | null;
-  presentation: Presentation | null;
+  presentation: ReturnType<typeof initialPresentation> | null;
   events: BattleEvent[]; // full de-duplicated event log
   recent: BattleEvent[]; // events currently shown in "最近战况"
   playing: boolean; // normal-mode sequential playback in progress
   loading: boolean;
   busy: boolean; // action submission or playback in progress
   error: string | null;
+  activeEvent: BattleEvent | null; // event currently being replayed (drives FX)
   refresh: () => Promise<void>;
   doMove: (moveIndex: number) => Promise<void>;
   doSwitch: (targetIndex: number) => Promise<void>;
   setMode: (mode: "fast" | "normal") => Promise<void>;
 }
 
-const PLAYBACK_MS = 650;
-
 export function useBattle(battleId: string): BattleController {
   const [state, setState] = useState<BattleStateResponse | null>(null);
-  const [presentation, setPresentation] = useState<Presentation | null>(null);
   const [events, setEvents] = useState<BattleEvent[]>([]);
-  const [recent, setRecent] = useState<BattleEvent[]>([]);
-  const [playing, setPlayingState] = useState(false);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
   const cursorRef = useRef(-1);
   const modeRef = useRef<"fast" | "normal">("normal");
-  const queueRef = useRef<BattleEvent[]>([]);
-  const playingRef = useRef(false);
 
-  const setPlaying = useCallback((v: boolean) => {
-    playingRef.current = v;
-    setPlayingState(v);
-  }, []);
+  // Destructure individual members: the hook returns a fresh object each render,
+  // but its callbacks are stable, so depend on them (not the object) to keep
+  // downstream useCallback identities stable.
+  const {
+    recent,
+    playing,
+    activeEvent,
+    presentation,
+    beginTurn,
+    flush,
+    reset: resetPlayback,
+    syncPresentation,
+  } = useBattlePlayback();
 
-  const mergeEvents = useCallback((incoming: BattleEvent[]) => {
+  const mergeEventsIntoLog = useCallback((incoming: BattleEvent[]) => {
     if (!incoming.length) return;
-    setEvents((prev) => {
-      const seen = new Set(prev.map((e) => e.sequence));
-      const fresh = incoming.filter((e) => !seen.has(e.sequence));
-      return fresh.length
-        ? [...prev, ...fresh].sort((a, b) => a.sequence - b.sequence)
-        : prev;
-    });
+    setEvents((prev) => mergeEvents(prev, incoming));
   }, []);
 
   const refresh = useCallback(async () => {
@@ -66,15 +62,13 @@ export function useBattle(battleId: string): BattleController {
       const s = await api.getState(battleId);
       setState(s);
       modeRef.current = s.mode;
-      // During normal playback, keep the presentation at the currently-played
-      // event; otherwise align it with the authoritative state.
-      if (!playingRef.current) {
-        setPresentation(initialPresentation(s));
-      }
+      // When not actively playing, align the presentation to the authoritative
+      // state. During playback the advanced presentation is left untouched.
+      syncPresentation(initialPresentation(s));
       const after = cursorRef.current >= 0 ? cursorRef.current : undefined;
       const ev = await api.getEvents(battleId, after);
       if (ev.events.length > 0) {
-        mergeEvents(ev.events);
+        mergeEventsIntoLog(ev.events);
         cursorRef.current = ev.events[ev.events.length - 1].sequence;
       } else if (ev.latest_sequence > cursorRef.current) {
         cursorRef.current = ev.latest_sequence;
@@ -85,66 +79,43 @@ export function useBattle(battleId: string): BattleController {
     } finally {
       setLoading(false);
     }
-  }, [battleId, mergeEvents]);
+  }, [battleId, mergeEventsIntoLog, syncPresentation]);
 
   useEffect(() => {
     setLoading(true);
     cursorRef.current = -1;
     setEvents([]);
-    setRecent([]);
-    setPresentation(null);
+    resetPlayback();
     void refresh();
     const timer = setInterval(() => void refresh(), 900);
     return () => clearInterval(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [refresh]);
-
-  // Sequential playback: drain the queue one event at a time in normal mode,
-  // updating both the recent log and the Pokémon cards from each snapshot.
-  useEffect(() => {
-    if (!playing || !queueRef.current.length) return;
-    const timer = setInterval(() => {
-      const ev = queueRef.current.shift();
-      if (ev) {
-        setRecent((prev) => [...prev.slice(-11), ev]);
-        setPresentation((prev) =>
-          prev
-            ? {
-                player: applyEvent(prev.player, "player", ev),
-                opponent: applyEvent(prev.opponent, "opponent", ev),
-              }
-            : prev
-        );
-      }
-      if (!queueRef.current.length) {
-        setPlaying(false);
-        setBusy(false);
-        clearInterval(timer);
-        // Align presentation with the authoritative end-of-turn state.
-        void refresh();
-      }
-    }, PLAYBACK_MS);
-    return () => clearInterval(timer);
-  }, [playing, refresh, setPlaying]);
 
   const handleResult = useCallback(
     (result: TurnActionResponse) => {
-      if (result.events.length > 0) {
-        mergeEvents(result.events);
-        cursorRef.current = result.events.reduce(
-          (m, e) => Math.max(m, e.sequence),
-          cursorRef.current
+      if (result.events.length <= 0) return;
+      mergeEventsIntoLog(result.events);
+      cursorRef.current = maxSequence(result.events, cursorRef.current);
+      const base = state ? initialPresentation(state) : null;
+      if (base) {
+        // In normal mode, busy clears once playback drains the queue (and we
+        // re-sync to the authoritative state). In fast mode the refresh below
+        // in doAction handles both.
+        beginTurn(
+          result.events,
+          modeRef.current,
+          base,
+          modeRef.current === "normal"
+            ? () => {
+                setBusy(false);
+                void refresh();
+              }
+            : undefined
         );
-        if (modeRef.current === "normal") {
-          queueRef.current = [...result.events];
-          setRecent([]);
-          setPlaying(true); // busy stays true until playback finishes
-        } else {
-          setRecent(result.events);
-          // Fast mode: the next refresh() will snap presentation to final state.
-        }
       }
     },
-    [mergeEvents, setPlaying]
+    [mergeEventsIntoLog, beginTurn, refresh, state]
   );
 
   const doAction = useCallback(
@@ -186,12 +157,9 @@ export function useBattle(battleId: string): BattleController {
     async (mode: "fast" | "normal") => {
       setError(null);
       // Switching to fast mid-playback: flush the remaining queue instantly and
-      // jump both cards and the recent log to the final state.
-      if (mode === "fast" && playingRef.current) {
-        setPlaying(false);
-        const remaining = queueRef.current;
-        queueRef.current = [];
-        setRecent((prev) => [...prev, ...remaining].slice(-11));
+      // let the next refresh() snap the presentation to the final state.
+      if (mode === "fast" && playing) {
+        flush();
         setBusy(false);
       }
       try {
@@ -203,7 +171,7 @@ export function useBattle(battleId: string): BattleController {
         setBusy(false);
       }
     },
-    [battleId, refresh, setPlaying]
+    [battleId, flush, playing, refresh]
   );
 
   return {
@@ -215,6 +183,7 @@ export function useBattle(battleId: string): BattleController {
     loading,
     busy,
     error,
+    activeEvent,
     refresh,
     doMove,
     doSwitch,

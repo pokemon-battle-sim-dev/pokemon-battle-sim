@@ -1,0 +1,266 @@
+{
+  "battle_id": "bf482434-9511-495e-87e8-d90079b8049c",
+  "status": "waiting_for_action",
+  "mode": "fast",
+  "turn_count": 1,
+  "winner": null,
+  "player_idx": 0,
+  "opponent_idx": 0,
+  "needs_switch": false,
+  "available_actions": {
+    "move": true,
+    "switch": true,
+    "needs_switch": false,
+    "finished": false
+  },
+  "environment": {},
+  "player_team": [
+    {
+      "id": "p1",
+      "name": "bulbasaur",
+      "species": "bulbasaur",
+      "transformed_into": null,
+      "level": 50,
+      "ability": "none",
+      "current_hp": 300,
+      "max_hp": 300,
+      "fainted": false,
+      "status": null,
+      "types": [
+        "normal"
+      ],
+      "stat_stages": {
+        "attack": 0,
+        "defense": 0,
+        "sp_attack": 0,
+        "sp_defense": 0,
+        "speed": 0,
+        "accuracy": 0,
+        "evasion": 0
+      },
+      "substitute_hp": 0,
+      "volatile_statuses": {},
+      "moves": [
+        {
+          "name": "tackle",
+          "current_pp": 20,
+          "pp": 20,
+          "move_type": "normal",
+          "power": 40,
+          "accuracy": 100,
+          "damage_class": "physical",
+          "effect_chance": null,
+          "effect_entries": [],
+          "priority": 0,
+          "ailment": null,
+          "ailment_chance": null,
+          "stat_changes": {}
+        },
+        {
+          "name": "splash",
+          "current_pp": 20,
+          "pp": 20,
+          "move_type": "normal",
+          "power": 0,
+          "accuracy": 100,
+          "damage_class": "status",
+          "effect_chance": null,
+          "effect_entries": [],
+          "priority": 0,
+          "ailment": null,
+          "ailment_chance": null,
+          "stat_changes": {}
+        }
+      ]
+    },
+    {
+      "id": "p2",
+      "name": "pikachu",
+      "species": "pikachu",
+      "transformed_into": null,
+      "level": 50,
+      "ability": "none",
+      "current_hp": 250,
+      "max_hp": 250,
+      "fainted": false,
+      "status": null,
+      "types": [
+        "normal"
+      ],
+      "stat_stages": {
+        "attack": 0,
+        "defense": 0,
+        "sp_attack": 0,
+        "sp_defense": 0,
+        "speed": 0,
+        "accuracy": 0,
+        "evasion": 0
+      },
+      "substitute_hp": 0,
+      "volatile_statuses": {},
+      "moves": [
+        {
+          "name": "tackle",
+          "current_pp": 20,
+          "pp": 20,
+          "move_type": "normal",
+          "power": 40,
+          "accuracy": 100,
+          "damage_class": "physical",
+          "effect_chance": null,
+          "effect_entries": [],
+          "priority": 0,
+          "ailment": null,
+          "ailment_chance": null,
+          "stat_changes": {}
+        }
+      ]
+    }
+  ],
+  "opponent_team": [
+    {
+      "id": "o1",
+      "name": "charmander",
+      "species": "charmander",
+      "transformed_into": null,
+      "level": 50,
+      "ability": "none",
+      "current_hp": 300,
+      "max_hp": 300,
+      "fainted": false,
+      "status": null,
+      "types": [
+        "normal"
+      ],
+      "stat_stages": {
+        "attack": 0,
+        "defense": 0,
+        "sp_attack": 0,
+        "sp_defense": 0,
+        "speed": 0,
+        "accuracy": 0,
+        "evasion": 0
+      },
+      "substitute_hp": 0,
+      "volatile_statuses": {},
+      "moves": [
+        {
+          "name": "splash",
+          "current_pp": 20,
+          "pp": 20,
+          "move_type": "normal",
+          "power": 0,
+          "accuracy": 100,
+          "damage_class": "status",
+          "effect_chance": null,
+          "effect_entries": [],
+          "priority": 0,
+          "ailment": null,
+          "ailment_chance": null,
+          "stat_changes": {}
+        }
+      ]
+    }
+  ],
+  "player_active": {
+    "id": "p1",
+    "name": "bulbasaur",
+    "species": "bulbasaur",
+    "transformed_into": null,
+    "level": 50,
+    "ability": "none",
+    "current_hp": 300,
+    "max_hp": 300,
+    "fainted": false,
+    "status": null,
+    "types": [
+      "normal"
+    ],
+    "stat_stages": {
+      "attack": 0,
+      "defense": 0,
+      "sp_attack": 0,
+      "sp_defense": 0,
+      "speed": 0,
+      "accuracy": 0,
+      "evasion": 0
+    },
+    "substitute_hp": 0,
+    "volatile_statuses": {},
+    "moves": [
+      {
+        "name": "tackle",
+        "current_pp": 20,
+        "pp": 20,
+        "move_type": "normal",
+        "power": 40,
+        "accuracy": 100,
+        "damage_class": "physical",
+        "effect_chance": null,
+        "effect_entries": [],
+        "priority": 0,
+        "ailment": null,
+        "ailment_chance": null,
+        "stat_changes": {}
+      },
+      {
+        "name": "splash",
+        "current_pp": 20,
+        "pp": 20,
+        "move_type": "normal",
+        "power": 0,
+        "accuracy": 100,
+        "damage_class": "status",
+        "effect_chance": null,
+        "effect_entries": [],
+        "priority": 0,
+        "ailment": null,
+        "ailment_chance": null,
+        "stat_changes": {}
+      }
+    ]
+  },
+  "opponent_active": {
+    "id": "o1",
+    "name": "charmander",
+    "species": "charmander",
+    "transformed_into": null,
+    "level": 50,
+    "ability": "none",
+    "current_hp": 300,
+    "max_hp": 300,
+    "fainted": false,
+    "status": null,
+    "types": [
+      "normal"
+    ],
+    "stat_stages": {
+      "attack": 0,
+      "defense": 0,
+      "sp_attack": 0,
+      "sp_defense": 0,
+      "speed": 0,
+      "accuracy": 0,
+      "evasion": 0
+    },
+    "substitute_hp": 0,
+    "volatile_statuses": {},
+    "moves": [
+      {
+        "name": "splash",
+        "current_pp": 20,
+        "pp": 20,
+        "move_type": "normal",
+        "power": 0,
+        "accuracy": 100,
+        "damage_class": "status",
+        "effect_chance": null,
+        "effect_entries": [],
+        "priority": 0,
+        "ailment": null,
+        "ailment_chance": null,
+        "stat_changes": {}
+      }
+    ]
+  }
+}

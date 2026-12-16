@@ -8,9 +8,9 @@ merely describe how that state is serialized over HTTP.
 
 from __future__ import annotations
 
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Literal, Optional
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 
 # ---------------------------------------------------------------------------
@@ -31,7 +31,7 @@ class TeamEntry(BaseModel):
 class CreateBattleRequest(BaseModel):
     player_team: List[TeamEntry]
     opponent_team: List[TeamEntry]
-    mode: str = "normal"
+    mode: Literal["fast", "normal"] = "normal"
     lang: Optional[str] = "en"
 
 
@@ -44,7 +44,7 @@ class SwitchRequest(BaseModel):
 
 
 class ModeUpdateRequest(BaseModel):
-    mode: str
+    mode: Literal["fast", "normal"]
 
 
 # ---------------------------------------------------------------------------
@@ -56,7 +56,12 @@ class HealthResponse(BaseModel):
 
 class CreateBattleResponse(BaseModel):
     battle_id: str
-    status: str
+    status: Literal["created", "waiting_for_action", "waiting_for_switch", "finished"]
+
+
+class ModeUpdateResponse(BaseModel):
+    battle_id: str = Field(description="The battle whose mode was updated.")
+    mode: Literal["fast", "normal"] = Field(description="The new playback mode.")
 
 
 class MoveInfo(BaseModel):
@@ -99,16 +104,18 @@ class TeamMemberInfo(BaseModel):
 
 
 class BattleStateResponse(BaseModel):
-    battle_id: str
-    status: str
-    mode: str
-    turn_count: int
-    winner: Optional[str] = None
-    player_idx: int
-    opponent_idx: int
-    needs_switch: bool
-    available_actions: Dict[str, bool]
-    environment: Dict[str, Any] = {}
+    battle_id: str = Field(description="Unique battle identifier (UUID).")
+    status: Literal["created", "waiting_for_action", "waiting_for_switch", "finished"] = Field(
+        description="Session lifecycle state (mirrors SessionStatus)."
+    )
+    mode: Literal["fast", "normal"] = Field(description="Playback mode: fast skips visual pacing, normal replays events one at a time.")
+    turn_count: int = Field(description="Current turn number (0 before the first action).")
+    winner: Optional[Literal["player", "opponent", "draw"]] = Field(default=None, description="Winner, or null while the battle is in progress.")
+    player_idx: int = Field(description="Index of the player's active Pokémon (0-based).")
+    opponent_idx: int = Field(description="Index of the opponent's active Pokémon (0-based).")
+    needs_switch: bool = Field(description="True when the player must choose a substitute (active fainted).")
+    available_actions: Dict[str, bool] = Field(description="Which player actions are currently legal (move/switch/needs_switch/finished).")
+    environment: Dict[str, Any] = Field(default={}, description="Shared battle environment (weather/terrain/field effects).")
     player_team: List[TeamMemberInfo]
     opponent_team: List[TeamMemberInfo]
     player_active: TeamMemberInfo
@@ -116,15 +123,15 @@ class BattleStateResponse(BaseModel):
 
 
 class BattleEventResponse(BaseModel):
-    type: str
-    actor: Optional[str] = None
-    target: Optional[str] = None
-    move: Optional[str] = None
-    amount: Optional[int] = None
-    stat: Optional[str] = None
-    delta: Optional[int] = None
-    status: Optional[str] = None
-    text: str = ""
+    type: str = Field(description="Event type (see BATTLE_EVENT_PROTOCOL.md).")
+    actor: Optional[str] = Field(default=None, description="The acting/instigating side: 'player' | 'opponent' | null.")
+    target: Optional[str] = Field(default=None, description="The affected side: 'player' | 'opponent' | null.")
+    move: Optional[str] = Field(default=None, description="Move name, if the event is move-related.")
+    amount: Optional[int] = Field(default=None, description="HP delta (positive = damage or heal magnitude).")
+    stat: Optional[str] = Field(default=None, description="Stat key, for stat_change events.")
+    delta: Optional[int] = Field(default=None, description="Stat-stage delta, for stat_change events.")
+    status: Optional[str] = Field(default=None, description="Status condition, for status_apply events.")
+    text: str = Field(default="", description="Human-readable line for the battle log.")
     hp_player: Optional[int] = None
     hp_opponent: Optional[int] = None
     max_hp_player: Optional[int] = None
@@ -141,8 +148,8 @@ class BattleEventResponse(BaseModel):
     volatile_status_opponent: Optional[Dict[str, int]] = None
     substitute_hp_player: Optional[int] = None
     substitute_hp_opponent: Optional[int] = None
-    sequence: int = 0
-    turn: int = 0
+    sequence: int = Field(default=0, description="Global monotonic event sequence (battle-wide).")
+    turn: int = Field(default=0, description="Turn number the event belongs to (0 = opening events).")
 
 
 class BattleEventsResponse(BaseModel):
@@ -151,28 +158,71 @@ class BattleEventsResponse(BaseModel):
 
 
 class TurnActionResponse(BaseModel):
-    turn: int
-    logs: List[str]
-    events: List[BattleEventResponse]
-    winner: Optional[str] = None
-    needs_switch: bool
-    status: str
+    turn: int = Field(description="Turn number after this action resolved.")
+    logs: List[str] = Field(description="Human-readable battle log lines for this turn.")
+    events: List[BattleEventResponse] = Field(description="Ordered events recorded during this turn.")
+    winner: Optional[Literal["player", "opponent", "draw"]] = Field(default=None, description="Winner, or null if still in progress.")
+    needs_switch: bool = Field(description="True when the player must choose a substitute next.")
+    status: Literal["created", "waiting_for_action", "waiting_for_switch", "finished"] = Field(
+        description="Session status after this action."
+    )
 
 
 class BattleResultResponse(BaseModel):
     battle_id: str
-    status: str
-    finished: bool
-    winner: Optional[str] = None
-    turn_count: Optional[int] = None
-    player_alive: Optional[int] = None
-    opponent_alive: Optional[int] = None
+    status: Literal["created", "waiting_for_action", "waiting_for_switch", "finished"]
+    finished: bool = Field(description="True when the battle has a winner/draw.")
+    winner: Optional[Literal["player", "opponent", "draw"]] = Field(default=None, description="Winner, or null while in progress.")
+    turn_count: Optional[int] = Field(default=None, description="Final turn count, or null while in progress.")
+    player_alive: Optional[int] = Field(default=None, description="Number of player Pokémon with HP > 0.")
+    opponent_alive: Optional[int] = Field(default=None, description="Number of opponent Pokémon with HP > 0.")
 
 
 class ErrorDetail(BaseModel):
-    code: str
-    message: str
+    code: str = Field(description="Stable machine-readable error code (e.g. BATTLE_NOT_FOUND).")
+    message: str = Field(description="Human-readable error message.")
 
 
 class ErrorResponse(BaseModel):
     detail: ErrorDetail
+
+
+# ---------------------------------------------------------------------------
+# Team-building / Pokédex responses
+# ---------------------------------------------------------------------------
+class CacheInitializeResponse(BaseModel):
+    task_id: Optional[str] = Field(default=None, description="ID of the catalog build task (UUID).")
+    status: Literal["NOT_STARTED", "INITIALIZING", "READY"] = Field(
+        description="Catalog build status after this call."
+    )
+
+
+class CacheStatusResponse(BaseModel):
+    status: Literal["NOT_STARTED", "INITIALIZING", "READY", "FAILED"] = Field(
+        description="Catalog build status."
+    )
+    task_id: Optional[str] = Field(default=None, description="ID of the current/previous build task.")
+    step: int = Field(default=0, description="Current build step (0-based index).")
+    total_steps: int = Field(default=3, description="Total build steps.")
+    progress: int = Field(default=0, description="Progress percentage (0-100).")
+    message: str = Field(default="", description="Human-readable progress message.")
+    completed: bool = Field(default=False, description="True when the catalog is ready.")
+    error: Optional[str] = Field(default=None, description="Error message, if the build failed.")
+    error_code: Optional[str] = Field(default=None, description="Stable error code, if failed.")
+
+
+class RecommendedMoveResponse(BaseModel):
+    name: str = Field(description="Move name.")
+    reason: str = Field(description="Why this move was recommended.")
+
+
+class RecommendResponse(BaseModel):
+    style: str = Field(description="The requested build style.")
+    moves: List[Dict[str, Any]] = Field(description="Recommended moves (extends MoveProfile with a reason).")
+    ability: str = Field(description="Recommended ability.")
+
+
+class StatsPreviewResponse(BaseModel):
+    stats: Dict[str, int] = Field(description="Six in-battle stat values.")
+    total: int = Field(description="Sum of the six stats.")
+    max_hp: int = Field(description="HP stat value.")

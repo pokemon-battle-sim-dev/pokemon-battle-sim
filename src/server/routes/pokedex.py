@@ -29,6 +29,12 @@ from src.api import POKEAPI_BASE_URL, get_pokemon_details, load_pokedex_catalog
 from src.damage import TYPE_CHART
 from src.models import Move
 from src.server.planning import compute_stats_preview, recommend_ability, recommend_moves
+from src.server.schemas import (
+    CacheInitializeResponse,
+    CacheStatusResponse,
+    RecommendResponse,
+    StatsPreviewResponse,
+)
 
 router = APIRouter()
 
@@ -123,7 +129,13 @@ def _catalog_payload(catalog: Dict) -> Dict:
 # ---------------------------------------------------------------------------
 # Cache lifecycle
 # ---------------------------------------------------------------------------
-@router.post("/pokedex/cache/initialize")
+@router.post(
+    "/pokedex/cache/initialize",
+    response_model=CacheInitializeResponse,
+    tags=["pokedex"],
+    summary="Initialize Pokédex cache",
+    description="Start (or reuse) the background Pokédex catalog build.",
+)
 async def initialize_cache(request: Request) -> Dict:
     """Start (or reuse) the background Pokédex catalog build."""
     app = request.app
@@ -191,13 +203,24 @@ async def initialize_cache(request: Request) -> Dict:
     return {"task_id": task_id, "status": "INITIALIZING"}
 
 
-@router.get("/pokedex/cache/status")
+@router.get(
+    "/pokedex/cache/status",
+    response_model=CacheStatusResponse,
+    tags=["pokedex"],
+    summary="Get cache status",
+    description="Return the current Pokédex catalog build status.",
+)
 async def cache_status(request: Request) -> Dict:
     """Return the current catalog build status."""
     return dict(_get_status(request.app))
 
 
-@router.get("/pokedex")
+@router.get(
+    "/pokedex",
+    tags=["pokedex"],
+    summary="Get Pokédex catalog",
+    description="Serve the ready Pokédex catalog (species, moves, type chart). Returns 503 until the cache is initialized.",
+)
 def get_pokedex(request: Request) -> Dict:
     """Serve the ready Pokédex catalog."""
     return _catalog_payload(_get_catalog(request.app))
@@ -220,7 +243,13 @@ class StatsPreviewRequest(BaseModel):
     seed: Optional[int] = None
 
 
-@router.post("/pokemon/recommend")
+@router.post(
+    "/pokemon/recommend",
+    response_model=RecommendResponse,
+    tags=["battle-planning"],
+    summary="Recommend moves and ability",
+    description="Recommend moves and an ability for a species and build style.",
+)
 def recommend(req: RecommendRequest, request: Request) -> Dict:
     """Recommend moves and an ability for a species and build style."""
     catalog = _get_catalog(request.app)
@@ -234,7 +263,13 @@ def recommend(req: RecommendRequest, request: Request) -> Dict:
     return {"style": req.style, "moves": moves, "ability": ability}
 
 
-@router.post("/pokemon/stats")
+@router.post(
+    "/pokemon/stats",
+    response_model=StatsPreviewResponse,
+    tags=["team-building"],
+    summary="Preview stats",
+    description="Preview a species' six in-battle stat values for a nature/IV configuration.",
+)
 def stats_preview(req: StatsPreviewRequest, request: Request) -> Dict:
     """Preview a species' six in-battle stat values."""
     catalog = _get_catalog(request.app)
@@ -262,7 +297,12 @@ class BuildPokemonRequest(BaseModel):
     stats_override: Optional[Dict[str, int]] = None
 
 
-@router.post("/pokemon/build")
+@router.post(
+    "/pokemon/build",
+    tags=["team-building"],
+    summary="Build a Pokémon",
+    description="Build one battle-ready Pokémon from a species + options. Returns the serialized `PokemonBattleData` shape (see docs/api/POKEDEX_API.md).",
+)
 def build_pokemon(req: BuildPokemonRequest, request: Request) -> Dict:
     """Build one battle-ready Pokémon from a species + options.
 
