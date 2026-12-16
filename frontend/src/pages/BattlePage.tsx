@@ -1,9 +1,9 @@
 import { useTranslation } from "react-i18next";
-import type { CSSProperties } from "react";
+import { useEffect, useRef } from "react";
 import { useBattle } from "../hooks/useBattle";
+import { useBattleAnimations } from "../hooks/useBattleAnimations";
 import { mergeActive } from "../utils/presentation";
 import { getPokemonSprite } from "../utils/pokemonAssets";
-import { typeColor } from "../utils/format";
 import { ActionSelector } from "../components/battle/ActionSelector";
 import { BattleEnvironment } from "../components/battle/BattleEnvironment";
 import { BattleHeader } from "../components/battle/BattleHeader";
@@ -60,32 +60,43 @@ export function BattlePage({
     ? mergeActive(state.player_active, state.player_team, presentation.player)
     : state.player_active;
 
-  // Drive sprite FX from the event currently being replayed.
-  const ev = activeEvent;
-  const evSeq = ev ? ev.sequence : null;
-  const hitOpponent = ev && ev.target === "opponent" && (ev.type === "damage" || ev.type === "status_damage");
-  const hitPlayer = ev && ev.target === "player" && (ev.type === "damage" || ev.type === "status_damage");
-  const faintOpponent = ev && ev.actor === "opponent" && ev.type === "faint";
-  const faintPlayer = ev && ev.actor === "player" && ev.type === "faint";
-  const switchInOpponent = !!ev && ev.type === "switch_in" && ev.actor === "opponent";
-  const switchInPlayer = !!ev && ev.type === "switch_in" && ev.actor === "player";
-  const shake = ev && (ev.type === "damage" || ev.type === "move_hit") ? evSeq : null;
+  // Sprite animation targets (stable element identity; effects run via the
+  // Web Animations API, never by remounting on an event-sequence key).
+  const enemySpriteRef = useRef<HTMLDivElement>(null);
+  const playerSpriteRef = useRef<HTMLDivElement>(null);
+  const arenaRef = useRef<HTMLElement>(null);
 
-  // Attack FX: resolve the move's damage class + type to pick a physical lunge,
-  // a special energy blast, or a status wave, tinted by the move's type color.
-  const attackMove = ev && ev.type === "move_hit" && ev.move
-    ? (ev.actor === "player" ? playerMember : opponentMember).moves.find((m) => m.name === ev.move)
-    : null;
-  const attackClass = attackMove
-    ? attackMove.damage_class === "special"
-      ? "mon-attack-special"
-      : attackMove.damage_class === "status"
-        ? "mon-attack-status"
-        : "mon-attack"
-    : null;
-  const attackColor = attackMove ? typeColor(attackMove.move_type) : null;
-  const attackOpponent = !!ev && ev.actor === "opponent" && ev.type === "move_hit";
-  const attackPlayer = !!ev && ev.actor === "player" && ev.type === "move_hit";
+  useBattleAnimations(
+    activeEvent,
+    { enemy: enemySpriteRef, player: playerSpriteRef },
+    {
+      player: playerMember.moves,
+      opponent: opponentMember.moves,
+    }
+  );
+
+  // Screen shake on damaging events, driven by the arena ref + WAAPI.
+  const prevShakeSeq = useRef<number | null>(null);
+  useEffect(() => {
+    const ev = activeEvent;
+    if (!ev || (ev.type !== "damage" && ev.type !== "move_hit")) return;
+    if (prevShakeSeq.current === ev.sequence) return;
+    prevShakeSeq.current = ev.sequence;
+    const el = arenaRef.current;
+    if (!el) return;
+    if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
+    el.animate(
+      [
+        { transform: "translate(0, 0)" },
+        { transform: "translate(-4px, 2px)", offset: 0.2 },
+        { transform: "translate(4px, -2px)", offset: 0.4 },
+        { transform: "translate(-3px, -2px)", offset: 0.6 },
+        { transform: "translate(3px, 2px)", offset: 0.8 },
+        { transform: "translate(0, 0)" },
+      ],
+      { duration: 400, easing: "ease" }
+    );
+  }, [activeEvent]);
 
   return (
     <div className="app" id="battle">
@@ -110,11 +121,7 @@ export function BattlePage({
       </div>
 
       {/* Arena pro */}
-      <section
-        className={`arena-pro${shake != null ? " arena-shaking" : ""}`}
-        aria-label="Battlefield"
-        key={shake ?? "arena"}
-      >
+      <section ref={arenaRef} className="arena-pro" aria-label="Battlefield">
         <div className="arena-sky-glow glow-left"></div>
         <div className="arena-sky-glow glow-right"></div>
         <div className="arena-vignette"></div>
@@ -131,9 +138,8 @@ export function BattlePage({
 
         {/* Enemy sprite + HUD */}
         <div
-          className={`stage-mon stage-mon-enemy${opponentMember.fainted ? " fainted" : ""}${hitOpponent ? " mon-hit" : ""}${attackOpponent ? " " + (attackClass ?? "mon-attack") : ""}${faintOpponent ? " mon-faint" : ""}${switchInOpponent ? " mon-enter" : ""}`}
-          key={evSeq ?? "e"}
-          style={attackOpponent && attackColor ? ({ "--attack-color": attackColor } as CSSProperties) : undefined}
+          ref={enemySpriteRef}
+          className={`stage-mon stage-mon-enemy${opponentMember.fainted ? " fainted" : ""}`}
         >
           <div className="mon-aura aura-enemy"></div>
           <img
@@ -146,9 +152,8 @@ export function BattlePage({
 
         {/* Player sprite + HUD */}
         <div
-          className={`stage-mon stage-mon-player${playerMember.fainted ? " fainted" : ""}${hitPlayer ? " mon-hit" : ""}${attackPlayer ? " " + (attackClass ?? "mon-attack") : ""}${faintPlayer ? " mon-faint" : ""}${switchInPlayer ? " mon-enter" : ""}`}
-          key={evSeq ?? "p"}
-          style={attackPlayer && attackColor ? ({ "--attack-color": attackColor } as CSSProperties) : undefined}
+          ref={playerSpriteRef}
+          className={`stage-mon stage-mon-player${playerMember.fainted ? " fainted" : ""}`}
         >
           <div className="mon-aura aura-player"></div>
           <img

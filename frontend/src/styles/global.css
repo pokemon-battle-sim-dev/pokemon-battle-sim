@@ -866,7 +866,7 @@ button.primary:active:not(:disabled) {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .card, .pokemon-card, .species-cell, .coverage-panel, .arena { animation: none; }
+  .card, .pokemon-card, .species-cell, .coverage-panel, .arena, .stage-mon img, .stage-mon { animation: none; }
   * { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
 }
 
@@ -1248,7 +1248,7 @@ button.primary:active:not(:disabled) {
 .player-dot { background: #73c99a; box-shadow: 0 0 10px #73c99a77; }
 /* stage pokemon sprites */
 .stage-mon { position: absolute; z-index: 3; display: grid; place-items: center; pointer-events: none; }
-.stage-mon img { position: relative; z-index: 2; object-fit: contain; image-rendering: pixelated; filter: drop-shadow(0 16px 11px #030b1280) saturate(1.08); width: 100%; height: 100%; transform-origin: 50% 100%; animation: stageIdle 2.8s ease-in-out infinite; }
+.stage-mon img { position: relative; z-index: 2; object-fit: contain; image-rendering: pixelated; filter: drop-shadow(0 16px 11px #030b1280) saturate(1.08); width: 100%; height: 100%; transform-origin: 50% 100%; animation: stageIdle 2.8s ease-in-out infinite; transition: opacity 0.4s ease, filter 0.4s ease; }
 .stage-mon-enemy { width: 210px; height: 210px; right: 13%; top: 48px; }
 .stage-mon-player { width: 260px; height: 260px; left: 10%; bottom: 14px; }
 .mon-aura { position: absolute; width: 78%; height: 40%; bottom: 9%; border-radius: 50%; filter: blur(17px); opacity: 0.55; }
@@ -1262,87 +1262,13 @@ button.primary:active:not(:disabled) {
   50%      { transform: translateY(-7px); }
 }
 
-/* One-shot battle FX, driven by the event currently being replayed. The
-   container (.stage-mon) animates its transform while the inner <img> keeps its
-   own idle float, so the two never fight over ``transform``. */
-.stage-mon.mon-hit { animation: stageHit 0.55s ease; }
-.stage-mon-enemy.mon-hit { animation-name: stageHitEnemy; }
-.stage-mon.mon-attack { animation: stageAttack 0.5s ease-in-out; }
-.stage-mon-enemy.mon-attack { animation-name: stageAttackEnemy; }
-.stage-mon.mon-attack-special { animation: stageAttackSpecial 0.75s ease; }
-.stage-mon-enemy.mon-attack-special { animation-name: stageAttackSpecialEnemy; }
-.stage-mon.mon-attack-status { animation: stageAttackStatus 0.8s ease; filter: drop-shadow(0 0 14px var(--attack-color, #8ac)) saturate(1.15); }
-/* Faint plays on the <img> (not the container) so the drop-down-and-fade reads
-   cleanly. The animation's opacity overrides the static .fainted opacity while
-   it runs, then the persistent .fainted state keeps the sprite hidden after
-   the event key unwinds (which would otherwise clear the forwards fill). */
-.stage-mon.mon-faint img { animation: stageFaint 0.85s ease forwards; }
-.stage-mon.mon-enter { animation: stageEnter 0.55s ease-out; }
-.stage-mon.fainted img { opacity: 0; }
+/* One-shot battle FX are now driven by the Web Animations API (see
+   frontend/src/battle/animations/spriteAnimations.ts) rather than CSS keyframe
+   classes, so no per-effect class rules live here. The persistent fainted state
+   remains CSS-only so a knocked-out sprite stays hidden regardless of the
+   animation lifecycle. */
+.stage-mon.fainted img { opacity: 0; filter: grayscale(1) brightness(0.45); }
 .stage-mon.fainted .mon-aura { opacity: 0; }
-
-@keyframes stageHit {
-  0%   { transform: translateX(0); filter: brightness(1); }
-  20%  { transform: translateX(18px); filter: brightness(3) saturate(0.2); }
-  60%  { transform: translateX(-6px); filter: brightness(2.2) saturate(0.4); }
-  100% { transform: translateX(0); filter: brightness(1); }
-}
-@keyframes stageHitEnemy {
-  0%   { transform: translateX(0); filter: brightness(1); }
-  20%  { transform: translateX(-18px); filter: brightness(3) saturate(0.2); }
-  60%  { transform: translateX(6px); filter: brightness(2.2) saturate(0.4); }
-  100% { transform: translateX(0); filter: brightness(1); }
-}
-@keyframes stageAttack {
-  0%   { transform: translateX(0) translateY(0); }
-  40%  { transform: translateX(24px) translateY(-8px); }
-  100% { transform: translateX(0) translateY(0); }
-}
-@keyframes stageAttackEnemy {
-  0%   { transform: translateX(0) translateY(0); }
-  40%  { transform: translateX(-24px) translateY(-8px); }
-  100% { transform: translateX(0) translateY(0); }
-}
-/* Special attack = brief wind-up then an energy glow in the move's type color. */
-@keyframes stageAttackSpecial {
-  0%   { transform: translateX(0) scale(1); filter: brightness(1); }
-  30%  { transform: translateX(0) scale(0.92); filter: brightness(1.4) drop-shadow(0 0 8px var(--attack-color, #8ac)); }
-  60%  { transform: translateX(16px) scale(1.04); filter: brightness(1.8) drop-shadow(0 0 22px var(--attack-color, #8ac)); }
-  100% { transform: translateX(0) scale(1); filter: brightness(1); }
-}
-@keyframes stageAttackSpecialEnemy {
-  0%   { transform: translateX(0) scale(1); filter: brightness(1); }
-  30%  { transform: translateX(0) scale(0.92); filter: brightness(1.4) drop-shadow(0 0 8px var(--attack-color, #8ac)); }
-  60%  { transform: translateX(-16px) scale(1.04); filter: brightness(1.8) drop-shadow(0 0 22px var(--attack-color, #8ac)); }
-  100% { transform: translateX(0) scale(1); filter: brightness(1); }
-}
-/* Status move = a gentle pulsing wave rather than a lunge/blast. */
-@keyframes stageAttackStatus {
-  0%, 100% { transform: translateY(0) scale(1); opacity: 1; }
-  50%      { transform: translateY(-10px) scale(1.06); opacity: 0.85; }
-}
-@keyframes stageFaint {
-  0%   { transform: translateY(0) scale(1); filter: brightness(1) saturate(1); opacity: 1; }
-  55%  { transform: translateY(14px) scale(0.92); filter: brightness(0.7) saturate(0.4); }
-  100% { transform: translateY(46px) scale(0.6); filter: brightness(0.3) saturate(0) ; opacity: 0; }
-}
-/* Switch-in: the fresh Pokémon rises into view from the lower edge. */
-@keyframes stageEnter {
-  0%   { transform: translateY(36px) scale(0.82); opacity: 0; filter: brightness(1.6) saturate(0.5); }
-  60%  { transform: translateY(-4px) scale(1.03); opacity: 1; filter: brightness(1.15); }
-  100% { transform: translateY(0) scale(1); opacity: 1; filter: brightness(1); }
-}
-
-/* Screen shake on a hit: keying the section by the event sequence re-triggers
-   this one-shot animation on each damaging event. */
-.arena-pro.arena-shaking { animation: screenShake 0.4s ease; }
-@keyframes screenShake {
-  0%, 100% { transform: translate(0, 0); }
-  20% { transform: translate(-4px, 2px); }
-  40% { transform: translate(4px, -2px); }
-  60% { transform: translate(-3px, -2px); }
-  80% { transform: translate(3px, 2px); }
-}
 
 /* fighter HUD (health card) */
 .fighter-hud { position: absolute; z-index: 4; width: 320px; max-height: 208px; display: flex; flex-direction: column; overflow-y: auto; padding: 14px 15px 11px; border: 1px solid #9bb8ce3b; border-radius: 16px; background: var(--hud-grad); box-shadow: 0 15px 36px #06111e55, inset 0 1px #ffffff10; backdrop-filter: blur(10px); }

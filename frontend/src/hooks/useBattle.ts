@@ -8,6 +8,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "../api/client";
 import type { BattleEvent, BattleStateResponse, TurnActionResponse } from "../types";
+import { eventDuration } from "../battle/eventDurations";
 import {
   applyEvent,
   initialPresentation,
@@ -30,7 +31,7 @@ export interface BattleController {
   setMode: (mode: "fast" | "normal") => Promise<void>;
 }
 
-const PLAYBACK_MS = 650;
+const MIN_PLAYBACK_MS = 250;
 
 export function useBattle(battleId: string): BattleController {
   const [state, setState] = useState<BattleStateResponse | null>(null);
@@ -102,10 +103,16 @@ export function useBattle(battleId: string): BattleController {
   }, [refresh]);
 
   // Sequential playback: drain the queue one event at a time in normal mode,
-  // updating both the recent log and the Pokémon cards from each snapshot.
+  // updating both the recent log and the Pokémon cards from each snapshot. The
+  // gap before the *next* event is driven by that event's per-type duration
+  // (mirroring the backend EVENT_DURATIONS table) rather than a fixed interval.
   useEffect(() => {
     if (!playing || !queueRef.current.length) return;
-    const timer = setInterval(() => {
+    let cancelled = false;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+
+    const step = () => {
+      if (cancelled) return;
       const ev = queueRef.current.shift();
       if (ev) {
         setActiveEvent(ev);
@@ -123,12 +130,20 @@ export function useBattle(battleId: string): BattleController {
         setPlaying(false);
         setBusy(false);
         setActiveEvent(null);
-        clearInterval(timer);
-        // Align presentation with the authoritative end-of-turn state.
         void refresh();
+        return;
       }
-    }, PLAYBACK_MS);
-    return () => clearInterval(timer);
+      const next = queueRef.current[0];
+      const gap = Math.max(MIN_PLAYBACK_MS, eventDuration(next.type) * 1000);
+      timer = setTimeout(step, gap);
+    };
+
+    // Start after a short delay so the first event's own effect can play too.
+    timer = setTimeout(step, MIN_PLAYBACK_MS);
+    return () => {
+      cancelled = true;
+      if (timer !== null) clearTimeout(timer);
+    };
   }, [playing, refresh, setPlaying]);
 
   const handleResult = useCallback(
