@@ -27,6 +27,7 @@ import { titleCase } from "../utils/format";
 import { BattleHeader } from "../components/battle/BattleHeader";
 import { BattleEnvironment } from "../components/battle/BattleEnvironment";
 import { BattleScene } from "../components/battle/BattleScene";
+import { BattleSummaryPanel } from "../components/battle/BattleSummaryPanel";
 import { TurnInfo } from "../components/battle/TurnInfo";
 import { ActionSelector } from "../components/battle/ActionSelector";
 import { RecentBattle } from "../components/battle/RecentBattle";
@@ -536,9 +537,19 @@ export function LocalBattlePage({
         onReturn={onExit}
       />
 
-      <div className="battle-lower">
-        <div className="command-panel-pro">
-          {!finished && (
+      {finished && snapshot.winner ? (
+        <BattleSummaryPanel
+          winner={snapshot.winner}
+          turnCount={snapshot.turn_count}
+          events={snapshot.events}
+          playerTeam={state.player_team}
+          opponentTeam={state.opponent_team}
+          onPlayAgain={() => resetWithOpponent(opponentIdx)}
+          onReturn={onExit}
+        />
+      ) : (
+        <div className="battle-lower">
+          <div className="command-panel-pro">
             <ActionSelector
               state={state}
               busy={busy}
@@ -549,13 +560,13 @@ export function LocalBattlePage({
               onMove={act}
               onSwitch={switchTo}
             />
-          )}
-        </div>
+          </div>
 
-        <aside className="battle-feed-pro">
-          <RecentBattle recent={recent} turn={snapshot.turn_count} playing={playing} />
-        </aside>
-      </div>
+          <aside className="battle-feed-pro">
+            <RecentBattle recent={recent} turn={snapshot.turn_count} playing={playing} />
+          </aside>
+        </div>
+      )}
 
       <BattleLog events={snapshot.events} />
     </div>

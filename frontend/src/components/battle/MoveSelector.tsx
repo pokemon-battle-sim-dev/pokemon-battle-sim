@@ -59,15 +59,27 @@ export function MoveSelector({
           <div className="command-eyebrow">{t("battle.moveEyebrow")}</div>
           <h2>{t("battle.chooseMove")}</h2>
         </div>
-        <button
-          type="button"
-          className="nav-btn nav-btn-secondary"
-          onClick={onBack}
-          style={{ padding: "8px 14px" }}
-        >
-          <ArrowLeftIcon size={14} />
-          <span>{t("common.back")}</span>
-        </button>
+        <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+          <button
+            type="button"
+            className="nav-btn nav-btn-secondary"
+            onClick={onBack}
+            style={{ padding: "6px 12px", fontSize: "0.82rem" }}
+          >
+            <ArrowLeftIcon size={14} />
+            <span>{t("common.back")}</span>
+          </button>
+          <button
+            type="button"
+            className="nav-btn nav-btn-primary"
+            style={{ padding: "6px 14px", fontSize: "0.82rem" }}
+            disabled={busy || !chosen || chosen.current_pp <= 0}
+            onClick={() => onUse(idx)}
+          >
+            <span>{t("battle.use", { name: chosen ? titleCase(chosen.name) : "" })}</span>
+            <ArrowRightIcon size={14} />
+          </button>
+        </div>
       </div>
 
       <div className="command-grid-pro">
@@ -113,43 +125,34 @@ export function MoveSelector({
                     pp: m.pp,
                   })}
                 </small>
+              </span>
+
+              <span className="move-pill-stack">
+                {!usable ? (
+                  <span className="eff-pill immune">{t("battle.noPP")}</span>
+                ) : eff != null && eff !== 1 ? (
+                  <span
+                    className={`eff-pill ${eff === 0 ? "immune" : eff > 1 ? "super" : "resist"}`}
+                  >
+                    {eff === 0
+                      ? t("battle.effImmune")
+                      : eff > 1
+                        ? t("battle.effSuper", { mult: eff })
+                        : t("battle.effResist", { mult: eff === 0.5 ? "½" : eff === 0.25 ? "¼" : eff })}
+                  </span>
+                ) : null}
                 {ev && pct !== null && deltaPct !== null && (
                   <span
                     className={`coach-delta-pill ${deltaPct > 0 ? "pos" : deltaPct < 0 ? "neg" : "flat"}`}
+                    style={{ marginTop: 0 }}
                   >
-                    Win {pct}% ({deltaPct >= 0 ? `+${deltaPct}%` : `${deltaPct}%`})
+                    {pct}% ({deltaPct >= 0 ? `+${deltaPct}%` : `${deltaPct}%`})
                   </span>
                 )}
               </span>
-
-              {!usable ? (
-                <span className="eff-pill immune">{t("battle.noPP")}</span>
-              ) : eff != null && eff !== 1 ? (
-                <span
-                  className={`eff-pill ${eff === 0 ? "immune" : eff > 1 ? "super" : "resist"}`}
-                >
-                  {eff === 0
-                    ? t("battle.effImmune")
-                    : eff > 1
-                      ? t("battle.effSuper", { mult: eff })
-                      : t("battle.effResist", { mult: eff === 0.5 ? "½" : eff === 0.25 ? "¼" : eff })}
-                </span>
-              ) : null}
             </button>
           );
         })}
-      </div>
-
-      <div style={{ marginTop: 14, display: "flex", justifyContent: "flex-end" }}>
-        <button
-          type="button"
-          className="nav-btn nav-btn-primary"
-          disabled={busy || !chosen || chosen.current_pp <= 0}
-          onClick={() => onUse(idx)}
-        >
-          <span>{t("battle.use", { name: chosen ? titleCase(chosen.name) : "" })}</span>
-          <ArrowRightIcon size={15} />
-        </button>
       </div>
 
       <MoveTooltip
