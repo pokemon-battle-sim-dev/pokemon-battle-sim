@@ -3,17 +3,29 @@
 **An independent full-stack Pokémon battle simulation platform** — a reusable Python battle engine, a React + TypeScript web interface, and a locally deployed PokéAPI data source.
 
 [![CI](https://github.com/pokemon-battle-sim-dev/pokemon-battle-sim/actions/workflows/ci.yml/badge.svg)](https://github.com/pokemon-battle-sim-dev/pokemon-battle-sim/actions/workflows/ci.yml)
-[![Docker Build](https://github.com/pokemon-battle-sim-dev/pokemon-battle-sim/actions/workflows/docker.yml/badge.svg)](https://github.com/pokemon-battle-sim-dev/pokemon-battle-sim/actions/workflows/docker.yml)
+[![Docker & CD Verify](https://github.com/pokemon-battle-sim-dev/pokemon-battle-sim/actions/workflows/docker.yml/badge.svg)](https://github.com/pokemon-battle-sim-dev/pokemon-battle-sim/actions/workflows/docker.yml)
+[![GitHub Pages](https://github.com/pokemon-battle-sim-dev/pokemon-battle-sim/actions/workflows/pages.yml/badge.svg)](https://pokemon-battle-sim-dev.github.io/pokemon-battle-sim/)
 [![License](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](./LICENSE)
 
-The project reproduces Generation 1–5 turn-based battle mechanics — speed-based turn order, the Generation 5+ damage formula, an 18-type effectiveness chart, status conditions, stat-stage changes, and weather/terrain/field effects — rather than a simplified approximation. It is built and maintained as an independent open-source project by **Yichen Wu**.
+The project reproduces Generation 1–5+ turn-based battle mechanics — speed-based turn order, the Generation 5+ damage formula, an 18-type effectiveness chart, status conditions, stat-stage changes, Protect variants, entry hazards, Transform, and weather/terrain/field effects — rather than a simplified approximation. It is built and maintained as an independent open-source project by **Yichen Wu**.
 
 | | |
 |---|---|
+| **Portfolio Site** | [GitHub Pages Showcase](https://pokemon-battle-sim-dev.github.io/pokemon-battle-sim/) |
 | **Architecture** | [ARCHITECTURE.md](./ARCHITECTURE.md) |
-| **Deployment** | [DEPLOYMENT.md](./DEPLOYMENT.md) |
+| **Deployment** | [DEPLOYMENT.md](./DEPLOYMENT.md) · [K3s / Helm Demo](./deploy/k8s/README.md) |
 | **Testing** | [Simulation Correctness](#simulation-correctness--test-strategy) |
 | **Releases** | [Releases page](https://github.com/pokemon-battle-sim-dev/pokemon-battle-sim/releases) |
+
+### Portfolio At a Glance
+
+| Dimension | Highlights |
+|---|---|
+| **Core Engine** | 7 decoupled acyclic Python modules (`battle_constants`, `battle_transform`, `battle_helpers`, `battle_switching`, `battle_status_moves`, `battle_end_of_turn`, `battle`); 937 cataloged moves; non-item single-battle mechanics covered |
+| **Browser-First Runtime** | Pure TS local battle engine inspired by `@pkmn/sim`, seeded PRNG, IndexedDB catalog cache, and Service Worker offline shell |
+| **Tactical AI** | 4 difficulty tiers (`easy` / `normal` / `hard` / `expert`) mirrored across Python and TypeScript |
+| **UX & Engineering** | Drag-and-drop Player & Opponent team builders, live coverage scoring, duplicate-in-team editing, viewport-locked zero-scroll battle arena |
+| **Quality & DevOps** | Automated pytest (`635+` passing) + Vitest (`97+` passing) + `cd-verify` runtime proxy smoke test + release-only `cd-deploy.yml` + K3s/Helm reference charts |
 
 ---
 
