@@ -273,7 +273,6 @@ export function LocalBattlePage({
   const engine = useMemo(() => createBattleEngine(1234, aiDifficulty), []); // eslint-disable-line react-hooks/exhaustive-deps
   const store = useMemo(() => createLocalStore(), []);
 
-  const [opponentIdx, setOpponentIdx] = useState(0);
   const [coachMode, setCoachMode] = useState(false);
   const [mode, setMode] = useState<"fast" | "normal">("normal");
   const [busy, setBusy] = useState(false);
@@ -408,11 +407,10 @@ export function LocalBattlePage({
     }
   };
 
-  const resetWithOpponent = (nextOppIdx: number) => {
+  const restartMatch = () => {
     resetPlayback();
     setBusy(false);
-    setOpponentIdx(nextOppIdx);
-    const snap = makeInitialSnapshot(team, customOpponentTeam, nextOppIdx, mode);
+    const snap = makeInitialSnapshot(team, customOpponentTeam, 0, mode);
     engine.load(snap);
     setSnapshot(snap);
   };
@@ -440,39 +438,23 @@ export function LocalBattlePage({
   const aiLabel = `AI · ${aiDifficulty === "mcts" ? "MCTS" : titleCase(aiDifficulty)}`;
 
   const toolbarExtras = (
-    <>
-      <button
-        type="button"
-        className={`arena-icon-btn${coachMode ? " active" : ""}`}
-        style={
-          coachMode
-            ? {
-                background: "linear-gradient(135deg, var(--accent), var(--accent-2))",
-                color: "#fff",
-                borderColor: "transparent",
-              }
-            : undefined
-        }
-        onClick={() => setCoachMode((v) => !v)}
-        title="Toggle MCTS Coach Mode"
-      >
-        <span>{coachMode ? "Coach ON" : "Coach"}</span>
-      </button>
-      {customOpponentTeam.length === 0 && (
-        <select
-          className="arena-local-select hide-mobile"
-          aria-label={t("battle.localOpponentPick")}
-          value={opponentIdx}
-          onChange={(e) => resetWithOpponent(Number(e.target.value))}
-        >
-          {OPPONENT_PRESETS.map((op, i) => (
-            <option key={op.name} value={i}>
-              {titleCase(op.name)}
-            </option>
-          ))}
-        </select>
-      )}
-    </>
+    <button
+      type="button"
+      className={`arena-icon-btn${coachMode ? " active" : ""}`}
+      style={
+        coachMode
+          ? {
+              background: "linear-gradient(135deg, var(--accent), var(--accent-2))",
+              color: "#fff",
+              borderColor: "transparent",
+            }
+          : undefined
+      }
+      onClick={() => setCoachMode((v) => !v)}
+      title="Toggle MCTS Coach Mode"
+    >
+      <span>{coachMode ? "Coach ON" : "Coach"}</span>
+    </button>
   );
 
   return (
@@ -482,7 +464,6 @@ export function LocalBattlePage({
       mode={mode}
       onModeChange={handleModeChange}
       onExit={onExit}
-      onReset={() => resetWithOpponent(opponentIdx)}
       state={state}
       playerMember={playerMember}
       opponentMember={opponentMember}
@@ -504,7 +485,7 @@ export function LocalBattlePage({
       arenaRef={arenaRef}
       onMove={act}
       onSwitch={switchTo}
-      onPlayAgain={() => resetWithOpponent(opponentIdx)}
+      onPlayAgain={restartMatch}
     />
   );
 }
