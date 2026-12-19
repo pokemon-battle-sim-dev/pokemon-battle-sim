@@ -45,6 +45,7 @@ void i18n.use(initReactI18next).init({
 
 /** Keep <html lang> and <title> in sync with the active language. */
 function syncDocumentMeta(): void {
+  if (typeof document === "undefined") return;
   document.documentElement.lang = getLanguage() === "zh" ? "zh-CN" : "en";
   document.title = i18n.t("common.docTitle");
 }

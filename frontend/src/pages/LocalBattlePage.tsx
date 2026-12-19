@@ -138,6 +138,7 @@ function makeTeamEntry(preset: LocalPreset): TeamEntryInput {
 
 function makeInitialSnapshot(
   playerTeam: TeamEntryInput[],
+  customOpponentTeam: TeamEntryInput[],
   opponentPresetIdx: number,
   mode: "fast" | "normal"
 ): BattleSnapshot {
@@ -152,6 +153,8 @@ function makeInitialSnapshot(
   const oppOrder = [0, 1, 2].map(
     (offset) => OPPONENT_PRESETS[(opponentPresetIdx + offset) % OPPONENT_PRESETS.length]
   );
+  const opponentEntries =
+    customOpponentTeam.length > 0 ? customOpponentTeam : oppOrder.map(makeTeamEntry);
   return {
     battle_id: `local-${crypto.randomUUID()}`,
     status: "waiting_for_action",
@@ -161,7 +164,7 @@ function makeInitialSnapshot(
     player_idx: 0,
     opponent_idx: 0,
     player_team: playerEntries,
-    opponent_team: oppOrder.map(makeTeamEntry),
+    opponent_team: opponentEntries,
     events: [],
     last_sequence: -1,
   };
@@ -267,7 +270,7 @@ export function LocalBattlePage({
   onExit: () => void;
 }) {
   const { t } = useTranslation();
-  const { team } = useTeamBuilder();
+  const { team, opponentTeam: customOpponentTeam } = useTeamBuilder();
   const engine = useMemo(() => createBattleEngine(1234), []);
   const store = useMemo(() => createLocalStore(), []);
 
@@ -276,7 +279,7 @@ export function LocalBattlePage({
   const [busy, setBusy] = useState(false);
 
   const [snapshot, setSnapshot] = useState<BattleSnapshot>(() => {
-    const snap = makeInitialSnapshot(team, 0, "normal");
+    const snap = makeInitialSnapshot(team, customOpponentTeam, 0, "normal");
     engine.load(snap);
     return snap;
   });
@@ -394,7 +397,7 @@ export function LocalBattlePage({
     resetPlayback();
     setBusy(false);
     setOpponentIdx(nextOppIdx);
-    const snap = makeInitialSnapshot(team, nextOppIdx, mode);
+    const snap = makeInitialSnapshot(team, customOpponentTeam, nextOppIdx, mode);
     engine.load(snap);
     setSnapshot(snap);
   };
