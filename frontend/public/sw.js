@@ -2,12 +2,13 @@
 //
 // Strategy:
 // - /api/ requests are strictly network-only (never serve stale online battle state).
-// - Static catalog (/data/), Vite bundles (/assets/), and all Pokémon artwork
+// - Static catalog (/data/), Vite bundles (/assets/), and ALL Pokémon artwork
 //   (/pokemon_webp/, /pokemon_thumbnails/, /pokemon_sprites/, /pokemon/) use
-//   cache-first so disconnecting only affects online battles.
+//   cache-first with `{ ignoreSearch: true }` so disconnecting only affects
+//   online battles.
 // - Navigation requests (index.html) use network-first with cached shell fallback.
 
-const CACHE_NAME = "pbs-offline-v2";
+const CACHE_NAME = "pbs-offline-v3";
 const PRECACHE_URLS = ["/", "/index.html", "/data/catalog.json"];
 const CACHE_FIRST_PREFIXES = [
   "/data/",
@@ -17,6 +18,12 @@ const CACHE_FIRST_PREFIXES = [
   "/pokemon_sprites/",
   "/pokemon/",
 ];
+
+self.addEventListener("message", (event) => {
+  if (event.data && event.data.type === "SKIP_WAITING") {
+    self.skipWaiting();
+  }
+});
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
@@ -36,8 +43,8 @@ self.addEventListener("activate", (event) => {
       .then((keys) =>
         Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))
       )
+      .then(() => self.clients.claim())
   );
-  self.clients.claim();
 });
 
 self.addEventListener("fetch", (event) => {
@@ -50,13 +57,17 @@ self.addEventListener("fetch", (event) => {
   if (CACHE_FIRST_PREFIXES.some((prefix) => url.pathname.startsWith(prefix))) {
     event.respondWith(
       caches.open(CACHE_NAME).then(async (cache) => {
-        const cached = await cache.match(req);
+        const cached = await cache.match(req, { ignoreSearch: true });
         if (cached) return cached;
-        const resp = await fetch(req);
-        if (resp.ok) {
-          cache.put(req, resp.clone());
+        try {
+          const resp = await fetch(req);
+          if (resp && resp.ok) {
+            await cache.put(url.pathname, resp.clone());
+          }
+          return resp;
+        } catch {
+          return (await cache.match(url.pathname)) || Response.error();
         }
-        return resp;
       })
     );
     return;
