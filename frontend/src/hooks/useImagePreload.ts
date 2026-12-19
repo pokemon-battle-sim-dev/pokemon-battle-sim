@@ -1,12 +1,13 @@
 // Preload and persistently cache ALL local Pokémon visual assets once when the
 // catalog is available: thumbnails, Gen-5 battle sprites (front + back), and
-// full WebP artwork. Disconnecting later never breaks Pokédex cards, team
-// builder portraits, or local battle sprites.
+// full WebP artwork. Ensures the Service Worker is active and populates the
+// exact same Cache API bucket (`pbs-offline-v3`) so disconnecting never breaks
+// any Pokémon image anywhere in the app.
 import { useEffect, useRef, useState } from "react";
 import type { PokedexCatalog } from "../types";
 import { getPokemonImage, getPokemonSprite } from "../utils/pokemonAssets";
 
-const ASSET_CACHE_NAME = "pbs-offline-v2";
+export const ASSET_CACHE_NAME = "pbs-offline-v3";
 
 export interface ImagePreloadState {
   total: number;
@@ -23,16 +24,28 @@ function loadImageTag(src: string): Promise<void> {
   });
 }
 
-async function warmUrl(src: string, cache: Cache | null): Promise<void> {
+async function waitForServiceWorkerReady(timeoutMs = 1500): Promise<void> {
+  if (typeof navigator === "undefined" || !("serviceWorker" in navigator)) return;
+  try {
+    await Promise.race([
+      navigator.serviceWorker.ready.then(() => undefined),
+      new Promise<void>((resolve) => setTimeout(resolve, timeoutMs)),
+    ]);
+  } catch {
+    // Non-fatal: continue warming cache directly.
+  }
+}
+
+async function warmUrl(src: string, cache: Cache | null, swControlsPage: boolean): Promise<void> {
   if (cache) {
     try {
-      const hit = await cache.match(src);
+      const hit = await cache.match(src, { ignoreSearch: true });
       if (hit) return;
-      const resp = await fetch(src);
-      if (resp.ok) {
+      const resp = await fetch(src, { credentials: "same-origin" });
+      if (resp.ok && !swControlsPage) {
         await cache.put(src, resp);
-        return;
       }
+      return;
     } catch {
       // Fall back to standard image tag warmup.
     }
@@ -44,13 +57,14 @@ async function loadBatch(
   urls: string[],
   concurrency: number,
   cache: Cache | null,
+  swControlsPage: boolean,
   onProgress: () => void
 ): Promise<void> {
   let cursor = 0;
   const worker = async () => {
     while (cursor < urls.length) {
       const url = urls[cursor++];
-      await warmUrl(url, cache);
+      await warmUrl(url, cache, swControlsPage);
       onProgress();
     }
   };
@@ -82,6 +96,7 @@ export function useImagePreload(catalog: PokedexCatalog | null): ImagePreloadSta
     };
 
     void (async () => {
+      await waitForServiceWorkerReady();
       let cache: Cache | null = null;
       if (typeof caches !== "undefined") {
         try {
@@ -90,10 +105,12 @@ export function useImagePreload(catalog: PokedexCatalog | null): ImagePreloadSta
           cache = null;
         }
       }
-      await loadBatch(thumbs, 10, cache, onProgress);
-      await loadBatch(frontSprites, 10, cache, onProgress);
-      await loadBatch(backSprites, 10, cache, onProgress);
-      await loadBatch(fulls, 6, cache, onProgress);
+      const swControlsPage =
+        typeof navigator !== "undefined" && Boolean(navigator.serviceWorker?.controller);
+      await loadBatch(thumbs, 16, cache, swControlsPage, onProgress);
+      await loadBatch(frontSprites, 16, cache, swControlsPage, onProgress);
+      await loadBatch(backSprites, 16, cache, swControlsPage, onProgress);
+      await loadBatch(fulls, 12, cache, swControlsPage, onProgress);
     })();
   }, [catalog]);
 

@@ -15,9 +15,16 @@ ReactDOM.createRoot(document.getElementById("root")!).render(
   </React.StrictMode>
 );
 
-const isViteDevServer = window.location.port === "5173";
-if (!isViteDevServer && "serviceWorker" in navigator) {
+// Register Service Worker on ALL origins (including local dev port 5173) so
+// cached Pokémon images and /data/catalog.json stay served offline. `sw.js`
+// only intercepts static data/media prefixes and never touches Vite HMR or /api/.
+if ("serviceWorker" in navigator) {
   window.addEventListener("load", () => {
-    void navigator.serviceWorker.register("/sw.js").catch(() => undefined);
+    void navigator.serviceWorker
+      .register("/sw.js", { scope: "/" })
+      .then((reg) => {
+        if (reg.waiting) reg.waiting.postMessage({ type: "SKIP_WAITING" });
+      })
+      .catch(() => undefined);
   });
 }
