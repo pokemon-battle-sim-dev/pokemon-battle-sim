@@ -4,6 +4,7 @@ import type { BuiltPokemon, PokemonProfile } from "../../types";
 import { ALL_TYPES, titleCase, typeName } from "../../utils/format";
 import { getPokemonImage } from "../../utils/pokemonAssets";
 import { computeTeamCoverage, type Grade } from "../../utils/typeCoverage";
+import { rateSquadWithDistribution } from "../../utils/teamRating";
 import { TypeIcon } from "../TypeIcon";
 import { SparklesIcon } from "../Icons";
 
@@ -76,6 +77,10 @@ export function TeamCoveragePanel({
     () => computeTeamCoverage(team, chart, pokemonIndex),
     [team, chart, pokemonIndex]
   );
+  const distribution = useMemo(
+    () => rateSquadWithDistribution(team, chart),
+    [team, chart]
+  );
 
   if (team.length === 0) {
     return (
@@ -115,27 +120,53 @@ export function TeamCoveragePanel({
   );
 
   const gradeLetter =
-    coverage.grade === "excellent" ? "A"
-      : coverage.grade === "solid" ? "B"
-      : coverage.grade === "fair" ? "C"
-      : coverage.grade === "weak" ? "D"
+    distribution.grade === "excellent" ? "A"
+      : distribution.grade === "solid" ? "B"
+      : distribution.grade === "fair" ? "C"
+      : distribution.grade === "weak" ? "D"
       : "·";
+
+  const archetypeLabel =
+    distribution.archetype === "ace-carry"
+      ? t("coverage.archAceCarry")
+      : distribution.archetype === "skewed"
+        ? t("coverage.archSkewed")
+        : t("coverage.archBalanced");
 
   return (
     <aside className="nav-panel analysis-panel">
       <div className="score-wrap">
         <div className="score-gauge-row">
-          <ScoreRing score={coverage.score} grade={coverage.grade} />
+          <ScoreRing score={distribution.overallScore} grade={distribution.grade} />
           <div>
             <div className="score-label">{t("coverage.scoreLabel")}</div>
             <div className="score">
-              <strong>{coverage.score}</strong>
+              <strong>{distribution.overallScore}</strong>
               <span>/ 100</span>
             </div>
           </div>
         </div>
-        <div className="grade" style={{ background: GRADE_BG[coverage.grade] }}>
+        <div className="grade" style={{ background: GRADE_BG[distribution.grade] }}>
           {gradeLetter}
+        </div>
+      </div>
+
+      <div className="rating-breakdown-grid">
+        <div className="rating-kpi">
+          <small>{t("coverage.kpiCoverage")}</small>
+          <b>{distribution.coverageScore}</b>
+        </div>
+        <div className="rating-kpi">
+          <small>{t("coverage.kpiAvgMon")}</small>
+          <b>{distribution.meanIndividual}</b>
+        </div>
+        <div className="rating-kpi">
+          <small>{t("coverage.kpiSpread")}</small>
+          <b>σ {distribution.stdDev}</b>
+        </div>
+        <div className="rating-kpi">
+          <small>{t("coverage.kpiArchetype")}</small>
+          <b className={`arch-tag arch-${distribution.archetype}`}>{archetypeLabel}</b>
         </div>
       </div>
 

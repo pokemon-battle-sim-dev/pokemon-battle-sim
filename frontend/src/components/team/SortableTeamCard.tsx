@@ -3,6 +3,7 @@ import { CSS } from "@dnd-kit/utilities";
 import { useTranslation } from "react-i18next";
 import type { CSSProperties } from "react";
 import type { BuiltPokemon } from "../../types";
+import type { IndividualRating } from "../../utils/teamRating";
 import { TeamPokemonCard } from "./TeamPokemonCard";
 
 /**
@@ -13,6 +14,7 @@ export function SortableTeamCard({
   entryId,
   pokemon,
   index,
+  individualRating,
   canCopy = true,
   onCopy,
   onEdit,
@@ -21,6 +23,7 @@ export function SortableTeamCard({
   entryId: string;
   pokemon: BuiltPokemon;
   index: number;
+  individualRating?: IndividualRating;
   canCopy?: boolean;
   onCopy?: () => void;
   onEdit: () => void;
@@ -55,6 +58,7 @@ export function SortableTeamCard({
         id={entryId}
         pokemon={pokemon}
         slotIndex={index}
+        individualRating={individualRating}
         actions={actions}
       />
     </div>
