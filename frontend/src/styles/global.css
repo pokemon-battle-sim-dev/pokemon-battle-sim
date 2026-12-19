@@ -4199,3 +4199,68 @@ button:focus:not(:focus-visible) {
     animation-duration: 0.01ms !important;
   }
 }
+
+/* No-scroll desktop battle viewport layout (both online #battle and #local-battle) */
+@media (min-width: 981px) {
+  #battle,
+  #local-battle {
+    height: calc(100dvh - 64px);
+    min-height: 0;
+    padding-top: 10px;
+    padding-bottom: 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    overflow: hidden;
+  }
+
+  #battle .match-strip,
+  #local-battle .match-strip {
+    padding: 8px 14px;
+    margin-bottom: 0;
+    flex: 0 0 auto;
+  }
+
+  #battle .arena-pro,
+  #local-battle .arena-pro {
+    flex: 1 1 auto;
+    height: auto;
+    min-height: 240px;
+    max-height: clamp(260px, 44dvh, 430px);
+  }
+
+  #battle .turn-banner,
+  #local-battle .turn-banner {
+    margin: 0;
+    padding: 8px 14px;
+    flex: 0 0 auto;
+  }
+
+  #battle .battle-lower,
+  #local-battle .battle-lower {
+    flex: 0 0 auto;
+    max-height: clamp(190px, 30dvh, 250px);
+  }
+
+  #battle .command-panel-pro,
+  #local-battle .command-panel-pro {
+    padding: 12px 16px;
+    overflow-y: auto;
+    max-height: clamp(190px, 30dvh, 250px);
+  }
+
+  #battle .battle-feed-pro,
+  #local-battle .battle-feed-pro {
+    height: 100%;
+    max-height: clamp(190px, 30dvh, 250px);
+    padding: 12px 14px 10px;
+  }
+
+  #battle details,
+  #local-battle details {
+    flex: 0 0 auto;
+    margin-top: 0;
+    max-height: 140px;
+    overflow-y: auto;
+  }
+}

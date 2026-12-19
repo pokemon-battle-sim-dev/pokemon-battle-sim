@@ -13,6 +13,7 @@
 import type { BattleEvent, BattleStateResponse, TeamEntryInput } from "../../types";
 import type { BattleSnapshot, BattleEngine, PlayerCommand } from "../runtime/contracts";
 import { calculateDamage, type EnginePokemon, type EngineMove } from "./damage";
+import { pickAiMove, pickAiSwitch, type AiDifficulty } from "./ai";
 import {
   DRAIN_HALF_MOVES,
   DRAIN_THREE_QUARTER_MOVES,
@@ -296,8 +297,12 @@ function chooseAiSwitch(aiSide: SideState, foe: Combatant): number | null {
   return bestIdx;
 }
 
-export function createBattleEngine(seed = 1): BattleEngine {
+export function createBattleEngine(
+  seed = 1,
+  initialDifficulty: AiDifficulty = "normal"
+): BattleEngine & { setAiDifficulty(d: AiDifficulty): void } {
   let state: EngineState | null = null;
+  let aiDifficulty: AiDifficulty = initialDifficulty;
   const rng: Rng = createRng(seed);
 
   const snapshotToEngineState = (snap: BattleSnapshot): EngineState => {
@@ -1051,7 +1056,14 @@ export function createBattleEngine(seed = 1): BattleEngine {
         emit(st, { type: "battle_end", text: `${pActive.pokemon.name} wins!` });
         return true;
       }
-      const nextOpp = chooseAiSwitch(st.opponent, pActive);
+      const nextOpp = pickAiSwitch(
+        aliveReserveIndices(st.opponent).map((idx) => ({
+          index: idx,
+          view: st.opponent.party[idx],
+        })),
+        pActive,
+        aiDifficulty
+      );
       if (nextOpp !== null) performSwitch(st, st.opponent, nextOpp);
     }
 
@@ -1090,7 +1102,14 @@ export function createBattleEngine(seed = 1): BattleEngine {
       }
       const oppActive = activeOf(st.opponent);
       const pActive = activeOf(st.player);
-      const oppMove = chooseAiMove(oppActive, pActive, st.field, rng);
+      const oppMove = pickAiMove(
+        oppActive,
+        pActive,
+        st.field,
+        st.player.hazards,
+        aiDifficulty,
+        rng
+      );
       resolveMove(st, oppActive, pActive, oppMove);
       if (!checkPostTurnOutcome(st)) {
         applyEndOfTurn(st);
@@ -1114,7 +1133,14 @@ export function createBattleEngine(seed = 1): BattleEngine {
         : (pActive.moves[command.moveIndex] && (pActive.moves[command.moveIndex].currentPp ?? pActive.moves[command.moveIndex].pp ?? 1) > 0)
           ? pActive.moves[command.moveIndex]
           : usablePlayer[0];
-    const opponentMove = chooseAiMove(oActive, pActive, st.field, rng);
+    const opponentMove = pickAiMove(
+      oActive,
+      pActive,
+      st.field,
+      st.player.hazards,
+      aiDifficulty,
+      rng
+    );
 
     const pPri = effectiveMovePriority(playerMove, pActive.pokemon, st.field);
     const oPri = effectiveMovePriority(opponentMove, oActive.pokemon, st.field);
@@ -1171,6 +1197,9 @@ export function createBattleEngine(seed = 1): BattleEngine {
     },
     restore(snapshot: BattleSnapshot): void {
       state = snapshotToEngineState(snapshot);
+    },
+    setAiDifficulty(d: AiDifficulty): void {
+      aiDifficulty = d;
     },
   };
 }
