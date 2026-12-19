@@ -1,0 +1,104 @@
+/* Tactile card, badge, and arena polish inspired by modern team builders
+ * (pokemonbuilder.app / ensinho/pokemonTeamBuilder).
+ *
+ * Pure visual layer using existing CSS theme variables so all four themes
+ * (classic, light, ocean, meadow) stay harmonious.
+ */
+
+.mon-card {
+  position: relative;
+  overflow: hidden;
+  border-color: color-mix(in srgb, var(--mon-accent, #3d7bff) 28%, var(--border-strong));
+  transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
+}
+
+.mon-card::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 3px;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    var(--mon-accent, var(--accent-2)),
+    transparent
+  );
+  opacity: 0.9;
+  pointer-events: none;
+}
+
+.mon-card:hover {
+  transform: translateY(-2px);
+  border-color: color-mix(in srgb, var(--mon-accent, #3d7bff) 58%, var(--border-strong));
+  box-shadow:
+    0 12px 28px rgba(0, 0, 0, 0.24),
+    0 0 0 1px color-mix(in srgb, var(--mon-accent, #3d7bff) 22%, transparent);
+}
+
+.mon-art img {
+  filter: drop-shadow(0 8px 14px rgba(0, 0, 0, 0.28));
+  transition: transform 0.2s ease, filter 0.2s ease;
+}
+
+.mon-card:hover .mon-art img {
+  transform: scale(1.06);
+  filter: drop-shadow(0 12px 18px rgba(0, 0, 0, 0.34));
+}
+
+.mon-move-pill {
+  border: 1px solid color-mix(in srgb, var(--border-strong) 80%, transparent);
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.mon-move-pill:hover {
+  border-color: color-mix(in srgb, var(--mon-accent, #3d7bff) 45%, var(--border-strong));
+}
+
+.slot-empty-slot {
+  appearance: none;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  transition: transform 0.15s ease, border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.slot-empty-slot:hover {
+  transform: translateY(-1px);
+  border-color: var(--accent-2);
+  background: color-mix(in srgb, var(--accent-2) 8%, transparent);
+}
+
+.command-card {
+  transition: transform 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease;
+}
+
+.command-card:hover:not(:disabled) {
+  transform: translateY(-1px);
+}
+
+.nav-btn:focus-visible,
+.command-card:focus-visible,
+.slot-empty-slot:focus-visible,
+.tiny-icon:focus-visible {
+  outline: 2px solid var(--accent-2);
+  outline-offset: 2px;
+}
+
+.nav-panel {
+  box-shadow: var(--shadow-soft), inset 0 1px 0 rgba(255, 255, 255, 0.04);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mon-card,
+  .mon-art img,
+  .slot-empty-slot,
+  .command-card {
+    transition: none;
+  }
+  .mon-card:hover,
+  .mon-card:hover .mon-art img,
+  .slot-empty-slot:hover,
+  .command-card:hover:not(:disabled) {
+    transform: none;
+  }
+}
