@@ -22,10 +22,10 @@ The project **began as a two-week course project** and has been continuously eng
 | Dimension | Highlights |
 |---|---|
 | **Core Engine** | 7 decoupled acyclic Python modules (`battle_constants`, `battle_transform`, `battle_helpers`, `battle_switching`, `battle_status_moves`, `battle_end_of_turn`, `battle`); 937 cataloged moves; non-item single-battle mechanics covered |
-| **Browser-First Runtime** | Pure TS local battle engine inspired by `@pkmn/sim`, seeded PRNG, IndexedDB catalog cache, and Service Worker offline shell |
-| **Tactical AI & Coach** | 5 difficulty tiers (`easy` / `normal` / `hard` / `expert` / `mcts`) mirrored across Python and TypeScript, plus a Decoupled-UCB1 MCTS Coach Mode displaying real-time win rates and per-move deltas |
-| **UX & Engineering** | Drag-and-drop Player & Opponent team builders, live coverage scoring, duplicate-in-team editing, modern type-accented cards, and a viewport-locked zero-scroll battle arena |
-| **Quality & DevOps** | Automated pytest (`635+` passing) + Vitest (`100` passing) + `cd-verify` runtime proxy smoke test + release-only `cd-deploy.yml` + K3s/Helm reference charts |
+| **Browser-First Runtime** | Pure TS local battle engine inspired by `@pkmn/sim`, seeded PRNG, bundled 676 KB offline catalog + IndexedDB cache, 604 preloaded visual assets, and Service Worker offline shell |
+| **Tactical AI & Coach** | 5 difficulty tiers (`easy` / `normal` / `hard` / `expert` / `mcts`) selected **before battle**, plus a Decoupled-UCB1 MCTS Coach Mode displaying real-time win rates and per-move deltas |
+| **UX & Engineering** | Drag-and-drop Player & Opponent team builders, greedy max-score Quick Starter, unified **Desktop + Mobile zero-scroll Battle Arena**, slide-over log drawer, and scrollable post-battle Summary screen |
+| **Quality & DevOps** | Automated pytest (`635+` passing) + Vitest (`117` passing) + Playwright/Puppeteer zero-overflow geometry checks + `cd-verify` runtime proxy smoke test + release-only `cd-deploy.yml` + K3s/Helm reference charts |
 
 ### Origin & Evolution
 
@@ -40,15 +40,42 @@ The project **began as a two-week course project** and has been continuously eng
 
 ## Product Preview
 
-The screenshots below show the **React** interface (the primary client).
+All screenshots are captured directly from the live React + TypeScript client running **100% offline** (bundled static catalog + preloaded local artwork & sprites).
+
+### Overview & Live Telemetry
 
 <p align="center">
-  <img src="docs/assets/screenshot-landing.png" alt="Landing page" width="100%">
+  <img src="docs/assets/screenshot-landing.png" alt="Landing overview and live telemetry" width="100%">
 </p>
 
-| Team Builder | Battle Arena | Pokédex |
-|---|---|---|
-| ![Team Builder](docs/assets/screenshot-team-builder.png) | ![Battle](docs/assets/screenshot-battle.png) | ![Pokédex](docs/assets/screenshot-pokedex.png) |
+### Team Builder (Pre-Battle AI Picker) & Interactive Pokédex
+
+| Team Builder & Defensive Coverage | Interactive 151-Species Pokédex |
+|---|---|
+| <img src="docs/assets/screenshot-team-builder.png" alt="Team Builder with pre-battle AI difficulty selector and 100/100 type coverage matrix" width="100%"> | <img src="docs/assets/screenshot-pokedex.png" alt="Interactive Gen-1 Pokédex with type filters and base stat totals" width="100%"> |
+
+### Unified Zero-Scroll Battle Arena — Desktop & Mobile
+
+Both **Online** and **Local** battles render the exact same shared `<BattleArenaShell />` with a dedicated 2×2 battlefield grid (mathematically zero HUD/sprite overlap) and locked `100dvh` viewport (zero vertical scrolling during combat).
+
+<table>
+  <tr>
+    <th align="center" width="76%">Desktop Arena (1280×720 · Zero Scroll · MCTS Coach)</th>
+    <th align="center" width="24%">Mobile Arena (390×844)</th>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/assets/screenshot-battle.png" alt="Redesigned zero-scroll desktop battle arena with MCTS Coach win-rate bar and move deltas" width="100%"></td>
+    <td align="center"><img src="docs/assets/screenshot-battle-mobile.png" alt="Dedicated zero-scroll mobile battle arena with symmetric HUD cards and touch-friendly moves" width="100%"></td>
+  </tr>
+</table>
+
+### Post-Battle Summary & Full Combat Record
+
+The scrollable settlement screen aggregates total damage dealt, damage taken, highest single-hit damage (with move name), KOs, MVP/KO badges, remaining HP bars, and a filterable turn-by-turn event record (`All` / `Damage & KOs` / `Status & Stats` / `Switches`).
+
+<p align="center">
+  <img src="docs/assets/screenshot-battle-summary.png" alt="Post-battle summary screen showing per-Pokémon damage stats, MVP badge, and filterable battle log" width="100%">
+</p>
 
 ---
 
