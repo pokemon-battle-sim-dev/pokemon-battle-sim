@@ -20,6 +20,7 @@ from src.battle_events import (
 )
 from src.damage import (
     NATURAL_GIFT_BERRIES,
+    _is_grounded,
     stage_multiplier,
 )
 from src.effects import apply_stat_changes
@@ -111,13 +112,24 @@ def _move_bypasses_substitute(attacker: PokemonBattleData, move: Move) -> bool:
     return False
 
 
+def effective_move_priority(move: Move, attacker: PokemonBattleData | None = None) -> int:
+    """Return a move's effective priority, accounting for terrain bonuses."""
+    priority = int(getattr(move, "priority", 0) or 0)
+    if attacker is not None and move.name == "grassy-glide":
+        terrain = attacker.battle_effects.get("terrain")
+        terrain_name = terrain.get("name") if isinstance(terrain, dict) else None
+        if terrain_name == "grassy" and _is_grounded(attacker):
+            priority += 1
+    return priority
+
+
 def _protection_blocks(
     move: Move,
     attacker: PokemonBattleData,
     defender: PokemonBattleData,
 ) -> str | None:
     """Return the blocking message if a protection effect stops ``move``, else None."""
-    if defender.volatile_statuses.get("quick-guard", 0) > 0 and move.priority > 0:
+    if defender.volatile_statuses.get("quick-guard", 0) > 0 and effective_move_priority(move, attacker) > 0:
         return "Quick Guard blocked the priority move!"
     if defender.volatile_statuses.get("wide-guard", 0) > 0 and move.name in SPREAD_MOVES:
         return "Wide Guard blocked the spread move!"

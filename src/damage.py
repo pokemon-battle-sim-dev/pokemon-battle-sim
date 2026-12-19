@@ -250,12 +250,25 @@ def calculate_damage(
     if move.damage_class == "status":
         return 0
 
+    effects = attacker.battle_effects
+    weather = effects.get("weather")
+    weather_name = weather.get("name") if isinstance(weather, dict) else None
     effective_move_type = move.move_type
     if move.name == "natural-gift":
         berry = NATURAL_GIFT_BERRIES.get((attacker.held_item or "").lower())
         if berry is None:
             return 0
         effective_move_type = berry[0]
+    elif move.name == "weather-ball" and weather_name in {
+        "rain", "sun", "hail", "snow", "sandstorm",
+    }:
+        effective_move_type = {
+            "rain": "water",
+            "sun": "fire",
+            "hail": "ice",
+            "snow": "ice",
+            "sandstorm": "rock",
+        }[weather_name]
 
     type_mult = battle_type_effectiveness(effective_move_type, defender)
     if type_mult == 0 and move.name != "thousand-arrows":
@@ -383,8 +396,8 @@ def calculate_damage(
     elif move.name == "lash-out" and getattr(attacker, "stat_lowered_this_turn", False):
         # Lash Out doubles in power if a stat was lowered this turn.
         power *= 2
-    elif move.name == "rising-voltage" and terrain_name == "electric":
-        # Rising Voltage doubles in power under Electric Terrain.
+    elif move.name == "rising-voltage" and terrain_name == "electric" and _is_grounded(defender):
+        # Rising Voltage doubles in power against grounded targets in Electric Terrain.
         power *= 2
     elif move.name == "smelling-salts" and defender.status == "paralysis":
         power *= 2
@@ -407,6 +420,14 @@ def calculate_damage(
         # Power Trip is the Dark-type analogue of Stored Power.
         raised = sum(max(0, stage) for stage in attacker.stat_stages.values())
         power = 20 + 20 * raised
+    elif move.name == "weather-ball" and weather_name in {
+        "rain", "sun", "hail", "snow", "sandstorm",
+    }:
+        power *= 2
+    elif move.name in {"solar-beam", "solar-blade"} and weather_name in {
+        "rain", "sandstorm", "hail", "snow",
+    }:
+        power = max(1, int(power * 0.5))
     elif move.name == "stomping-tantrum" and getattr(attacker, "last_move_failed", False):
         # Stomping Tantrum doubles in power if the previous move failed.
         power *= 2

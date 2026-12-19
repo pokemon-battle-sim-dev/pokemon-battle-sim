@@ -42,9 +42,19 @@ USER_HEALING_MOVES = USER_HALF_HEAL_MOVES | {
     "rest", "life-dew", "jungle-healing", "lunar-blessing", "swallow",
 }
 SPREAD_MOVES = {
-    "blizzard", "dazzling-gleam", "discharge", "earthquake", "heat-wave",
-    "icy-wind", "muddy-water", "razor-leaf", "rock-slide", "snarl", "surf",
+    "blizzard", "brutal-swing", "dazzling-gleam", "discharge", "earthquake",
+    "heat-wave", "icy-wind", "muddy-water", "razor-leaf", "rock-slide",
+    "snarl", "surf",
 }
+PROTECT_DAMAGING_ONLY_MOVES = {
+    "burning-bulwark", "kings-shield", "obstruct", "silk-trap",
+}
+PROTECT_MOVES = PROTECT_DAMAGING_ONLY_MOVES | {
+    "baneful-bunker", "detect", "max-guard", "protect", "spiky-shield",
+}
+PROTECT_VARIANT_KEYS = tuple(
+    sorted(PROTECT_MOVES - {"detect", "max-guard", "protect"})
+)
 ESCAPE_PREVENTION_MOVES = {"block", "mean-look", "shadow-hold", "spider-web"}
 # Draining moves heal the user for a fraction of the damage they inflict.
 # Most drain half; a few drain three-quarters. bouncy-bubble and parabolic-charge

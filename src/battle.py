@@ -35,6 +35,8 @@ from src.battle_constants import (
     METRONOME_EXCLUDED_MOVES,
     NO_BATTLE_EFFECT_MOVES,
     POWER_RAMP_MOVES,
+    PROTECT_MOVES,
+    PROTECT_VARIANT_KEYS,
     SEMI_INVULNERABLE_CHARGE_MOVES,
     SOUNDPROOF_BLOCKED_MOVES,
     SOUND_MOVES,
@@ -85,6 +87,7 @@ from src.battle_helpers import (
     _status_move_targets_defender,
     _struggle_move,
     build_metronome_pool,
+    effective_move_priority,
 )
 from src.battle_status_moves import (
     _perform_special_status_move as _impl_perform_special_status_move,
@@ -180,6 +183,7 @@ def _perform_attack(
     attacker_idx: List[int] | None = None,
     defender_idx: List[int] | None = None,
     metronome_catalog: dict[str, Move] | None = None,
+    pursuit_switching: bool = False,
 ) -> Tuple[int, int, List[str]]:
     """Execute one move from attacker to defender."""
     # Ensure a team context for the switch effects (Dragon Tail / U-turn). When
@@ -256,6 +260,9 @@ def _perform_attack(
         if pending_move is not None and pending_move.name == attacker.encored_move:
             chosen_move = pending_move
             logs.append(f"{attacker.name.title()} must repeat {chosen_move.name.replace('-', ' ').title()} due to Encore!")
+
+    if chosen_move.name != "rage":
+        attacker.volatile_statuses.pop("rage", None)
 
     disabled_turns = attacker.disabled_moves.get(chosen_move.name, 0)
     if disabled_turns > 0:
@@ -440,7 +447,10 @@ def _perform_attack(
         _record(MOVE_MISS, actor=_side_of(attacker), move=chosen_move.name, text=miss_text)
         return attacker_hp, defender_hp, logs
 
-    if getattr(chosen_move, "is_charge_move", False) and not releasing_charge:
+    weather = attacker.battle_effects.get("weather")
+    weather_name = weather.get("name") if isinstance(weather, dict) else None
+    solar_instant = chosen_move.name in {"solar-beam", "solar-blade"} and weather_name == "sun"
+    if getattr(chosen_move, "is_charge_move", False) and not releasing_charge and not solar_instant:
         attacker.charging_move = chosen_move.name
         charge_text = f"{attacker.name.title()} began charging {chosen_move.name.replace('-', ' ').title()}!"
         logs.append(charge_text)
@@ -479,12 +489,44 @@ def _perform_attack(
         if chosen_move.name == "feint":
             # Feint pierces protection (and breaks it) rather than being blocked.
             defender.volatile_statuses.pop("protected", None)
+            for protect_key in PROTECT_VARIANT_KEYS:
+                defender.volatile_statuses.pop(protect_key, None)
             logs.append("Feint pierced the target's protection!")
         else:
             if chosen_move.name == "bide":
                 attacker.bide_turns = 0
                 attacker.bide_damage = 0
             logs.append(f"{defender.name.title()} protected itself from the move!")
+            if defender.volatile_statuses.get("spiky-shield", 0) > 0 and attacker_hp > 0:
+                recoil = min(attacker_hp, max(1, attacker.max_hp // 8))
+                attacker_hp -= recoil
+                logs.append(f"{attacker.name.title()} was hurt by Spiky Shield ({recoil})!")
+            elif defender.volatile_statuses.get("kings-shield", 0) > 0:
+                logs.extend(
+                    _custom_stat_changes(defender, attacker, chosen_move, {"attack": -1}, "target")
+                )
+            elif defender.volatile_statuses.get("obstruct", 0) > 0:
+                logs.extend(
+                    _custom_stat_changes(defender, attacker, chosen_move, {"defense": -2}, "target")
+                )
+            elif defender.volatile_statuses.get("silk-trap", 0) > 0:
+                logs.extend(
+                    _custom_stat_changes(defender, attacker, chosen_move, {"speed": -1}, "target")
+                )
+            elif (
+                defender.volatile_statuses.get("baneful-bunker", 0) > 0
+                and attacker.status is None
+                and not any(t in attacker.types for t in ("poison", "steel"))
+            ):
+                attacker.status = "poison"
+                logs.append(f"{attacker.name.title()} was poisoned by Baneful Bunker!")
+            elif (
+                defender.volatile_statuses.get("burning-bulwark", 0) > 0
+                and attacker.status is None
+                and "fire" not in attacker.types
+            ):
+                attacker.status = "burn"
+                logs.append(f"{attacker.name.title()} was burned by Burning Bulwark!")
             return attacker_hp, defender_hp, logs
 
     # Fake Out and First Impression only work on the user's first turn in battle.
@@ -497,6 +539,17 @@ def _perform_attack(
         target_move = getattr(defender, "selected_move", None)
         if target_move is None or target_move.damage_class == "status":
             logs.append("Sucker Punch failed because the target is not attacking!")
+            return attacker_hp, defender_hp, logs
+
+    # Upper Hand fails unless the target selected a priority damaging move.
+    if chosen_move.name == "upper-hand":
+        target_move = getattr(defender, "selected_move", None)
+        if (
+            target_move is None
+            or target_move.damage_class == "status"
+            or effective_move_priority(target_move, defender) <= 0
+        ):
+            logs.append("Upper Hand failed because the target is not using a priority move!")
             return attacker_hp, defender_hp, logs
 
     # Focus Punch fails if the user was hit this turn (before it finished).
@@ -769,11 +822,10 @@ def _perform_attack(
             logs.append(f"{attacker.name.title()} swapped its Attack and Defense!")
             return attacker_hp, defender_hp, logs
 
-        if chosen_move.name in {
-            "protect", "detect", "baneful-bunker", "burning-bulwark",
-            "kings-shield", "max-guard", "obstruct", "spiky-shield",
-        }:
+        if chosen_move.name in PROTECT_MOVES:
             attacker.volatile_statuses["protected"] = 1
+            if chosen_move.name in PROTECT_VARIANT_KEYS:
+                attacker.volatile_statuses[chosen_move.name] = 1
             logs.append(f"{attacker.name.title()} protected itself!")
             return attacker_hp, defender_hp, logs
 
@@ -1149,6 +1201,8 @@ def _perform_attack(
         )
         combo_count = min(5, previous_count + 1)
         power_multiplier = 2 ** (combo_count - 1)
+    elif chosen_move.name == "pursuit" and pursuit_switching:
+        power_multiplier = 2
     _record(MOVE_HIT, actor=_side_of(attacker), target=_side_of(defender), move=chosen_move.name)
     for _ in range(requested_hits):
         if defender_hp <= 0:
@@ -1253,6 +1307,10 @@ def _perform_attack(
         # otherwise those moves would treat a Substitute-only hit as real damage.
         if body_damage > 0:
             defender.last_damage_taken = body_damage
+            if defender.volatile_statuses.get("rage", 0) > 0 and defender_hp > 0:
+                logs.extend(
+                    _custom_stat_changes(attacker, defender, chosen_move, {"attack": 1}, "target")
+                )
     if chosen_move.name == "bide" and releasing_bide:
         attacker.bide_turns = 0
         attacker.bide_damage = 0
@@ -1383,6 +1441,43 @@ def _perform_attack(
         defender.volatile_statuses["silence"] = 2
         logs.append(f"{defender.name.title()} can't use sound-based moves for two turns!")
 
+    # Core Enforcer suppresses the target's ability if the target already acted this turn.
+    if (
+        chosen_move.name == "core-enforcer"
+        and total_damage > 0
+        and defender_hp > 0
+        and not hit_substitute_absorbed
+        and defender.acted_this_turn
+        and defender.ability.lower() not in {"none", "unknown"}
+    ):
+        defender.original_ability = defender.original_ability or defender.ability
+        defender.ability = "none"
+        defender.volatile_statuses["ability-suppressed"] = 1
+        logs.append(f"{defender.name.title()}'s ability was suppressed by Core Enforcer!")
+
+    # Rapid Spin clears entry hazards, Leech Seed, and binding moves from the user.
+    if chosen_move.name == "rapid-spin" and total_damage > 0 and attacker_hp > 0:
+        for hazard in ("spikes", "toxic-spikes", "stealth-rock", "sticky-web"):
+            if attacker.side_conditions.pop(hazard, None) is not None:
+                logs.append(f"{attacker.name.title()} blew away {hazard.replace('-', ' ')}!")
+        for binding in ("leech-seed", "trap"):
+            if attacker.volatile_statuses.pop(binding, None) is not None:
+                logs.append(f"{attacker.name.title()} shook off {binding.replace('-', ' ')}!")
+
+    # Upper Hand always flinches the target when it connects.
+    if chosen_move.name == "upper-hand" and total_damage > 0 and defender_hp > 0 and not hit_substitute_absorbed:
+        defender.volatile_statuses["flinch"] = 1
+        logs.append(f"{defender.name.title()} flinched!")
+
+    # Rage stays active until the user selects another move or switches out.
+    if chosen_move.name == "rage" and hits_landed > 0:
+        attacker.volatile_statuses["rage"] = 1
+
+    # Syrup Bomb coats the target, lowering its Speed at end of turn for 3 turns.
+    if chosen_move.name == "syrup-bomb" and total_damage > 0 and defender_hp > 0 and not hit_substitute_absorbed:
+        defender.volatile_statuses["syrup-bomb"] = 3
+        logs.append(f"{defender.name.title()} was coated in sticky syrup!")
+
     # Smack Down and Thousand Arrows ground the target (removing its immunity
     # to Ground moves) until it switches out.
     if chosen_move.name in {"smack-down", "thousand-arrows"} and total_damage > 0 and not hit_substitute_absorbed:
@@ -1460,52 +1555,23 @@ def execute_turn(
         opponent_idx = [0]
 
     logs: List[str] = []
-    if player_move.priority != opponent_move.priority:
-        player_first = player_move.priority > opponent_move.priority
+    player_priority = effective_move_priority(player_move, player)
+    opponent_priority = effective_move_priority(opponent_move, opponent)
+    if player_priority != opponent_priority:
+        player_first = player_priority > opponent_priority
     else:
         player_first = _effective_speed(player) >= _effective_speed(opponent)
         if player.battle_effects.get("trick-room", 0) > 0:
             player_first = _effective_speed(player) <= _effective_speed(opponent)
 
-    if player_first:
-        player.acted_this_turn = False
-        state.player_hp, state.opponent_hp, l1 = _perform_attack(
-            player, opponent, player_move, state.player_hp, state.opponent_hp,
-            attacker_party=player_party, defender_party=opponent_party,
-            attacker_idx=player_idx, defender_idx=opponent_idx,
-            metronome_catalog=metronome_catalog,
-        )
-        player = player_party.pokemon_at(player_idx[0])
-        opponent = opponent_party.pokemon_at(opponent_idx[0])
-        player.acted_this_turn = True
-        logs.extend(l1)
-        if state.opponent_hp > 0 and state.player_hp > 0:
-            opponent.acted_this_turn = False
-            state.opponent_hp, state.player_hp, l2 = _perform_attack(
-                opponent, player, opponent_move, state.opponent_hp, state.player_hp,
-                attacker_party=opponent_party, defender_party=player_party,
-                attacker_idx=opponent_idx, defender_idx=player_idx,
-                metronome_catalog=metronome_catalog,
-            )
-            opponent = opponent_party.pokemon_at(opponent_idx[0])
-            player = player_party.pokemon_at(player_idx[0])
-            opponent.acted_this_turn = True
-            logs.extend(l2)
-    else:
-        opponent.acted_this_turn = False
-        state.opponent_hp, state.player_hp, l1 = _perform_attack(
-            opponent, player, opponent_move, state.opponent_hp, state.player_hp,
-            attacker_party=opponent_party, defender_party=player_party,
-            attacker_idx=opponent_idx, defender_idx=player_idx,
-            metronome_catalog=metronome_catalog,
-        )
-        opponent = opponent_party.pokemon_at(opponent_idx[0])
-        player = player_party.pokemon_at(player_idx[0])
-        opponent.acted_this_turn = True
-        logs.extend(l1)
-        if state.player_hp > 0 and state.opponent_hp > 0:
+    prev_player_selected = player.selected_move
+    prev_opponent_selected = opponent.selected_move
+    player.selected_move = player_move
+    opponent.selected_move = opponent_move
+    try:
+        if player_first:
             player.acted_this_turn = False
-            state.player_hp, state.opponent_hp, l2 = _perform_attack(
+            state.player_hp, state.opponent_hp, l1 = _perform_attack(
                 player, opponent, player_move, state.player_hp, state.opponent_hp,
                 attacker_party=player_party, defender_party=opponent_party,
                 attacker_idx=player_idx, defender_idx=opponent_idx,
@@ -1514,7 +1580,46 @@ def execute_turn(
             player = player_party.pokemon_at(player_idx[0])
             opponent = opponent_party.pokemon_at(opponent_idx[0])
             player.acted_this_turn = True
-            logs.extend(l2)
+            logs.extend(l1)
+            if state.opponent_hp > 0 and state.player_hp > 0:
+                opponent.acted_this_turn = False
+                state.opponent_hp, state.player_hp, l2 = _perform_attack(
+                    opponent, player, opponent_move, state.opponent_hp, state.player_hp,
+                    attacker_party=opponent_party, defender_party=player_party,
+                    attacker_idx=opponent_idx, defender_idx=player_idx,
+                    metronome_catalog=metronome_catalog,
+                )
+                opponent = opponent_party.pokemon_at(opponent_idx[0])
+                player = player_party.pokemon_at(player_idx[0])
+                opponent.acted_this_turn = True
+                logs.extend(l2)
+        else:
+            opponent.acted_this_turn = False
+            state.opponent_hp, state.player_hp, l1 = _perform_attack(
+                opponent, player, opponent_move, state.opponent_hp, state.player_hp,
+                attacker_party=opponent_party, defender_party=player_party,
+                attacker_idx=opponent_idx, defender_idx=player_idx,
+                metronome_catalog=metronome_catalog,
+            )
+            opponent = opponent_party.pokemon_at(opponent_idx[0])
+            player = player_party.pokemon_at(player_idx[0])
+            opponent.acted_this_turn = True
+            logs.extend(l1)
+            if state.player_hp > 0 and state.opponent_hp > 0:
+                player.acted_this_turn = False
+                state.player_hp, state.opponent_hp, l2 = _perform_attack(
+                    player, opponent, player_move, state.player_hp, state.opponent_hp,
+                    attacker_party=player_party, defender_party=opponent_party,
+                    attacker_idx=player_idx, defender_idx=opponent_idx,
+                    metronome_catalog=metronome_catalog,
+                )
+                player = player_party.pokemon_at(player_idx[0])
+                opponent = opponent_party.pokemon_at(opponent_idx[0])
+                player.acted_this_turn = True
+                logs.extend(l2)
+    finally:
+        player_party.pokemon_at(player_idx[0]).selected_move = prev_player_selected
+        opponent_party.pokemon_at(opponent_idx[0]).selected_move = prev_opponent_selected
 
     return logs
 
@@ -1554,17 +1659,33 @@ def execute_switch_turn(
     logs: List[str] = []
 
     blocked = _switch_block_reason(player, reason=SWITCH_MANUAL)
+    pursuit_struck = False
     if blocked:
         logs.append(f"{player.name.title()} is {blocked}!")
     else:
-        player_idx[0], state.player_hp, switch_logs = _switch_active(
-            player_party, player_idx[0], target_idx, reason=SWITCH_MANUAL,
-            opponent=opponent, active_hp=state.player_hp,
-        )
-        player = player_party.pokemon_at(player_idx[0])
-        logs.extend(switch_logs)
+        if opponent_move.name == "pursuit" and state.opponent_hp > 0 and state.player_hp > 0:
+            pursuit_struck = True
+            opponent.acted_this_turn = False
+            state.opponent_hp, state.player_hp, pursuit_logs = _perform_attack(
+                opponent, player, opponent_move, state.opponent_hp, state.player_hp,
+                attacker_party=opponent_party, defender_party=player_party,
+                attacker_idx=opponent_idx, defender_idx=player_idx,
+                metronome_catalog=metronome_catalog,
+                pursuit_switching=True,
+            )
+            opponent = opponent_party.pokemon_at(opponent_idx[0])
+            player = player_party.pokemon_at(player_idx[0])
+            opponent.acted_this_turn = True
+            logs.extend(pursuit_logs)
+        if state.player_hp > 0:
+            player_idx[0], state.player_hp, switch_logs = _switch_active(
+                player_party, player_idx[0], target_idx, reason=SWITCH_MANUAL,
+                opponent=opponent, active_hp=state.player_hp,
+            )
+            player = player_party.pokemon_at(player_idx[0])
+            logs.extend(switch_logs)
 
-    if state.opponent_hp > 0 and state.player_hp > 0:
+    if not pursuit_struck and state.opponent_hp > 0 and state.player_hp > 0:
         opponent.acted_this_turn = False
         state.opponent_hp, state.player_hp, attack_logs = _perform_attack(
             opponent, player, opponent_move, state.opponent_hp, state.player_hp,
