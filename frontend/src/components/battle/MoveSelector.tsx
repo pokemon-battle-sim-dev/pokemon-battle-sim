@@ -1,6 +1,7 @@
 import { useState, type CSSProperties } from "react";
 import { useTranslation } from "react-i18next";
 import type { MoveInfo } from "../../types";
+import type { MoveWinRateEvaluation } from "../../battle/engine/mcts";
 import { moveClassName, titleCase, typeColor } from "../../utils/format";
 import { TYPE_CHART } from "../../battle/engine/typeChart";
 import { MoveTooltip } from "../MoveTooltip";
@@ -28,6 +29,8 @@ export function MoveSelector({
   opponentTypes = [],
   opponentAbility = "",
   typeChart,
+  coachEvals,
+  bestMoveIndex,
   onUse,
   onBack,
   busy,
@@ -36,6 +39,8 @@ export function MoveSelector({
   opponentTypes?: string[];
   opponentAbility?: string;
   typeChart?: Record<string, Record<string, number>>;
+  coachEvals?: MoveWinRateEvaluation[];
+  bestMoveIndex?: number;
   onUse: (index: number) => void;
   onBack: () => void;
   busy: boolean;
@@ -70,6 +75,10 @@ export function MoveSelector({
           const usable = m.current_pp > 0;
           const accent = typeColor(m.move_type);
           const eff = computeEffectiveness(m, opponentTypes, opponentAbility, chart);
+          const ev = coachEvals?.find((e) => e.moveIndex === i);
+          const isBest = coachEvals != null && bestMoveIndex === i;
+          const pct = ev ? Math.round(ev.winRate * 100) : null;
+          const deltaPct = ev ? Math.round(ev.delta * 100) : null;
           return (
             <button
               key={m.name}
@@ -91,7 +100,10 @@ export function MoveSelector({
                 <TypeIcon type={m.move_type} size={20} />
               </span>
               <span className="command-copy">
-                <strong>{titleCase(m.name)}</strong>
+                <strong>
+                  {titleCase(m.name)}
+                  {isBest && <span className="coach-best-tag">★ BEST</span>}
+                </strong>
                 <small>
                   {moveClassName(m.damage_class)} ·{" "}
                   {t("battle.moveInfo", {
@@ -101,6 +113,13 @@ export function MoveSelector({
                     pp: m.pp,
                   })}
                 </small>
+                {ev && pct !== null && deltaPct !== null && (
+                  <span
+                    className={`coach-delta-pill ${deltaPct > 0 ? "pos" : deltaPct < 0 ? "neg" : "flat"}`}
+                  >
+                    Win {pct}% ({deltaPct >= 0 ? `+${deltaPct}%` : `${deltaPct}%`})
+                  </span>
+                )}
               </span>
 
               {!usable ? (

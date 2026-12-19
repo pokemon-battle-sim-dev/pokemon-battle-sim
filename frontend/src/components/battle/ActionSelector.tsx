@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { BattleStateResponse } from "../../types";
+import type { MoveWinRateEvaluation } from "../../battle/engine/mcts";
 import { titleCase } from "../../utils/format";
 import { MoveSelector } from "./MoveSelector";
 import { SwitchSelector } from "./SwitchSelector";
@@ -12,6 +13,8 @@ export function ActionSelector({
   state,
   busy,
   typeChart,
+  coachEvals,
+  bestMoveIndex,
   onMove,
   onSwitch,
   canSwitch = true,
@@ -19,6 +22,8 @@ export function ActionSelector({
   state: BattleStateResponse;
   busy: boolean;
   typeChart?: Record<string, Record<string, number>>;
+  coachEvals?: MoveWinRateEvaluation[];
+  bestMoveIndex?: number;
   onMove: (index: number) => void;
   onSwitch: (index: number) => void;
   canSwitch?: boolean;
@@ -39,6 +44,8 @@ export function ActionSelector({
         opponentTypes={state.opponent_active.types}
         opponentAbility={state.opponent_active.ability}
         typeChart={typeChart}
+        coachEvals={coachEvals}
+        bestMoveIndex={bestMoveIndex}
         busy={busy}
         onBack={() => setView("main")}
         onUse={onMove}

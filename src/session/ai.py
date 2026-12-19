@@ -26,7 +26,7 @@ from src.effects import AILMENT_TYPE_IMMUNITIES
 from src.models import Move, PokemonBattleData
 from src.rng import rng_scope
 
-AI_DIFFICULTIES = ("easy", "normal", "hard", "expert")
+AI_DIFFICULTIES = ("easy", "normal", "hard", "expert", "mcts")
 _HAZARD_MOVES = {"spikes", "toxic-spikes", "stealth-rock", "sticky-web"}
 _STATUS_AILMENTS = {"burn", "poison", "paralysis", "sleep", "freeze"}
 
@@ -180,6 +180,22 @@ def choose_opponent_move(
 
     opp_hp = opponent.current_hp if opponent_hp is None else opponent_hp
     plr_hp = player.current_hp if player_hp is None else player_hp
+
+    if tier == "mcts":
+        from src.session.mcts import analyze_position_mcts
+
+        result = analyze_position_mcts(
+            opponent,
+            player,
+            opponent_hp=opp_hp,
+            player_hp=plr_hp,
+            iterations=40,
+            max_depth=2,
+            rng=rng if isinstance(rng, random.Random) else None,
+        )
+        if 0 <= result.best_move_index < len(opponent.moves):
+            return opponent.moves[result.best_move_index]
+        return usable_moves[0]
 
     scored = [
         (_score_move(opponent, move, player, tier, opp_hp, plr_hp), move)

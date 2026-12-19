@@ -9,6 +9,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { createBattleEngine } from "../battle/engine/battleEngine";
 import type { AiDifficulty } from "../battle/engine/ai";
+import { analyzePositionMcts } from "../battle/engine/mcts";
 import type { BattleSnapshot } from "../battle/runtime/contracts";
 import type {
   BattleEvent,
@@ -277,8 +278,20 @@ export function LocalBattlePage({
 
   const [opponentIdx, setOpponentIdx] = useState(0);
   const [aiDifficulty, setAiDifficulty] = useState<AiDifficulty>("normal");
+  const [coachMode, setCoachMode] = useState(false);
   const [mode, setMode] = useState<"fast" | "normal">("normal");
   const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    engine.setOpponentMovePicker((snap) =>
+      analyzePositionMcts(snap, {
+        perspective: "opponent",
+        iterations: 48,
+        maxDepth: 2,
+        seed: 2026 + snap.turn_count * 31,
+      }).bestMoveIndex
+    );
+  }, [engine]);
 
   const handleDifficultyChange = (next: AiDifficulty) => {
     setAiDifficulty(next);
@@ -418,6 +431,16 @@ export function LocalBattlePage({
   };
 
   const finished = !playing && snapshot.winner != null;
+  const coachAnalysis = useMemo(() => {
+    if (!coachMode || snapshot.winner || snapshot.status === "waiting_for_switch") return null;
+    return analyzePositionMcts(snapshot, {
+      perspective: "player",
+      iterations: 64,
+      maxDepth: 3,
+      seed: 1000 + snapshot.turn_count * 17,
+    });
+  }, [coachMode, snapshot]);
+  const playerWinPct = coachAnalysis ? Math.round(coachAnalysis.currentWinRate * 100) : 50;
 
   return (
     <div className="app" id="local-battle">
@@ -452,8 +475,17 @@ export function LocalBattlePage({
               <option value="normal">Normal</option>
               <option value="hard">Hard</option>
               <option value="expert">Expert</option>
+              <option value="mcts">MCTS</option>
             </select>
           </label>
+          <button
+            type="button"
+            className={`nav-btn ${coachMode ? "nav-btn-primary" : "nav-btn-secondary"}`}
+            style={{ padding: "5px 10px", fontSize: "0.78rem" }}
+            onClick={() => setCoachMode((v) => !v)}
+          >
+            {coachMode ? "MCTS Coach: ON" : "MCTS Coach"}
+          </button>
           <label className="muted" style={{ fontSize: "0.78rem", display: "inline-flex", alignItems: "center", gap: 6 }}>
             <span>{t("battle.localOpponentPick")}:</span>
             <select
@@ -474,6 +506,16 @@ export function LocalBattlePage({
           </div>
         </div>
       </div>
+
+      {coachAnalysis && (
+        <div className="coach-winrate-bar" role="status" aria-live="polite">
+          <span className="coach-side player">YOU {playerWinPct}%</span>
+          <div className="coach-track">
+            <div className="coach-fill" style={{ width: `${playerWinPct}%` }} />
+          </div>
+          <span className="coach-side opp">FOE {100 - playerWinPct}%</span>
+        </div>
+      )}
 
       <BattleScene
         opponentMember={opponentMember}
@@ -501,6 +543,8 @@ export function LocalBattlePage({
               state={state}
               busy={busy}
               typeChart={typeChart}
+              coachEvals={coachAnalysis?.evaluations}
+              bestMoveIndex={coachAnalysis?.bestMoveIndex}
               canSwitch={state.available_actions.switch}
               onMove={act}
               onSwitch={switchTo}
