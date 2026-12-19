@@ -1,6 +1,7 @@
 import { useState, type CSSProperties } from "react";
 import { useTranslation } from "react-i18next";
 import type { BuiltPokemon } from "../../types";
+import type { IndividualRating } from "../../utils/teamRating";
 import { statName, titleCase, typeColor, typeName } from "../../utils/format";
 import { getPokemonImage } from "../../utils/pokemonAssets";
 import { ChevronDownIcon, ChevronUpIcon, CopyIcon, PencilIcon, PlusIcon, TrashIcon } from "../Icons";
@@ -17,18 +18,20 @@ export interface TeamPokemonCardProps {
   id: string;
   pokemon: BuiltPokemon;
   slotIndex?: number;
+  individualRating?: IndividualRating;
   actions?: TeamPokemonCardAction[];
   defaultDetail?: boolean;
 }
 
 /**
  * Tactical Pokémon roster card: type-tinted radial wash, high-res artwork,
- * lead/slot indicator, type badges, 2x2 move chips with type dots, and
- * collapsible stat breakdown.
+ * lead/slot indicator, individual rating badge (IV-sensitive), type badges,
+ * 2x2 move chips with type dots, and collapsible stat breakdown.
  */
 export function TeamPokemonCard({
   pokemon,
   slotIndex,
+  individualRating,
   actions,
   defaultDetail,
 }: TeamPokemonCardProps) {
@@ -104,6 +107,14 @@ export function TeamPokemonCard({
           </span>
         )}
         <span className="slot-pill">Lv.{pokemon.level}</span>
+        {individualRating && (
+          <span
+            className={`mon-rating-pill tier-${individualRating.tier.toLowerCase()}`}
+            title={`Base/Stats ${individualRating.statScore} · IV Δ ${individualRating.ivBonus >= 0 ? "+" : ""}${individualRating.ivBonus} · Moves ${individualRating.moveScore} · Type ${individualRating.typeScore}`}
+          >
+            {individualRating.tier} · {individualRating.score}
+          </span>
+        )}
       </div>
 
       <div className="type-row">

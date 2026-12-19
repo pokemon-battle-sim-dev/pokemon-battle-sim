@@ -9,7 +9,12 @@ import { titleCase } from "../utils/format";
 import { getPokemonImage } from "../utils/pokemonAssets";
 import { generateScoredRandomAdditions } from "../utils/randomTeam";
 import { offlineBuildPokemon } from "../utils/offlineBuilder";
-import type { AiDifficulty } from "../battle/engine/ai";
+import {
+  generateOpponentByTier,
+  ratePokemon,
+  type OpponentTeamTier,
+} from "../utils/teamRating";
+import { ModeEntryPanel, type PlayMode } from "../components/team/ModeEntryPanel";
 import { PokemonBuilder } from "../components/team/PokemonBuilder";
 import { SortableTeamCard } from "../components/team/SortableTeamCard";
 import { TeamDropZone } from "../components/team/TeamDropZone";
@@ -70,6 +75,8 @@ export function TeamBuilderPage({
   } = useTeamBuilder();
 
   const [activeSide, setActiveSide] = useState<TeamSide>("player");
+  const [playMode, setPlayMode] = useState<PlayMode>("pve-local");
+  const [opponentTier, setOpponentTier] = useState<OpponentTeamTier>("balanced-match");
   const [busy, setBusy] = useState(false);
   const [starterBusy, setStarterBusy] = useState(false);
   const [oppBusy, setOppBusy] = useState(false);
@@ -181,25 +188,52 @@ export function TeamBuilderPage({
     }
   };
 
-  const randomizeOpponentTeam = async () => {
+  const generateTieredOpponent = (tier: Exclude<OpponentTeamTier, "custom">) => {
     setOppBusy(true);
     setError(null);
     try {
-      const targetSize = Math.min(MAX_TEAM_SIZE, Math.max(3, team.length || 3));
-      const result = await generateScoredRandomAdditions({
-        count: targetSize,
-        existing: [],
-        catalog,
-        buildOne: buildOneSafe,
-      });
-      replaceTeam(result.added, "opponent");
-      setActiveSide("opponent");
-      setNotice(t("team.opponentRandomized", { score: result.score }));
-    } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
+      const res = generateOpponentByTier(tier, team, catalog);
+      replaceTeam(res.entries, "opponent");
+      setOpponentTier(tier);
+      setNotice(
+        t("mode.opponentGenerated", {
+          tier: t(
+            tier === "underdog"
+              ? "mode.oppUnderdog"
+              : tier === "ace-carry"
+                ? "mode.oppAce"
+                : tier === "elite"
+                  ? "mode.oppElite"
+                  : "mode.oppBalanced"
+          ),
+          score: res.rating.overallScore,
+          avg: res.rating.meanIndividual,
+          std: res.rating.stdDev,
+        })
+      );
     } finally {
       setOppBusy(false);
     }
+  };
+
+  const launchSelectedMode = () => {
+    if (playMode === "pve-online") {
+      if (!team.length) {
+        setNotice(t("team.needOne"));
+        return;
+      }
+      void startOnlineBattle();
+      return;
+    }
+    if (opponentTeam.length === 0 && opponentTier !== "custom" && team.length > 0) {
+      const res = generateOpponentByTier(opponentTier, team, catalog);
+      replaceTeam(res.entries, "opponent");
+    }
+    onLocalBattle?.();
+  };
+
+  const randomizeOpponentTeam = async () => {
+    generateTieredOpponent(opponentTier === "custom" ? "balanced-match" : opponentTier);
   };
 
   const startOnlineBattle = async () => {
@@ -293,31 +327,34 @@ export function TeamBuilderPage({
           </button>
           <button
             type="button"
-            className="nav-btn nav-btn-secondary"
-            disabled={!team.length || busy || !backendOnline}
-            title={!backendOnline ? t("team.onlineOfflineHint") : undefined}
-            onClick={startOnlineBattle}
+            className="nav-btn nav-btn-primary"
+            disabled={playMode === "pve-online" && (!team.length || busy || !backendOnline)}
+            onClick={launchSelectedMode}
           >
-            <SwordsIcon size={15} />
+            <SwordsIcon size={16} />
             <span>
               {busy
                 ? t("team.generating")
-                : !backendOnline
-                  ? `${t("team.onlineBattle")} (${t("team.offlineTag")})`
-                  : t("team.onlineBattle")}
+                : playMode === "pve-online"
+                  ? t("mode.startOnline")
+                  : t("mode.startLocal")}
             </span>
-          </button>
-          <button
-            type="button"
-            className="nav-btn nav-btn-primary"
-            onClick={onLocalBattle}
-          >
-            <SwordsIcon size={16} />
-            <span>{t("team.localBattle")}</span>
             <ArrowRightIcon size={15} />
           </button>
         </div>
       </div>
+
+      <ModeEntryPanel
+        playMode={playMode}
+        backendOnline={backendOnline}
+        aiDifficulty={aiDifficulty}
+        opponentTier={opponentTier}
+        onChangeMode={setPlayMode}
+        onChangeAiDifficulty={setAiDifficulty}
+        onChangeOpponentTier={setOpponentTier}
+        onGenerateOpponent={generateTieredOpponent}
+        generatingOpponent={oppBusy}
+      />
 
       {notice && (
         <div className="nav-chip" style={{ marginBottom: 14 }}>
@@ -328,38 +365,21 @@ export function TeamBuilderPage({
 
       <div className="builder-layout">
         <div>
-          <div style={{ display: "flex", gap: 10, marginBottom: 14, flexWrap: "wrap", alignItems: "center", justifyContent: "space-between" }}>
-            <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-              <button
-                type="button"
-                className={`nav-btn ${activeSide === "player" ? "nav-btn-primary" : "nav-btn-secondary"}`}
-                onClick={() => setActiveSide("player")}
-              >
-                <span>{t("team.myTeamTab", { count: team.length, max: MAX_TEAM_SIZE })}</span>
-              </button>
-              <button
-                type="button"
-                className={`nav-btn ${activeSide === "opponent" ? "nav-btn-primary" : "nav-btn-secondary"}`}
-                onClick={() => setActiveSide("opponent")}
-              >
-                <span>{t("team.opponentTeamTab", { count: opponentTeam.length, max: MAX_TEAM_SIZE })}</span>
-              </button>
-            </div>
-
-            <div className="ai-tier-picker" role="group" aria-label={t("team.aiDifficulty")}>
-              <span className="ai-tier-label">{t("team.aiDifficulty")}</span>
-              {(["easy", "normal", "hard", "expert", "mcts"] as AiDifficulty[]).map((tier) => (
-                <button
-                  key={tier}
-                  type="button"
-                  className={`ai-tier-btn${aiDifficulty === tier ? " active" : ""}`}
-                  aria-pressed={aiDifficulty === tier}
-                  onClick={() => setAiDifficulty(tier)}
-                >
-                  {tier === "mcts" ? "MCTS" : titleCase(tier)}
-                </button>
-              ))}
-            </div>
+          <div style={{ display: "flex", gap: 8, marginBottom: 14, flexWrap: "wrap" }}>
+            <button
+              type="button"
+              className={`nav-btn ${activeSide === "player" ? "nav-btn-primary" : "nav-btn-secondary"}`}
+              onClick={() => setActiveSide("player")}
+            >
+              <span>{t("team.myTeamTab", { count: team.length, max: MAX_TEAM_SIZE })}</span>
+            </button>
+            <button
+              type="button"
+              className={`nav-btn ${activeSide === "opponent" ? "nav-btn-primary" : "nav-btn-secondary"}`}
+              onClick={() => setActiveSide("opponent")}
+            >
+              <span>{t("team.opponentTeamTab", { count: opponentTeam.length, max: MAX_TEAM_SIZE })}</span>
+            </button>
           </div>
 
           <DndContext
@@ -463,6 +483,7 @@ export function TeamBuilderPage({
                         entryId={entry.id}
                         pokemon={entry.pokemon}
                         index={idx}
+                        individualRating={ratePokemon(entry.pokemon, catalog.type_chart)}
                         canCopy={activeTeam.length < MAX_TEAM_SIZE}
                         onCopy={() => handleCopy(entry.id)}
                         onEdit={() =>
