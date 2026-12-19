@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import List
 
+from src.battle_constants import PROTECT_VARIANT_KEYS
 from src.battle_events import (
     DAMAGE,
     FAINT,
@@ -139,6 +140,8 @@ def _apply_side_volatile_eot(
                 volatile.pop(timed_status, None)
 
     volatile.pop("protected", None)
+    for protect_key in PROTECT_VARIANT_KEYS:
+        volatile.pop(protect_key, None)
     volatile.pop("endure", None)
     pokemon.last_damage_taken = 0
     pokemon.last_damage_class = None
@@ -327,6 +330,19 @@ def _decrement_field_and_move_timers(
                     volatile.pop(timed_key, None)
 
         hp = getattr(state, hp_key)
+        if hp > 0 and volatile.get("syrup-bomb", 0) > 0:
+            logs.extend(
+                _custom_stat_changes(
+                    pokemon, pokemon, Move(
+                        name="syrup-bomb", power=0, accuracy=100, pp=10, current_pp=10,
+                        move_type="grass", damage_class="status", effect_chance=100,
+                    ),
+                    {"speed": -1}, "target",
+                )
+            )
+            volatile["syrup-bomb"] -= 1
+            if volatile["syrup-bomb"] <= 0:
+                volatile.pop("syrup-bomb", None)
         if hp > 0 and "octolock" in volatile:
             logs.extend(
                 _custom_stat_changes(
