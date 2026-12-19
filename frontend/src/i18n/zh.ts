@@ -258,6 +258,9 @@ const zh: Translation = {
     starterBuiltScored: "已随机补全 {{added}} 只宝可梦（当前队伍评分 {{score}}）",
     localBattle: "开始本地对战",
     onlineBattle: "在线对战",
+    offlineTag: "离线",
+    onlineOfflineHint: "在线对战需要连接后端服务；图鉴、宝可梦图片和本地对战均可在离线状态下正常使用。",
+    aiDifficulty: "AI 难度",
     clearTeam: "清空",
   },
 

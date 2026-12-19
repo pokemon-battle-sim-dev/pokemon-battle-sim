@@ -8,7 +8,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { createBattleEngine } from "../battle/engine/battleEngine";
-import type { AiDifficulty } from "../battle/engine/ai";
 import { analyzePositionMcts } from "../battle/engine/mcts";
 import { buildDefaultOpponentTeam } from "../battle/engine/teamSetup";
 import type { BattleSnapshot } from "../battle/runtime/contracts";
@@ -278,15 +277,18 @@ export function LocalBattlePage({
   onExit: () => void;
 }) {
   const { t } = useTranslation();
-  const { team, opponentTeam: customOpponentTeam } = useTeamBuilder();
-  const engine = useMemo(() => createBattleEngine(1234), []);
+  const { team, opponentTeam: customOpponentTeam, aiDifficulty } = useTeamBuilder();
+  const engine = useMemo(() => createBattleEngine(1234, aiDifficulty), []); // eslint-disable-line react-hooks/exhaustive-deps
   const store = useMemo(() => createLocalStore(), []);
 
   const [opponentIdx, setOpponentIdx] = useState(0);
-  const [aiDifficulty, setAiDifficulty] = useState<AiDifficulty>("normal");
   const [coachMode, setCoachMode] = useState(false);
   const [mode, setMode] = useState<"fast" | "normal">("normal");
   const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    engine.setAiDifficulty(aiDifficulty);
+  }, [engine, aiDifficulty]);
 
   useEffect(() => {
     engine.setOpponentMovePicker((snap) =>
@@ -298,11 +300,6 @@ export function LocalBattlePage({
       }).bestMoveIndex
     );
   }, [engine]);
-
-  const handleDifficultyChange = (next: AiDifficulty) => {
-    setAiDifficulty(next);
-    engine.setAiDifficulty(next);
-  };
 
   const [snapshot, setSnapshot] = useState<BattleSnapshot>(() => {
     const snap = makeInitialSnapshot(team, customOpponentTeam, 0, "normal");
@@ -472,20 +469,9 @@ export function LocalBattlePage({
         <BattleEnvironment environment={state.environment} />
 
         <div style={{ display: "flex", alignItems: "center", gap: 8, marginLeft: "auto", flexWrap: "wrap" }}>
-          <label className="muted" style={{ fontSize: "0.78rem", display: "inline-flex", alignItems: "center", gap: 6 }}>
-            <span>AI:</span>
-            <select
-              value={aiDifficulty}
-              onChange={(e) => handleDifficultyChange(e.target.value as AiDifficulty)}
-              style={{ padding: "5px 10px", fontSize: "0.8rem" }}
-            >
-              <option value="easy">Easy</option>
-              <option value="normal">Normal</option>
-              <option value="hard">Hard</option>
-              <option value="expert">Expert</option>
-              <option value="mcts">MCTS</option>
-            </select>
-          </label>
+          <span className="ai-tier-badge" title={t("team.aiDifficulty")}>
+            AI · {aiDifficulty === "mcts" ? "MCTS" : titleCase(aiDifficulty)}
+          </span>
           <button
             type="button"
             className={`nav-btn ${coachMode ? "nav-btn-primary" : "nav-btn-secondary"}`}

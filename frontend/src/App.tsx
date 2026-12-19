@@ -39,7 +39,7 @@ export default function App() {
 
 function AppInner() {
   const { t } = useTranslation();
-  const { catalog, status, error, retry } = useBootstrap();
+  const { catalog, backendOnline, status, error, retry } = useBootstrap();
   const imagePreload = useImagePreload(catalog);
   const { openNewBuilder } = useTeamBuilder();
   const [page, setPage] = useState<Page>(() =>
@@ -132,6 +132,7 @@ function AppInner() {
     content = (
       <LandingPage
         catalog={catalog}
+        backendOnline={backendOnline}
         status={status}
         error={error}
         imagePreload={imagePreload}
@@ -170,6 +171,7 @@ function AppInner() {
     content = (
       <TeamBuilderPage
         catalog={catalog}
+        backendOnline={backendOnline}
         catalogError={error ? `${error.banner} ${error.detail}` : null}
         onRetryCatalog={retry}
         onOpenPokedex={() => setPage("pokedex")}

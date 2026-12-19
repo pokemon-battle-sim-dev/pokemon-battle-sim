@@ -8,6 +8,8 @@ import type { BuiltPokemon, PokedexCatalog, TeamEntryInput } from "../types";
 import { titleCase } from "../utils/format";
 import { getPokemonImage } from "../utils/pokemonAssets";
 import { generateScoredRandomAdditions } from "../utils/randomTeam";
+import { offlineBuildPokemon } from "../utils/offlineBuilder";
+import type { AiDifficulty } from "../battle/engine/ai";
 import { PokemonBuilder } from "../components/team/PokemonBuilder";
 import { SortableTeamCard } from "../components/team/SortableTeamCard";
 import { TeamDropZone } from "../components/team/TeamDropZone";
@@ -33,6 +35,7 @@ interface ActiveDrag {
 
 export function TeamBuilderPage({
   catalog,
+  backendOnline = true,
   catalogError,
   onRetryCatalog,
   onOpenPokedex,
@@ -40,6 +43,7 @@ export function TeamBuilderPage({
   onLocalBattle,
 }: {
   catalog: PokedexCatalog | null;
+  backendOnline?: boolean;
   catalogError: string | null;
   onRetryCatalog?: () => void;
   onOpenPokedex: () => void;
@@ -50,6 +54,8 @@ export function TeamBuilderPage({
   const {
     team,
     opponentTeam,
+    aiDifficulty,
+    setAiDifficulty,
     builder,
     addToTeam,
     updateTeamEntry,
@@ -117,57 +123,14 @@ export function TeamBuilderPage({
   }
 
   const buildOneSafe = async (species: string): Promise<BuiltPokemon> => {
-    try {
-      return await api.buildPokemon({ name: species, randomize_ivs: true });
-    } catch {
-      const profile = catalog.pokemon[species];
-      const base = profile?.stats ?? {
-        hp: 80, attack: 80, defense: 80, "special-attack": 80, "special-defense": 80, speed: 80,
-      };
-      const stats = {
-        hp: Math.floor((base.hp ?? 80) + 60),
-        attack: Math.floor((base.attack ?? 80) + 20),
-        defense: Math.floor((base.defense ?? 80) + 20),
-        sp_attack: Math.floor((base["special-attack"] ?? 80) + 20),
-        sp_defense: Math.floor((base["special-defense"] ?? 80) + 20),
-        speed: Math.floor((base.speed ?? 80) + 20),
-      };
-      const moves = (profile?.move_names ?? [])
-        .map((m) => catalog.moves[m])
-        .filter(Boolean)
-        .slice(0, 4)
-        .map((m) => ({
-          name: m.name,
-          current_pp: m.pp ?? 15,
-          pp: m.pp ?? 15,
-          move_type: m.move_type ?? "normal",
-          power: m.power ?? 0,
-          accuracy: m.accuracy ?? 100,
-          damage_class: m.damage_class ?? "physical",
-          effect_chance: m.effect_chance ?? null,
-          effect_entries: m.effect_entries ?? [],
-          priority: m.priority ?? 0,
-          ailment: m.ailment ?? null,
-          ailment_chance: null,
-          stat_changes: m.stat_changes ?? {},
-        }));
-      return {
-        name: species,
-        level: 50,
-        types: profile?.types ? [...profile.types] : ["normal"],
-        ability: profile?.abilities?.[0] ?? "none",
-        stats,
-        max_hp: stats.hp,
-        current_hp: stats.hp,
-        moves,
-        nickname: null,
-        nature: "neutral",
-        base_stats: { ...stats },
-        weight: 60,
-        sprite_url: null,
-        status: null,
-      };
+    if (backendOnline) {
+      try {
+        return await api.buildPokemon({ name: species, randomize_ivs: true });
+      } catch {
+        // Fall through to deterministic offline builder.
+      }
     }
+    return offlineBuildPokemon(catalog, { name: species, randomize_ivs: true });
   };
 
   const onBuilt = (pokemon: BuiltPokemon) => {
@@ -331,11 +294,18 @@ export function TeamBuilderPage({
           <button
             type="button"
             className="nav-btn nav-btn-secondary"
-            disabled={!team.length || busy}
+            disabled={!team.length || busy || !backendOnline}
+            title={!backendOnline ? t("team.onlineOfflineHint") : undefined}
             onClick={startOnlineBattle}
           >
             <SwordsIcon size={15} />
-            <span>{busy ? t("team.generating") : t("team.onlineBattle")}</span>
+            <span>
+              {busy
+                ? t("team.generating")
+                : !backendOnline
+                  ? `${t("team.onlineBattle")} (${t("team.offlineTag")})`
+                  : t("team.onlineBattle")}
+            </span>
           </button>
           <button
             type="button"
@@ -358,21 +328,38 @@ export function TeamBuilderPage({
 
       <div className="builder-layout">
         <div>
-          <div style={{ display: "flex", gap: 8, marginBottom: 14, flexWrap: "wrap" }}>
-            <button
-              type="button"
-              className={`nav-btn ${activeSide === "player" ? "nav-btn-primary" : "nav-btn-secondary"}`}
-              onClick={() => setActiveSide("player")}
-            >
-              <span>{t("team.myTeamTab", { count: team.length, max: MAX_TEAM_SIZE })}</span>
-            </button>
-            <button
-              type="button"
-              className={`nav-btn ${activeSide === "opponent" ? "nav-btn-primary" : "nav-btn-secondary"}`}
-              onClick={() => setActiveSide("opponent")}
-            >
-              <span>{t("team.opponentTeamTab", { count: opponentTeam.length, max: MAX_TEAM_SIZE })}</span>
-            </button>
+          <div style={{ display: "flex", gap: 10, marginBottom: 14, flexWrap: "wrap", alignItems: "center", justifyContent: "space-between" }}>
+            <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+              <button
+                type="button"
+                className={`nav-btn ${activeSide === "player" ? "nav-btn-primary" : "nav-btn-secondary"}`}
+                onClick={() => setActiveSide("player")}
+              >
+                <span>{t("team.myTeamTab", { count: team.length, max: MAX_TEAM_SIZE })}</span>
+              </button>
+              <button
+                type="button"
+                className={`nav-btn ${activeSide === "opponent" ? "nav-btn-primary" : "nav-btn-secondary"}`}
+                onClick={() => setActiveSide("opponent")}
+              >
+                <span>{t("team.opponentTeamTab", { count: opponentTeam.length, max: MAX_TEAM_SIZE })}</span>
+              </button>
+            </div>
+
+            <div className="ai-tier-picker" role="group" aria-label={t("team.aiDifficulty")}>
+              <span className="ai-tier-label">{t("team.aiDifficulty")}</span>
+              {(["easy", "normal", "hard", "expert", "mcts"] as AiDifficulty[]).map((tier) => (
+                <button
+                  key={tier}
+                  type="button"
+                  className={`ai-tier-btn${aiDifficulty === tier ? " active" : ""}`}
+                  aria-pressed={aiDifficulty === tier}
+                  onClick={() => setAiDifficulty(tier)}
+                >
+                  {tier === "mcts" ? "MCTS" : titleCase(tier)}
+                </button>
+              ))}
+            </div>
           </div>
 
           <DndContext

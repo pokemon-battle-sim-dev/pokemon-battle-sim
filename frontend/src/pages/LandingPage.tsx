@@ -44,6 +44,7 @@ const FEATURED_MATCHUPS: MatchupPreview[] = [
  */
 export function LandingPage({
   catalog,
+  backendOnline = true,
   status,
   error,
   imagePreload,
@@ -53,6 +54,7 @@ export function LandingPage({
   onLocalBattle,
 }: {
   catalog: PokedexCatalog | null;
+  backendOnline?: boolean;
   status: CacheStatus;
   error: BootstrapError | null;
   imagePreload: ImagePreloadState;
@@ -62,13 +64,13 @@ export function LandingPage({
   onLocalBattle?: () => void;
 }) {
   const { t } = useTranslation();
-  const loading = !error && (status.status === "NOT_STARTED" || status.status === "INITIALIZING");
+  const loading = !error && !catalog && (status.status === "NOT_STARTED" || status.status === "INITIALIZING");
 
   const pokemonCount = catalog ? catalog.names.length : 151;
   const moveCount = catalog ? Object.keys(catalog.moves).length : 937;
   const spriteCount = imagePreload.total > 0
     ? (imagePreload.done ? imagePreload.total : imagePreload.loaded)
-    : 302;
+    : 604;
 
   const [previewIdx, setPreviewIdx] = useState(0);
   const [preview, setPreview] = useState<MatchupPreview>(FEATURED_MATCHUPS[0]);
@@ -306,12 +308,12 @@ export function LandingPage({
           <span>{t("landing.statsImages")}</span>
         </div>
 
-        <div className={`metrics-status-v3${error ? " offline" : ""}`}>
+        <div className={`metrics-status-v3${error || !backendOnline ? " offline" : ""}`}>
           <i aria-hidden="true" />
           <span>
             {loading
               ? t("landing.progress", { progress: status.progress })
-              : error
+              : error || !backendOnline
                 ? t("landing.systemsOffline")
                 : t("landing.systemsReady")}
           </span>

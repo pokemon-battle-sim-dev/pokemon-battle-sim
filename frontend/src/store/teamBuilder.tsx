@@ -7,6 +7,7 @@ import {
   useState,
 } from "react";
 import type { ReactNode } from "react";
+import type { AiDifficulty } from "../battle/engine/ai";
 import type { BuiltPokemon, TeamEntryInput } from "../types";
 import { newId } from "../utils/format";
 
@@ -14,13 +15,15 @@ import { newId } from "../utils/format";
  * App-level team-builder state.
  *
  * Holds both the player's ``team`` and customizable ``opponentTeam`` (capped at
- * 6 Pokémon each). The legacy separate build pool was removed in favor of
- * direct in-team editing, duplication, and drag-and-drop reordering.
+ * 6 Pokémon each), plus the pre-battle ``aiDifficulty`` selection. The legacy
+ * separate build pool was removed in favor of direct in-team editing,
+ * duplication, and drag-and-drop reordering.
  */
 
 export const MAX_TEAM_SIZE = 6;
 const STORAGE_KEY = "pokemon-battle:team-builder:v1";
-const SCHEMA_VERSION = 2;
+const SCHEMA_VERSION = 3;
+const VALID_AI_TIERS: AiDifficulty[] = ["easy", "normal", "hard", "expert", "mcts"];
 
 export type TeamSide = "player" | "opponent";
 
@@ -52,11 +55,13 @@ interface PersistedState {
   schemaVersion: number;
   team: TeamEntryInput[];
   opponentTeam: TeamEntryInput[];
+  aiDifficulty: AiDifficulty;
 }
 
 interface TeamBuilderStore extends PersistedState {
   hydrated: boolean;
   builder: BuilderState;
+  setAiDifficulty: (difficulty: AiDifficulty) => void;
   addToTeam: (pokemon: BuiltPokemon, side?: TeamSide) => boolean;
   updateTeamEntry: (entryId: string, pokemon: BuiltPokemon, side?: TeamSide) => void;
   duplicateTeamEntry: (entryId: string, side?: TeamSide) => boolean;
@@ -76,7 +81,12 @@ function validEntry(e: unknown): e is TeamEntryInput {
 }
 
 function loadPersisted(): PersistedState {
-  const empty: PersistedState = { schemaVersion: SCHEMA_VERSION, team: [], opponentTeam: [] };
+  const empty: PersistedState = {
+    schemaVersion: SCHEMA_VERSION,
+    team: [],
+    opponentTeam: [],
+    aiDifficulty: "normal",
+  };
   try {
     const raw = sessionStorage.getItem(STORAGE_KEY);
     if (!raw) return empty;
@@ -85,9 +95,12 @@ function loadPersisted(): PersistedState {
     const opponentTeam = Array.isArray(parsed.opponentTeam)
       ? parsed.opponentTeam.filter(validEntry).slice(0, MAX_TEAM_SIZE)
       : [];
-    // Accept v1 seamlessly (drops removed `pool`, keeps player `team`).
-    if (parsed.schemaVersion !== SCHEMA_VERSION && parsed.schemaVersion !== 1) return empty;
-    return { schemaVersion: SCHEMA_VERSION, team, opponentTeam };
+    const aiDifficulty: AiDifficulty =
+      parsed.aiDifficulty && VALID_AI_TIERS.includes(parsed.aiDifficulty)
+        ? parsed.aiDifficulty
+        : "normal";
+    if (![1, 2, SCHEMA_VERSION].includes(parsed.schemaVersion ?? -1)) return empty;
+    return { schemaVersion: SCHEMA_VERSION, team, opponentTeam, aiDifficulty };
   } catch {
     return empty;
   }
@@ -113,6 +126,10 @@ export function TeamBuilderProvider({ children }: { children: ReactNode }) {
       // Storage full / unavailable: keep in-memory state, do not crash.
     }
   }, [persisted]);
+
+  const setAiDifficulty = useCallback((difficulty: AiDifficulty) => {
+    setPersisted((p) => ({ ...p, aiDifficulty: difficulty }));
+  }, []);
 
   const addToTeam = useCallback((pokemon: BuiltPokemon, side: TeamSide = "player"): boolean => {
     let added = false;
@@ -211,6 +228,7 @@ export function TeamBuilderProvider({ children }: { children: ReactNode }) {
       ...persisted,
       hydrated,
       builder,
+      setAiDifficulty,
       addToTeam,
       updateTeamEntry,
       duplicateTeamEntry,
@@ -226,6 +244,7 @@ export function TeamBuilderProvider({ children }: { children: ReactNode }) {
       persisted,
       hydrated,
       builder,
+      setAiDifficulty,
       addToTeam,
       updateTeamEntry,
       duplicateTeamEntry,
