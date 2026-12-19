@@ -10,7 +10,7 @@
 // returns the fallback rather than guessing at a migration.
 
 import type { PersistentGameData, BattleSnapshot } from "../battle/runtime/contracts";
-import type { TeamEntryInput } from "../types";
+import type { PokedexCatalog, TeamEntryInput } from "../types";
 
 const DB_NAME = "pokemon-battle-local";
 const DB_VERSION = 1;
@@ -33,6 +33,7 @@ interface GameDoc {
   teams: TeamEntryInput[][];
   settings: PersistentGameData["settings"];
   results: BattleResultRecord[];
+  catalog?: PokedexCatalog | null;
 }
 
 function emptyDoc(): GameDoc {
@@ -93,6 +94,8 @@ export interface LocalStore {
   save(data: PersistentGameData): Promise<void>;
   saveResult(result: BattleResultRecord): Promise<void>;
   loadResults(): Promise<BattleResultRecord[]>;
+  saveCatalog(catalog: PokedexCatalog): Promise<void>;
+  loadCatalog(): Promise<PokedexCatalog | null>;
   clear(): Promise<void>;
 }
 
@@ -157,6 +160,15 @@ export function createLocalStore(): LocalStore {
     async loadResults(): Promise<BattleResultRecord[]> {
       const doc = await readDoc();
       return doc.results;
+    },
+    async saveCatalog(catalog: PokedexCatalog): Promise<void> {
+      const doc = await readDoc();
+      doc.catalog = catalog;
+      await backend.write(doc);
+    },
+    async loadCatalog(): Promise<PokedexCatalog | null> {
+      const doc = await readDoc();
+      return doc.catalog ?? null;
     },
     async clear(): Promise<void> {
       await backend.write(emptyDoc());

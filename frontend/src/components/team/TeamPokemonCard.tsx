@@ -3,12 +3,13 @@ import { useTranslation } from "react-i18next";
 import type { BuiltPokemon } from "../../types";
 import { statName, titleCase, typeColor, typeName } from "../../utils/format";
 import { getPokemonImage } from "../../utils/pokemonAssets";
-import { ChevronDownIcon, ChevronUpIcon, PencilIcon, PlusIcon, TrashIcon } from "../Icons";
+import { ChevronDownIcon, ChevronUpIcon, CopyIcon, PencilIcon, PlusIcon, TrashIcon } from "../Icons";
 
 export interface TeamPokemonCardAction {
   key: string;
   label: string;
   cls?: string;
+  disabled?: boolean;
   onClick: () => void;
 }
 
@@ -40,6 +41,7 @@ export function TeamPokemonCard({
 
   const renderActionIcon = (key: string) => {
     if (key === "add") return <PlusIcon size={14} />;
+    if (key === "copy") return <CopyIcon size={13} />;
     if (key === "edit") return <PencilIcon size={13} />;
     return <TrashIcon size={13} />;
   };
@@ -58,6 +60,7 @@ export function TeamPokemonCard({
               className={`tiny-icon${a.key === "add" ? " add-btn" : a.cls === "danger" ? " danger-btn" : ""}`}
               title={a.label}
               aria-label={a.label}
+              disabled={a.disabled}
               onClick={a.onClick}
               onPointerDown={(e) => e.stopPropagation()}
               onTouchStart={(e) => e.stopPropagation()}

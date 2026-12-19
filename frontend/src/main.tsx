@@ -12,3 +12,11 @@ ReactDOM.createRoot(document.getElementById("root")!).render(
     <App />
   </React.StrictMode>
 );
+
+const isLocalDev =
+  window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1";
+if (!isLocalDev && "serviceWorker" in navigator) {
+  window.addEventListener("load", () => {
+    void navigator.serviceWorker.register("/sw.js").catch(() => undefined);
+  });
+}

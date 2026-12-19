@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api, ApiError } from "../api/client";
+import { createLocalStore } from "../data/localStore";
 import type { PokedexCatalog } from "../types";
 import i18n from "../i18n";
 
@@ -111,6 +112,7 @@ function classifyCacheFailure(st: CacheStatus): BootstrapError {
  * poll its real backend-reported progress, then fetch the ready catalog.
  */
 export function useBootstrap() {
+  const store = useMemo(() => createLocalStore(), []);
   const [catalog, setCatalog] = useState<PokedexCatalog | null>(null);
   const [status, setStatus] = useState<CacheStatus>({
     status: "NOT_STARTED", step: 0, total_steps: 3, progress: 0,
@@ -123,6 +125,24 @@ export function useBootstrap() {
     if (running.current) return;
     running.current = true;
     setError(null);
+    // Hydrate cached Pokédex catalog immediately so offline-capable views
+    // are available on first load before any backend round-trip completes.
+    let hasCached = false;
+    try {
+      const cached = await store.loadCatalog();
+      if (cached) {
+        hasCached = true;
+        setCatalog((prev) => prev ?? cached);
+        setStatus((prev) => ({
+          ...prev,
+          status: "READY",
+          progress: 100,
+          completed: true,
+        }));
+      }
+    } catch {
+      // IndexedDB unavailable: continue with network bootstrap.
+    }
     try {
       await api.initializeCache();
       // Poll the real status until READY / FAILED.
@@ -132,20 +152,21 @@ export function useBootstrap() {
         if (st.status === "READY") {
           const cat = await api.getPokedex();
           setCatalog(cat);
+          void store.saveCatalog(cat).catch(() => undefined);
           break;
         }
         if (st.status === "FAILED") {
-          setError(classifyCacheFailure(st));
+          if (!hasCached) setError(classifyCacheFailure(st));
           break;
         }
         await sleep(500);
       }
     } catch (e) {
-      setError(classifyError(e));
+      if (!hasCached) setError(classifyError(e));
     } finally {
       running.current = false;
     }
-  }, []);
+  }, [store]);
 
   useEffect(() => {
     void initialize();

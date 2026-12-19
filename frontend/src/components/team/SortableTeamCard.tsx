@@ -13,12 +13,16 @@ export function SortableTeamCard({
   entryId,
   pokemon,
   index,
+  canCopy = true,
+  onCopy,
   onEdit,
   onRemove,
 }: {
   entryId: string;
   pokemon: BuiltPokemon;
   index: number;
+  canCopy?: boolean;
+  onCopy?: () => void;
   onEdit: () => void;
   onRemove: () => void;
 }) {
@@ -30,6 +34,14 @@ export function SortableTeamCard({
     transform: CSS.Transform.toString(transform),
     transition,
   };
+
+  const actions = [
+    ...(onCopy
+      ? [{ key: "copy", label: t("team.copy"), disabled: !canCopy, onClick: onCopy }]
+      : []),
+    { key: "edit", label: t("team.edit"), onClick: onEdit },
+    { key: "remove", label: t("team.remove"), cls: "danger", onClick: onRemove },
+  ];
 
   return (
     <div
@@ -43,10 +55,7 @@ export function SortableTeamCard({
         id={entryId}
         pokemon={pokemon}
         slotIndex={index}
-        actions={[
-          { key: "edit", label: t("team.edit"), onClick: onEdit },
-          { key: "remove", label: t("team.remove"), cls: "danger", onClick: onRemove },
-        ]}
+        actions={actions}
       />
     </div>
   );
