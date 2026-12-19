@@ -10,6 +10,7 @@ import { useTranslation } from "react-i18next";
 import { createBattleEngine } from "../battle/engine/battleEngine";
 import type { AiDifficulty } from "../battle/engine/ai";
 import { analyzePositionMcts } from "../battle/engine/mcts";
+import { buildDefaultOpponentTeam } from "../battle/engine/teamSetup";
 import type { BattleSnapshot } from "../battle/runtime/contracts";
 import type {
   BattleEvent,
@@ -30,6 +31,7 @@ import { BattleScene } from "../components/battle/BattleScene";
 import { BattleSummaryPanel } from "../components/battle/BattleSummaryPanel";
 import { TurnInfo } from "../components/battle/TurnInfo";
 import { ActionSelector } from "../components/battle/ActionSelector";
+import { SwitchSelector } from "../components/battle/SwitchSelector";
 import { RecentBattle } from "../components/battle/RecentBattle";
 import { BattleLog } from "../components/battle/BattleLog";
 
@@ -153,11 +155,13 @@ function makeInitialSnapshot(
           makeTeamEntry(OPPONENT_PRESETS[2]),
           makeTeamEntry(OPPONENT_PRESETS[1]),
         ];
-  const oppOrder = [0, 1, 2].map(
-    (offset) => OPPONENT_PRESETS[(opponentPresetIdx + offset) % OPPONENT_PRESETS.length]
+  const opponentEntries = buildDefaultOpponentTeam(
+    playerEntries,
+    OPPONENT_PRESETS,
+    opponentPresetIdx,
+    customOpponentTeam,
+    makeTeamEntry
   );
-  const opponentEntries =
-    customOpponentTeam.length > 0 ? customOpponentTeam : oppOrder.map(makeTeamEntry);
   return {
     battle_id: `local-${crypto.randomUUID()}`,
     status: "waiting_for_action",
@@ -170,6 +174,7 @@ function makeInitialSnapshot(
     opponent_team: opponentEntries,
     events: [],
     last_sequence: -1,
+    environment: {},
   };
 }
 
@@ -257,7 +262,7 @@ function buildStateResponse(snapshot: BattleSnapshot, mode: "fast" | "normal"): 
       needs_switch: needsSwitch,
       finished: Boolean(snapshot.winner),
     },
-    environment: {},
+    environment: snapshot.environment ?? {},
     player_team: playerTeam,
     opponent_team: opponentTeam,
     player_active: playerActive,
@@ -432,6 +437,8 @@ export function LocalBattlePage({
   };
 
   const finished = !playing && snapshot.winner != null;
+  const needsSwitch = !playing && state.needs_switch && !finished;
+  const weatherObj = state.environment?.weather as { name?: string } | undefined;
   const coachAnalysis = useMemo(() => {
     if (!coachMode || snapshot.winner || snapshot.status === "waiting_for_switch") return null;
     return analyzePositionMcts(snapshot, {
@@ -462,7 +469,7 @@ export function LocalBattlePage({
           </div>
         </div>
         <div className="strip-divider" aria-hidden="true" />
-        <BattleEnvironment environment={{}} />
+        <BattleEnvironment environment={state.environment} />
 
         <div style={{ display: "flex", alignItems: "center", gap: 8, marginLeft: "auto", flexWrap: "wrap" }}>
           <label className="muted" style={{ fontSize: "0.78rem", display: "inline-flex", alignItems: "center", gap: 6 }}>
@@ -523,6 +530,7 @@ export function LocalBattlePage({
         playerMember={playerMember}
         opponentTeam={state.opponent_team}
         playerTeam={state.player_team}
+        weather={weatherObj?.name}
         activeEvent={activeEvent}
         enemySpriteRef={enemySpriteRef}
         playerSpriteRef={playerSpriteRef}
@@ -531,7 +539,7 @@ export function LocalBattlePage({
 
       <TurnInfo
         turnCount={snapshot.turn_count}
-        needsSwitch={!playing && state.needs_switch}
+        needsSwitch={needsSwitch}
         winner={playing ? null : snapshot.winner}
         onPlayAgain={() => resetWithOpponent(opponentIdx)}
         onReturn={onExit}
@@ -550,16 +558,26 @@ export function LocalBattlePage({
       ) : (
         <div className="battle-lower">
           <div className="command-panel-pro">
-            <ActionSelector
-              state={state}
-              busy={busy}
-              typeChart={typeChart}
-              coachEvals={coachAnalysis?.evaluations}
-              bestMoveIndex={coachAnalysis?.bestMoveIndex}
-              canSwitch={state.available_actions.switch}
-              onMove={act}
-              onSwitch={switchTo}
-            />
+            {needsSwitch ? (
+              <SwitchSelector
+                team={state.player_team}
+                activeIdx={state.player_idx}
+                forced
+                busy={busy}
+                onSwitch={switchTo}
+              />
+            ) : (
+              <ActionSelector
+                state={state}
+                busy={busy}
+                typeChart={typeChart}
+                coachEvals={coachAnalysis?.evaluations}
+                bestMoveIndex={coachAnalysis?.bestMoveIndex}
+                canSwitch={state.available_actions.switch}
+                onMove={act}
+                onSwitch={switchTo}
+              />
+            )}
           </div>
 
           <aside className="battle-feed-pro">

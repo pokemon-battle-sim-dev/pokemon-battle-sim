@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { clampAddCount, generateScoredRandomAdditions } from "./randomTeam";
+import { analyzeTeam, rateTeam } from "./typeCoverage";
 import type { PokedexCatalog, TeamEntryInput } from "../types";
 
 const MOCK_CHART: Record<string, Record<string, number>> = {
@@ -113,5 +114,66 @@ describe("randomTeam", () => {
     expect(res.added).toHaveLength(2);
     expect(existing.length + res.added.length).toBe(6);
     expect(res.score).toBeGreaterThan(0);
+  });
+
+  it("greedily selects the exact highest team score gain at each step", async () => {
+    const existing = [stubEntry("snorlax", ["normal"])];
+    const res = await generateScoredRandomAdditions({
+      count: 3,
+      existing,
+      catalog: MOCK_CATALOG,
+      rng: () => 0,
+    });
+
+    expect(res.added).toHaveLength(3);
+    const working: TeamEntryInput[] = [...existing];
+    for (const picked of res.added) {
+      const remaining = MOCK_CATALOG.names.filter(
+        (n) => !working.some((e) => e.pokemon.name === n)
+      );
+      let maxScore = -Infinity;
+      for (const name of remaining) {
+        const probe = { pokemon: { name, types: MOCK_CATALOG.pokemon[name].types } };
+        const score = rateTeam(analyzeTeam([...working, probe], MOCK_CHART), working.length + 1).score;
+        if (score > maxScore) maxScore = score;
+      }
+      const pickedScore = rateTeam(
+        analyzeTeam([...working, picked], MOCK_CHART),
+        working.length + 1
+      ).score;
+      expect(pickedScore).toBe(maxScore);
+      working.push(picked);
+    }
+  });
+
+  it("breaks exact score ties randomly using injected rng", async () => {
+    const tieChart: Record<string, Record<string, number>> = {
+      fire: { grass: 2 },
+      water: { rock: 2 },
+    };
+    const tieCatalog: PokedexCatalog = {
+      ...MOCK_CATALOG,
+      names: ["alpha", "beta"],
+      pokemon: {
+        alpha: p(1, "alpha", ["fire"], "flamethrower"),
+        beta: p(2, "beta", ["water"], "surf"),
+      },
+      type_chart: tieChart,
+    };
+
+    const pickFirst = await generateScoredRandomAdditions({
+      count: 1,
+      existing: [],
+      catalog: tieCatalog,
+      rng: () => 0.01,
+    });
+    const pickSecond = await generateScoredRandomAdditions({
+      count: 1,
+      existing: [],
+      catalog: tieCatalog,
+      rng: () => 0.99,
+    });
+    expect(pickFirst.added[0].pokemon.name).toBe("alpha");
+    expect(pickSecond.added[0].pokemon.name).toBe("beta");
   });
 });

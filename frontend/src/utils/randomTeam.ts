@@ -1,8 +1,8 @@
-// Helpers for score-gated random squad generation (Quick Starter & Random Opponent).
+// Helpers for greedy max-score random squad generation (Quick Starter & Random Opponent).
 //
-// Strictly enforces MAX_TEAM_SIZE (never adds past 6) and evaluates candidate
-// additions through the existing `typeCoverage.ts` scoring engine so generated
-// squads clear a progressive coverage threshold.
+// Strictly enforces MAX_TEAM_SIZE (never adds past 6). For each slot, evaluates
+// every unused species via `typeCoverage.ts` and picks the candidate delivering
+// the highest team score gain (breaking exact ties randomly via `rng`).
 
 import { analyzeTeam, rateTeam } from "./typeCoverage";
 import type { BuiltPokemon, MoveProfile, PokedexCatalog, TeamEntryInput } from "../types";
@@ -20,17 +20,13 @@ export interface BuildRandomOptions {
   buildOne?: (species: string) => Promise<BuiltPokemon>;
   /** Random source returning [0, 1); injectable for deterministic tests. */
   rng?: () => number;
-  /** Max random candidate probes per slot before picking best sampled score. */
+  /** @deprecated Full-catalog greedy scan now evaluates every unused candidate. */
   attemptsPerSlot?: number;
 }
 
 export interface BuildRandomResult {
   added: TeamEntryInput[];
   score: number;
-}
-
-function defaultMinScore(nextSize: number): number {
-  return Math.min(72, 22 + nextSize * 9);
 }
 
 function buildLocalPokemon(species: string, catalog: PokedexCatalog, rng: () => number): BuiltPokemon {
@@ -105,7 +101,6 @@ export async function generateScoredRandomAdditions(
 ): Promise<BuildRandomResult> {
   const { catalog, existing, count } = opts;
   const rng = opts.rng ?? Math.random;
-  const attemptsPerSlot = opts.attemptsPerSlot ?? 20;
   const buildOne = opts.buildOne ?? (async (sp: string) => buildLocalPokemon(sp, catalog, rng));
 
   const toAdd = clampAddCount(existing.length, count);
@@ -118,26 +113,27 @@ export async function generateScoredRandomAdditions(
     const candidatesSource = pool.length > 0 ? pool : catalog.names;
     if (candidatesSource.length === 0) break;
 
-    const minScore = defaultMinScore(working.length + 1);
-    let bestSpecies = candidatesSource[0];
-    let bestScore = -1;
+    let bestScore = -Infinity;
+    let bestCandidates: string[] = [];
 
-    for (let attempt = 0; attempt < attemptsPerSlot; attempt += 1) {
-      const species = candidatesSource[Math.floor(rng() * candidatesSource.length)];
+    for (const species of candidatesSource) {
       const profile = catalog.pokemon[species];
       const probe = { pokemon: { name: species, types: profile?.types ?? ["normal"] } };
       const next = [...working, probe];
       const score = rateTeam(analyzeTeam(next, catalog.type_chart), next.length).score;
       if (score > bestScore) {
         bestScore = score;
-        bestSpecies = species;
-      }
-      if (score >= minScore) {
-        bestSpecies = species;
-        bestScore = score;
-        break;
+        bestCandidates = [species];
+      } else if (score === bestScore) {
+        bestCandidates.push(species);
       }
     }
+
+    const pickIdx = Math.min(
+      bestCandidates.length - 1,
+      Math.max(0, Math.floor(rng() * bestCandidates.length))
+    );
+    const bestSpecies = bestCandidates[pickIdx] ?? candidatesSource[0];
 
     const built = await buildOne(bestSpecies);
     const entry: TeamEntryInput = {

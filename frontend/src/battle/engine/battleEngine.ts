@@ -297,6 +297,48 @@ function chooseAiSwitch(aiSide: SideState, foe: Combatant): number | null {
   return bestIdx;
 }
 
+function serializeField(field: FieldState): Record<string, unknown> {
+  const env: Record<string, unknown> = {};
+  if (field.weather) env.weather = { ...field.weather };
+  if (field.terrain) env.terrain = { ...field.terrain };
+  if (field.trickRoom > 0) env["trick-room"] = field.trickRoom;
+  if (field.wonderRoom > 0) env["wonder-room"] = field.wonderRoom;
+  if (field.tailwind > 0) env.tailwind = field.tailwind;
+  if (field.luckyChant > 0) env["lucky-chant"] = field.luckyChant;
+  if (Object.keys(field.screens).length > 0) env.screens = { ...field.screens };
+  return env;
+}
+
+function deserializeField(env?: Record<string, unknown>): FieldState {
+  const field = emptyField();
+  if (!env) return field;
+  const weather = env.weather as { name?: string; turns?: number } | undefined;
+  if (weather?.name && typeof weather.turns === "number" && weather.turns > 0) {
+    field.weather = { name: weather.name, turns: weather.turns };
+  }
+  const terrain = env.terrain as { name?: string; turns?: number } | undefined;
+  if (terrain?.name && typeof terrain.turns === "number" && terrain.turns > 0) {
+    field.terrain = { name: terrain.name, turns: terrain.turns };
+  }
+  if (typeof env["trick-room"] === "number" && env["trick-room"] > 0) {
+    field.trickRoom = env["trick-room"];
+  }
+  if (typeof env["wonder-room"] === "number" && env["wonder-room"] > 0) {
+    field.wonderRoom = env["wonder-room"];
+  }
+  if (typeof env.tailwind === "number" && env.tailwind > 0) {
+    field.tailwind = env.tailwind;
+  }
+  if (typeof env["lucky-chant"] === "number" && env["lucky-chant"] > 0) {
+    field.luckyChant = env["lucky-chant"];
+  }
+  const screens = env.screens as Record<string, number> | undefined;
+  if (screens && typeof screens === "object") {
+    field.screens = { ...screens };
+  }
+  return field;
+}
+
 export function createBattleEngine(
   seed = 1,
   initialDifficulty: AiDifficulty = "normal"
@@ -330,7 +372,7 @@ export function createBattleEngine(
         activeIdx: Math.max(0, Math.min(snap.opponent_idx, Math.max(0, oParty.length - 1))),
         hazards: {},
       },
-      field: emptyField(),
+      field: deserializeField(snap.environment),
       nextSequence: snap.last_sequence + 1,
       events: [...snap.events],
     };
@@ -1218,6 +1260,7 @@ export function createBattleEngine(
         opponent_team: state.opponent.party.map(combatantToEntry),
         events: [...state.events],
         last_sequence: state.nextSequence - 1,
+        environment: serializeField(state.field),
       };
     },
     restore(snapshot: BattleSnapshot): void {
