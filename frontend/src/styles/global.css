@@ -4200,13 +4200,17 @@ button:focus:not(:focus-visible) {
   }
 }
 
-/* No-scroll desktop battle viewport layout (both online #battle and #local-battle) */
+/* No-scroll desktop battle viewport layout (both online #battle and #local-battle).
+ * Sizes fighter HUD cards and sprites proportionally to arena height so enemy HUD
+ * (top-left) never collides with player sprite (bottom-left), and enemy sprite
+ * (top-right) never collides with player HUD (bottom-right).
+ */
 @media (min-width: 981px) {
   #battle,
   #local-battle {
     height: calc(100dvh - 64px);
     min-height: 0;
-    padding-top: 10px;
+    padding-top: 8px;
     padding-bottom: 10px;
     display: flex;
     flex-direction: column;
@@ -4216,7 +4220,7 @@ button:focus:not(:focus-visible) {
 
   #battle .match-strip,
   #local-battle .match-strip {
-    padding: 8px 14px;
+    padding: 6px 14px;
     margin-bottom: 0;
     flex: 0 0 auto;
   }
@@ -4225,8 +4229,61 @@ button:focus:not(:focus-visible) {
   #local-battle .arena-pro {
     flex: 1 1 auto;
     height: auto;
-    min-height: 240px;
-    max-height: clamp(260px, 44dvh, 430px);
+    min-height: 290px;
+    max-height: clamp(310px, 50dvh, 460px);
+  }
+
+  /* Corner-locked compact HUDs with guaranteed clearance from opposite sprites */
+  #battle .fighter-hud,
+  #local-battle .fighter-hud {
+    width: clamp(250px, 28vw, 316px);
+    max-height: 148px;
+    padding: 10px 14px 9px;
+  }
+
+  #battle .fighter-hud-enemy,
+  #local-battle .fighter-hud-enemy {
+    left: 18px;
+    top: 14px;
+  }
+
+  #battle .fighter-hud-player,
+  #local-battle .fighter-hud-player {
+    right: 18px;
+    bottom: 14px;
+  }
+
+  /* Sprites stay cleanly inside opposite quadrants */
+  #battle .stage-mon-enemy,
+  #local-battle .stage-mon-enemy {
+    width: clamp(128px, 19dvh, 178px);
+    height: clamp(128px, 19dvh, 178px);
+    right: 11%;
+    top: 16px;
+  }
+
+  #battle .stage-mon-player,
+  #local-battle .stage-mon-player {
+    width: clamp(144px, 22dvh, 204px);
+    height: clamp(144px, 22dvh, 204px);
+    left: 10%;
+    bottom: 12px;
+  }
+
+  #battle .platform-enemy-pro,
+  #local-battle .platform-enemy-pro {
+    width: clamp(210px, 25vw, 310px);
+    height: 104px;
+    right: 5%;
+    top: 86px;
+  }
+
+  #battle .platform-player-pro,
+  #local-battle .platform-player-pro {
+    width: clamp(240px, 28vw, 350px);
+    height: 118px;
+    left: 4%;
+    bottom: -4px;
   }
 
   #battle .turn-banner,
@@ -4239,30 +4296,154 @@ button:focus:not(:focus-visible) {
   #battle .battle-lower,
   #local-battle .battle-lower {
     flex: 0 0 auto;
-    max-height: clamp(190px, 30dvh, 250px);
+    align-items: stretch;
   }
 
+  /* Zero-scroll command deck so 2x2 Move Selector never shows an ugly scrollbar */
   #battle .command-panel-pro,
   #local-battle .command-panel-pro {
-    padding: 12px 16px;
-    overflow-y: auto;
-    max-height: clamp(190px, 30dvh, 250px);
+    padding: 10px 14px;
+    overflow: visible;
+  }
+
+  #battle .command-head,
+  #local-battle .command-head {
+    margin-bottom: 8px;
+    align-items: center;
+  }
+
+  #battle .command-head h2,
+  #local-battle .command-head h2 {
+    font-size: 1.02rem;
+    margin: 0;
+  }
+
+  #battle .command-grid-pro,
+  #local-battle .command-grid-pro {
+    gap: 8px;
+  }
+
+  #battle .command-card,
+  #local-battle .command-card {
+    padding: 9px 12px;
+    min-height: 58px;
   }
 
   #battle .battle-feed-pro,
   #local-battle .battle-feed-pro {
-    height: 100%;
-    max-height: clamp(190px, 30dvh, 250px);
-    padding: 12px 14px 10px;
+    height: auto;
+    min-height: 168px;
+    max-height: 214px;
+    padding: 10px 14px 8px;
   }
 
   #battle details,
   #local-battle details {
     flex: 0 0 auto;
     margin-top: 0;
-    max-height: 140px;
+    max-height: 120px;
     overflow-y: auto;
   }
+}
+
+/* Inline badge cluster on move cards (effectiveness + MCTS delta) */
+.move-pill-stack {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 3px;
+  flex-shrink: 0;
+}
+
+/* Battle Summary / Results screen */
+.battle-summary-card {
+  border-radius: 18px;
+  border: 1px solid var(--border-strong);
+  background: var(--elev-grad);
+  box-shadow: var(--shadow);
+  padding: 18px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  max-height: 100%;
+  overflow-y: auto;
+}
+
+.summary-hero {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.summary-hero h2 {
+  margin: 0;
+  font-size: 1.25rem;
+}
+
+.summary-teams {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 14px;
+}
+
+.summary-team-block h3 {
+  margin: 0 0 8px;
+  font-size: 0.92rem;
+  color: var(--gold-text);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.summary-mon-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.summary-mon-row {
+  display: grid;
+  grid-template-columns: 42px minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: center;
+  padding: 8px 10px;
+  border-radius: 12px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+}
+
+.summary-mon-row.fainted {
+  opacity: 0.65;
+}
+
+.summary-mon-row img {
+  width: 42px;
+  height: 42px;
+  object-fit: contain;
+}
+
+.summary-stat-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: 0.72rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-dim);
+}
+
+.summary-stat-chips b {
+  color: var(--text);
+}
+
+.summary-mvp-badge {
+  margin-left: 6px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgba(245, 197, 66, 0.22);
+  color: var(--gold-text);
+  font-size: 0.64rem;
+  font-weight: 800;
 }
 
 /* MCTS Coach Mode win-rate bar and per-move delta pills */

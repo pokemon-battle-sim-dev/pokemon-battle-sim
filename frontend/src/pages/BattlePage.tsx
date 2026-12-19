@@ -8,6 +8,7 @@ import { BattleEnvironment } from "../components/battle/BattleEnvironment";
 import { BattleHeader } from "../components/battle/BattleHeader";
 import { BattleLog } from "../components/battle/BattleLog";
 import { BattleScene } from "../components/battle/BattleScene";
+import { BattleSummaryPanel } from "../components/battle/BattleSummaryPanel";
 import { RecentBattle } from "../components/battle/RecentBattle";
 import { SwitchSelector } from "../components/battle/SwitchSelector";
 import { TurnInfo } from "../components/battle/TurnInfo";
@@ -141,18 +142,27 @@ export function BattlePage({
         onReturn={onExit}
       />
 
-      <div className="battle-lower">
-        <div className="command-panel-pro">
-          {needsSwitch ? (
-            <SwitchSelector
-              team={state.player_team}
-              activeIdx={state.player_idx}
-              forced
-              busy={busy}
-              onSwitch={doSwitch}
-            />
-          ) : (
-            !finished && (
+      {finished && state.winner ? (
+        <BattleSummaryPanel
+          winner={state.winner}
+          turnCount={state.turn_count}
+          events={events}
+          playerTeam={state.player_team}
+          opponentTeam={state.opponent_team}
+          onReturn={onExit}
+        />
+      ) : (
+        <div className="battle-lower">
+          <div className="command-panel-pro">
+            {needsSwitch ? (
+              <SwitchSelector
+                team={state.player_team}
+                activeIdx={state.player_idx}
+                forced
+                busy={busy}
+                onSwitch={doSwitch}
+              />
+            ) : (
               <ActionSelector
                 state={state}
                 busy={busy}
@@ -160,14 +170,14 @@ export function BattlePage({
                 onMove={doMove}
                 onSwitch={doSwitch}
               />
-            )
-          )}
-        </div>
+            )}
+          </div>
 
-        <aside className="battle-feed-pro">
-          <RecentBattle recent={recent} turn={state.turn_count} playing={playing} />
-        </aside>
-      </div>
+          <aside className="battle-feed-pro">
+            <RecentBattle recent={recent} turn={state.turn_count} playing={playing} />
+          </aside>
+        </div>
+      )}
 
       <BattleLog events={events} />
     </div>
