@@ -24,15 +24,7 @@ import { useBattlePlayback } from "../hooks/useBattlePlayback";
 import { useBattleAnimations } from "../hooks/useBattleAnimations";
 import { initialPresentation, mergeActive } from "../utils/presentation";
 import { titleCase } from "../utils/format";
-import { BattleHeader } from "../components/battle/BattleHeader";
-import { BattleEnvironment } from "../components/battle/BattleEnvironment";
-import { BattleScene } from "../components/battle/BattleScene";
-import { BattleSummaryPanel } from "../components/battle/BattleSummaryPanel";
-import { TurnInfo } from "../components/battle/TurnInfo";
-import { ActionSelector } from "../components/battle/ActionSelector";
-import { SwitchSelector } from "../components/battle/SwitchSelector";
-import { RecentBattle } from "../components/battle/RecentBattle";
-import { BattleLog } from "../components/battle/BattleLog";
+import { BattleArenaShell } from "../components/battle/BattleArenaShell";
 
 interface LocalMoveSpec {
   name: string;
@@ -435,7 +427,6 @@ export function LocalBattlePage({
 
   const finished = !playing && snapshot.winner != null;
   const needsSwitch = !playing && state.needs_switch && !finished;
-  const weatherObj = state.environment?.weather as { name?: string } | undefined;
   const coachAnalysis = useMemo(() => {
     if (!coachMode || snapshot.winner || snapshot.status === "waiting_for_switch") return null;
     return analyzePositionMcts(snapshot, {
@@ -445,134 +436,75 @@ export function LocalBattlePage({
       seed: 1000 + snapshot.turn_count * 17,
     });
   }, [coachMode, snapshot]);
-  const playerWinPct = coachAnalysis ? Math.round(coachAnalysis.currentWinRate * 100) : 50;
+  const coachWinPct = coachAnalysis ? Math.round(coachAnalysis.currentWinRate * 100) : null;
+  const aiLabel = `AI · ${aiDifficulty === "mcts" ? "MCTS" : titleCase(aiDifficulty)}`;
+
+  const toolbarExtras = (
+    <>
+      <button
+        type="button"
+        className={`arena-icon-btn${coachMode ? " active" : ""}`}
+        style={
+          coachMode
+            ? {
+                background: "linear-gradient(135deg, var(--accent), var(--accent-2))",
+                color: "#fff",
+                borderColor: "transparent",
+              }
+            : undefined
+        }
+        onClick={() => setCoachMode((v) => !v)}
+        title="Toggle MCTS Coach Mode"
+      >
+        <span>{coachMode ? "Coach ON" : "Coach"}</span>
+      </button>
+      {customOpponentTeam.length === 0 && (
+        <select
+          className="arena-local-select hide-mobile"
+          aria-label={t("battle.localOpponentPick")}
+          value={opponentIdx}
+          onChange={(e) => resetWithOpponent(Number(e.target.value))}
+        >
+          {OPPONENT_PRESETS.map((op, i) => (
+            <option key={op.name} value={i}>
+              {titleCase(op.name)}
+            </option>
+          ))}
+        </select>
+      )}
+    </>
+  );
 
   return (
-    <div className="app" id="local-battle">
-      <BattleHeader
-        mode={mode}
-        isLocal
-        onModeChange={handleModeChange}
-        onReset={() => resetWithOpponent(opponentIdx)}
-        onExit={onExit}
-      />
-
-      <div className="match-strip">
-        <div className="match-kind">
-          <span className="live-indicator" aria-hidden="true" />
-          <div>
-            <b>{t("battle.singleMatch")}</b>
-            <small>{t("battle.localMatchMeta")}</small>
-          </div>
-        </div>
-        <div className="strip-divider" aria-hidden="true" />
-        <BattleEnvironment environment={state.environment} />
-
-        <div style={{ display: "flex", alignItems: "center", gap: 8, marginLeft: "auto", flexWrap: "wrap" }}>
-          <span className="ai-tier-badge" title={t("team.aiDifficulty")}>
-            AI · {aiDifficulty === "mcts" ? "MCTS" : titleCase(aiDifficulty)}
-          </span>
-          <button
-            type="button"
-            className={`nav-btn ${coachMode ? "nav-btn-primary" : "nav-btn-secondary"}`}
-            style={{ padding: "5px 10px", fontSize: "0.78rem" }}
-            onClick={() => setCoachMode((v) => !v)}
-          >
-            {coachMode ? "MCTS Coach: ON" : "MCTS Coach"}
-          </button>
-          <label className="muted" style={{ fontSize: "0.78rem", display: "inline-flex", alignItems: "center", gap: 6 }}>
-            <span>{t("battle.localOpponentPick")}:</span>
-            <select
-              value={opponentIdx}
-              onChange={(e) => resetWithOpponent(Number(e.target.value))}
-              style={{ padding: "5px 10px", fontSize: "0.8rem" }}
-            >
-              {OPPONENT_PRESETS.map((op, i) => (
-                <option key={op.name} value={i}>
-                  {titleCase(op.name)}
-                </option>
-              ))}
-            </select>
-          </label>
-          <div className="turn-counter" style={{ marginLeft: 0 }}>
-            <small>{t("battle.turnBadge")}</small>
-            <b>{snapshot.turn_count}</b>
-          </div>
-        </div>
-      </div>
-
-      {coachAnalysis && (
-        <div className="coach-winrate-bar" role="status" aria-live="polite">
-          <span className="coach-side player">YOU {playerWinPct}%</span>
-          <div className="coach-track">
-            <div className="coach-fill" style={{ width: `${playerWinPct}%` }} />
-          </div>
-          <span className="coach-side opp">FOE {100 - playerWinPct}%</span>
-        </div>
-      )}
-
-      <BattleScene
-        opponentMember={opponentMember}
-        playerMember={playerMember}
-        opponentTeam={state.opponent_team}
-        playerTeam={state.player_team}
-        weather={weatherObj?.name}
-        activeEvent={activeEvent}
-        enemySpriteRef={enemySpriteRef}
-        playerSpriteRef={playerSpriteRef}
-        arenaRef={arenaRef}
-      />
-
-      <TurnInfo
-        turnCount={snapshot.turn_count}
-        needsSwitch={needsSwitch}
-        winner={playing ? null : snapshot.winner}
-        onPlayAgain={() => resetWithOpponent(opponentIdx)}
-        onReturn={onExit}
-      />
-
-      {finished && snapshot.winner ? (
-        <BattleSummaryPanel
-          winner={snapshot.winner}
-          turnCount={snapshot.turn_count}
-          events={snapshot.events}
-          playerTeam={state.player_team}
-          opponentTeam={state.opponent_team}
-          onPlayAgain={() => resetWithOpponent(opponentIdx)}
-          onReturn={onExit}
-        />
-      ) : (
-        <div className="battle-lower">
-          <div className="command-panel-pro">
-            {needsSwitch ? (
-              <SwitchSelector
-                team={state.player_team}
-                activeIdx={state.player_idx}
-                forced
-                busy={busy}
-                onSwitch={switchTo}
-              />
-            ) : (
-              <ActionSelector
-                state={state}
-                busy={busy}
-                typeChart={typeChart}
-                coachEvals={coachAnalysis?.evaluations}
-                bestMoveIndex={coachAnalysis?.bestMoveIndex}
-                canSwitch={state.available_actions.switch}
-                onMove={act}
-                onSwitch={switchTo}
-              />
-            )}
-          </div>
-
-          <aside className="battle-feed-pro">
-            <RecentBattle recent={recent} turn={snapshot.turn_count} playing={playing} />
-          </aside>
-        </div>
-      )}
-
-      <BattleLog events={snapshot.events} />
-    </div>
+    <BattleArenaShell
+      id="local-battle"
+      isLocal
+      mode={mode}
+      onModeChange={handleModeChange}
+      onExit={onExit}
+      onReset={() => resetWithOpponent(opponentIdx)}
+      state={state}
+      playerMember={playerMember}
+      opponentMember={opponentMember}
+      events={snapshot.events}
+      recent={recent}
+      playing={playing}
+      busy={busy}
+      finished={finished}
+      needsSwitch={needsSwitch}
+      typeChart={typeChart}
+      coachEvals={coachAnalysis?.evaluations}
+      bestMoveIndex={coachAnalysis?.bestMoveIndex}
+      coachWinPct={coachWinPct}
+      aiBadge={aiLabel}
+      toolbarExtras={toolbarExtras}
+      activeEvent={activeEvent}
+      enemySpriteRef={enemySpriteRef}
+      playerSpriteRef={playerSpriteRef}
+      arenaRef={arenaRef}
+      onMove={act}
+      onSwitch={switchTo}
+      onPlayAgain={() => resetWithOpponent(opponentIdx)}
+    />
   );
 }

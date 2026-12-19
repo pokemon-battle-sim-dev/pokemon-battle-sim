@@ -41,6 +41,8 @@ export function AppHeader({
             <button
               key={item.id}
               type="button"
+              aria-label={item.label}
+              title={item.label}
               className={currentPage === item.id ? "active" : ""}
               onClick={() => onNavigate(item.id)}
             >

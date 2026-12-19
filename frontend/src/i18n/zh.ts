@@ -396,6 +396,7 @@ const zh: Translation = {
     win: "胜利！你赢得了这场对战！",
     lose: "遗憾落败 — 对手赢得了本场对局。",
     draw: "平局 — 双方同时失去战斗能力。",
+    standing: "存活",
     playAgain: "再来一局",
     returnToBuilder: "返回队伍构筑",
     envBanner: "战场环境 · 天气：{{weather}} · 场地：{{terrain}}",
@@ -485,6 +486,13 @@ const zh: Translation = {
       special: "特殊进攻（特攻↑ 攻击↓）",
       custom: "完全自定义分配",
     },
+  },
+
+  summary: {
+    dealt: "输出",
+    taken: "承伤",
+    maxHit: "最高伤害",
+    kos: "击倒",
   },
 
   bootstrap: {

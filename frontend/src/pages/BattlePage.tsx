@@ -1,17 +1,13 @@
+// Online Battle Arena (FastAPI-backed).
+// Renders the exact same <BattleArenaShell /> as LocalBattlePage so online and
+// local battles share identical desktop & mobile zero-scroll UI and summary screen.
+
 import { useTranslation } from "react-i18next";
 import { useEffect, useRef } from "react";
 import { useBattle } from "../hooks/useBattle";
 import { useBattleAnimations } from "../hooks/useBattleAnimations";
 import { mergeActive } from "../utils/presentation";
-import { ActionSelector } from "../components/battle/ActionSelector";
-import { BattleEnvironment } from "../components/battle/BattleEnvironment";
-import { BattleHeader } from "../components/battle/BattleHeader";
-import { BattleLog } from "../components/battle/BattleLog";
-import { BattleScene } from "../components/battle/BattleScene";
-import { BattleSummaryPanel } from "../components/battle/BattleSummaryPanel";
-import { RecentBattle } from "../components/battle/RecentBattle";
-import { SwitchSelector } from "../components/battle/SwitchSelector";
-import { TurnInfo } from "../components/battle/TurnInfo";
+import { BattleArenaShell } from "../components/battle/BattleArenaShell";
 
 export function BattlePage({
   battleId,
@@ -42,12 +38,14 @@ export function BattlePage({
   const playerSpriteRef = useRef<HTMLDivElement>(null);
   const arenaRef = useRef<HTMLElement>(null);
 
-  const opponentMember = presentation && state
-    ? mergeActive(state.opponent_active, state.opponent_team, presentation.opponent)
-    : state?.opponent_active;
-  const playerMember = presentation && state
-    ? mergeActive(state.player_active, state.player_team, presentation.player)
-    : state?.player_active;
+  const opponentMember =
+    presentation && state
+      ? mergeActive(state.opponent_active, state.opponent_team, presentation.opponent)
+      : state?.opponent_active;
+  const playerMember =
+    presentation && state
+      ? mergeActive(state.player_active, state.player_team, presentation.player)
+      : state?.player_active;
 
   useBattleAnimations(
     activeEvent,
@@ -100,86 +98,31 @@ export function BattlePage({
 
   const finished = !playing && state.winner != null;
   const needsSwitch = !playing && state.needs_switch && !finished;
-  const weatherObj = state.environment?.weather as { name?: string } | undefined;
 
   return (
-    <div className="app" id="battle">
-      <BattleHeader mode={state.mode} onModeChange={setMode} onExit={onExit} />
-      {error && <div className="error-banner">{error}</div>}
-
-      <div className="match-strip">
-        <div className="match-kind">
-          <span className="live-indicator" aria-hidden="true" />
-          <div>
-            <b>{t("battle.singleMatch")}</b>
-            <small>{t("battle.matchMeta")}</small>
-          </div>
-        </div>
-        <div className="strip-divider" aria-hidden="true" />
-        <BattleEnvironment environment={state.environment} />
-        <div className="turn-counter">
-          <small>{t("battle.turnBadge")}</small>
-          <b>{state.turn_count}</b>
-        </div>
-      </div>
-
-      <BattleScene
-        opponentMember={opponentMember}
-        playerMember={playerMember}
-        opponentTeam={state.opponent_team}
-        playerTeam={state.player_team}
-        weather={weatherObj?.name}
-        activeEvent={activeEvent}
-        enemySpriteRef={enemySpriteRef}
-        playerSpriteRef={playerSpriteRef}
-        arenaRef={arenaRef}
-      />
-
-      <TurnInfo
-        turnCount={state.turn_count}
-        needsSwitch={needsSwitch}
-        winner={playing ? null : state.winner}
-        onReturn={onExit}
-      />
-
-      {finished && state.winner ? (
-        <BattleSummaryPanel
-          winner={state.winner}
-          turnCount={state.turn_count}
-          events={events}
-          playerTeam={state.player_team}
-          opponentTeam={state.opponent_team}
-          onReturn={onExit}
-        />
-      ) : (
-        <div className="battle-lower">
-          <div className="command-panel-pro">
-            {needsSwitch ? (
-              <SwitchSelector
-                team={state.player_team}
-                activeIdx={state.player_idx}
-                forced
-                busy={busy}
-                onSwitch={doSwitch}
-              />
-            ) : (
-              <ActionSelector
-                state={state}
-                busy={busy}
-                typeChart={typeChart}
-                onMove={doMove}
-                onSwitch={doSwitch}
-              />
-            )}
-          </div>
-
-          <aside className="battle-feed-pro">
-            <RecentBattle recent={recent} turn={state.turn_count} playing={playing} />
-          </aside>
-        </div>
-      )}
-
-      <BattleLog events={events} />
-    </div>
+    <BattleArenaShell
+      id="battle"
+      isLocal={false}
+      mode={state.mode}
+      onModeChange={setMode}
+      onExit={onExit}
+      state={state}
+      playerMember={playerMember}
+      opponentMember={opponentMember}
+      events={events}
+      recent={recent}
+      playing={playing}
+      busy={busy}
+      finished={finished}
+      needsSwitch={needsSwitch}
+      error={error}
+      typeChart={typeChart}
+      activeEvent={activeEvent}
+      enemySpriteRef={enemySpriteRef}
+      playerSpriteRef={playerSpriteRef}
+      arenaRef={arenaRef}
+      onMove={doMove}
+      onSwitch={doSwitch}
+    />
   );
 }

@@ -1,45 +1,115 @@
-import { useMemo } from "react";
+// Scrollable post-battle Summary / Results screen shared by Local and Online battles.
+// Shows per-Pokémon total damage dealt, damage taken, highest single-hit damage,
+// KOs, remaining HP, MVP spotlight, and the full filterable turn-by-turn record log.
+
+import { useMemo, useState } from "react";
+import { useTranslation } from "react-i18next";
 import type { BattleEvent, TeamMemberInfo } from "../../types";
 import { computeBattleSummary, type PokemonBattleStats } from "../../utils/battleStats";
-import { titleCase } from "../../utils/format";
+import { eventText, hpColor, titleCase } from "../../utils/format";
 import { getPokemonImage } from "../../utils/pokemonAssets";
+import { BookIcon, RefreshIcon, TrophyIcon } from "../Icons";
+
+type LogFilter = "all" | "damage" | "status" | "switch";
+
+function matchesFilter(ev: BattleEvent, filter: LogFilter): boolean {
+  if (filter === "all") return true;
+  if (filter === "damage") return ev.type === "damage" || ev.type === "status_damage" || ev.type === "faint";
+  if (filter === "status") return ev.type === "status_apply" || ev.type === "stat_change" || ev.type === "heal";
+  if (filter === "switch") return ev.type === "switch_in" || ev.type === "switch_out";
+  return true;
+}
+
+function eventTone(type: string): string {
+  switch (type) {
+    case "damage":
+    case "status_damage":
+    case "faint":
+      return "ev-damage";
+    case "heal":
+      return "ev-heal";
+    case "stat_change":
+      return "ev-stat";
+    case "status_apply":
+      return "ev-status";
+    case "move_miss":
+    case "move_failed":
+      return "ev-dim";
+    case "weather_change":
+    case "field_change":
+      return "ev-field";
+    case "switch_in":
+    case "switch_out":
+      return "ev-switch";
+    default:
+      return "";
+  }
+}
 
 function TeamStatsList({
   title,
+  side,
   stats,
   mvpKey,
+  maxDamage,
 }: {
   title: string;
+  side: "player" | "opponent";
   stats: PokemonBattleStats[];
   mvpKey: string | null;
+  maxDamage: number;
 }) {
+  const { t } = useTranslation();
   return (
-    <div className="summary-team-block">
-      <h3>{title}</h3>
+    <div className={`summary-team-block summary-team-${side}`}>
+      <div className="summary-team-head">
+        <h3>{title}</h3>
+        <span className="summary-team-meta">
+          {stats.filter((s) => !s.fainted).length} / {stats.length} {t("battle.standing", "Alive")}
+        </span>
+      </div>
       <div className="summary-mon-list">
-        {stats.map((s) => (
-          <div key={s.key} className={`summary-mon-row${s.fainted ? " fainted" : ""}`}>
-            <img src={getPokemonImage(s.species, "thumb")} alt={s.name} />
-            <div style={{ minWidth: 0 }}>
-              <div style={{ fontWeight: 700, fontSize: "0.9rem" }}>
-                {titleCase(s.name)}
-                {mvpKey === s.key && <span className="summary-mvp-badge">MVP</span>}
+        {stats.map((s) => {
+          const hpPct = Math.max(0, Math.min(100, (s.currentHp / Math.max(1, s.maxHp)) * 100));
+          const dmgPct = Math.max(0, Math.min(100, (s.damageDealt / Math.max(1, maxDamage)) * 100));
+          return (
+            <article key={s.key} className={`summary-mon-row${s.fainted ? " fainted" : ""}`}>
+              <img src={getPokemonImage(s.species, "thumb")} alt={s.name} />
+              <div className="summary-mon-body">
+                <div className="summary-mon-title">
+                  <strong>{titleCase(s.name)}</strong>
+                  {mvpKey === s.key && <span className="summary-mvp-badge">MVP</span>}
+                  {s.fainted && <span className="summary-ko-badge">KO</span>}
+                </div>
+                <div className="summary-mini-bar" aria-hidden="true">
+                  <span style={{ width: `${dmgPct}%` }} />
+                </div>
+                <div className="summary-stat-chips">
+                  <span>{t("summary.dealt", "Dealt")} <b>{s.damageDealt}</b></span>
+                  <span>{t("summary.taken", "Taken")} <b>{s.damageTaken}</b></span>
+                  <span>
+                    {t("summary.maxHit", "Max Hit")} <b>{s.maxHit}</b>
+                    {s.maxHitMove ? ` (${titleCase(s.maxHitMove)})` : ""}
+                  </span>
+                  <span>{t("summary.kos", "KOs")} <b>{s.kos}</b></span>
+                </div>
               </div>
-              <div className="summary-stat-chips">
-                <span>输出 <b>{s.damageDealt}</b></span>
-                <span>承伤 <b>{s.damageTaken}</b></span>
-                <span>
-                  最高 <b>{s.maxHit}</b>
-                  {s.maxHitMove ? ` (${titleCase(s.maxHitMove)})` : ""}
+              <div className="summary-hp-col">
+                <span className="tabular">
+                  <b>{s.currentHp}</b>/{s.maxHp}
                 </span>
-                <span>击倒 <b>{s.kos}</b></span>
+                <div className="summary-hp-track">
+                  <span
+                    style={{
+                      width: `${hpPct}%`,
+                      background: s.fainted ? "#64748b" : hpColor(s.currentHp, s.maxHp),
+                    }}
+                  />
+                </div>
               </div>
-            </div>
-            <div style={{ textAlign: "right", fontSize: "0.78rem", fontVariantNumeric: "tabular-nums" }}>
-              <b>{s.currentHp}</b> / {s.maxHp}
-            </div>
-          </div>
-        ))}
+            </article>
+          );
+        })}
       </div>
     </div>
   );
@@ -51,6 +121,8 @@ export function BattleSummaryPanel({
   events,
   playerTeam,
   opponentTeam,
+  aiBadge,
+  isLocal = false,
   onPlayAgain,
   onReturn,
 }: {
@@ -59,45 +131,160 @@ export function BattleSummaryPanel({
   events: BattleEvent[];
   playerTeam: TeamMemberInfo[];
   opponentTeam: TeamMemberInfo[];
+  aiBadge?: string | null;
+  isLocal?: boolean;
   onPlayAgain?: () => void;
   onReturn: () => void;
 }) {
+  const { t } = useTranslation();
+  const [filter, setFilter] = useState<LogFilter>("all");
+
   const summary = useMemo(
     () => computeBattleSummary(events, playerTeam, opponentTeam),
     [events, playerTeam, opponentTeam]
   );
 
+  const allStats = [...summary.player, ...summary.opponent];
+  const maxDamage = Math.max(1, ...allStats.map((s) => s.damageDealt));
+  const totalPlayerDealt = summary.player.reduce((acc, s) => acc + s.damageDealt, 0);
+  const totalOppDealt = summary.opponent.reduce((acc, s) => acc + s.damageDealt, 0);
+  const mvp = summary.mvpKey ? allStats.find((s) => s.key === summary.mvpKey) : null;
+
+  const filteredEvents = useMemo(
+    () => events.filter((ev) => matchesFilter(ev, filter)),
+    [events, filter]
+  );
+
+  const logGroups = useMemo(() => {
+    const out: { turn: number; lines: BattleEvent[] }[] = [];
+    for (const e of filteredEvents) {
+      const last = out[out.length - 1];
+      if (last && last.turn === e.turn) last.lines.push(e);
+      else out.push({ turn: e.turn, lines: [e] });
+    }
+    return out;
+  }, [filteredEvents]);
+
+  const outcomeCls = winner === "player" ? "win" : winner === "opponent" ? "lose" : "draw";
   const heading =
     winner === "player"
-      ? "🏆 Victory — Battle Summary"
+      ? t("battle.win")
       : winner === "opponent"
-        ? "Defeat — Battle Summary"
-        : "Draw — Battle Summary";
+        ? t("battle.lose")
+        : t("battle.draw");
 
   return (
     <section className="battle-summary-card" aria-label="Battle Summary">
-      <div className="summary-hero">
-        <div>
-          <h2>{heading}</h2>
-          <div className="muted" style={{ fontSize: "0.82rem" }}>
-            {turnCount || summary.totalTurns} turns · {events.length} recorded events
+      <div className={`summary-hero summary-hero-${outcomeCls}`}>
+        <div className="summary-hero-left">
+          <span className="summary-trophy">
+            <TrophyIcon size={24} />
+          </span>
+          <div>
+            <div className="summary-eyebrow">
+              {isLocal ? "LOCAL BATTLE" : "ONLINE BATTLE"}
+              {aiBadge ? ` · ${aiBadge}` : ""}
+            </div>
+            <h2>{heading}</h2>
+            <p className="summary-subline">
+              {turnCount || summary.totalTurns} turns · {events.length} events
+              {mvp ? ` · MVP: ${titleCase(mvp.name)} (${mvp.damageDealt} dmg)` : ""}
+            </p>
           </div>
         </div>
-        <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+        <div className="summary-hero-actions">
           {onPlayAgain && (
             <button type="button" className="nav-btn nav-btn-primary" onClick={onPlayAgain}>
-              Play Again
+              <RefreshIcon size={15} />
+              <span>{t("battle.playAgain")}</span>
             </button>
           )}
           <button type="button" className="nav-btn nav-btn-secondary" onClick={onReturn}>
-            Return to Team Builder
+            <span>{t("battle.returnToBuilder")}</span>
           </button>
         </div>
       </div>
 
+      <div className="summary-kpi-row">
+        <div className="summary-kpi">
+          <small>Your Total Damage</small>
+          <strong className="tabular">{totalPlayerDealt}</strong>
+        </div>
+        <div className="summary-kpi">
+          <small>Opponent Total Damage</small>
+          <strong className="tabular">{totalOppDealt}</strong>
+        </div>
+        <div className="summary-kpi">
+          <small>Total Turns</small>
+          <strong className="tabular">{turnCount || summary.totalTurns}</strong>
+        </div>
+        <div className="summary-kpi">
+          <small>MVP Highest Hit</small>
+          <strong className="tabular">{mvp ? mvp.maxHit : 0}</strong>
+        </div>
+      </div>
+
       <div className="summary-teams">
-        <TeamStatsList title="Your Team" stats={summary.player} mvpKey={summary.mvpKey} />
-        <TeamStatsList title="Opponent Team" stats={summary.opponent} mvpKey={summary.mvpKey} />
+        <TeamStatsList
+          title="Your Team"
+          side="player"
+          stats={summary.player}
+          mvpKey={summary.mvpKey}
+          maxDamage={maxDamage}
+        />
+        <TeamStatsList
+          title="Opponent Team"
+          side="opponent"
+          stats={summary.opponent}
+          mvpKey={summary.mvpKey}
+          maxDamage={maxDamage}
+        />
+      </div>
+
+      <div className="summary-log-section">
+        <div className="summary-log-head">
+          <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+            <BookIcon size={16} />
+            <h3>Full Battle Record ({filteredEvents.length} / {events.length})</h3>
+          </div>
+          <div className="summary-filter-row" role="tablist" aria-label="Filter battle records">
+            {(
+              [
+                ["all", "All"],
+                ["damage", "Damage & KOs"],
+                ["status", "Status & Stats"],
+                ["switch", "Switches"],
+              ] as [LogFilter, string][]
+            ).map(([key, label]) => (
+              <button
+                key={key}
+                type="button"
+                role="tab"
+                aria-selected={filter === key}
+                className={`summary-filter-chip${filter === key ? " active" : ""}`}
+                onClick={() => setFilter(key)}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div className="summary-log-list">
+          {!logGroups.length && <div className="muted">No events match this filter.</div>}
+          {logGroups.map((g) => (
+            <div key={g.turn} className="arena-log-group">
+              <div className="log-turn-head">
+                {g.turn === 0 ? t("battle.opening") : t("battle.turnLabel", { turn: g.turn })}
+              </div>
+              {g.lines.map((e) => (
+                <div key={e.sequence} className={`log-line ${eventTone(e.type)} log-line-item`}>
+                  {eventText(e)}
+                </div>
+              ))}
+            </div>
+          ))}
+        </div>
       </div>
     </section>
   );

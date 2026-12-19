@@ -396,6 +396,7 @@ const en = {
     win: "Victory! You won the battle!",
     lose: "Defeat — opponent claimed the match.",
     draw: "Draw — both teams fell simultaneously.",
+    standing: "Alive",
     playAgain: "Play Again",
     returnToBuilder: "Back to Team Builder",
     envBanner: "Battlefield · Weather: {{weather}} · Terrain: {{terrain}}",
@@ -485,6 +486,13 @@ const en = {
       special: "Special (+SpA, -Atk)",
       custom: "Custom Allocation",
     },
+  },
+
+  summary: {
+    dealt: "Dealt",
+    taken: "Taken",
+    maxHit: "Max Hit",
+    kos: "KOs",
   },
 
   bootstrap: {
