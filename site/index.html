@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Pokémon Battle Simulator — Full-Stack Engineering Showcase</title>
+  <meta name="description" content="Independent full-stack Pokémon battle simulation platform: modular Python engine, FastAPI REST API, React + TypeScript browser-first runtime, multi-tier AI, CI/CD, and K3s/Helm." />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <header class="hero">
+    <div class="container">
+      <div class="badge">OPEN-SOURCE PORTFOLIO PROJECT · APACHE-2.0</div>
+      <h1>Pokémon Battle Simulator</h1>
+      <p class="lead">
+        A production-styled full-stack turn-based battle engine built for engineering rigor:
+        modular Python core, FastAPI contract layer, deterministic React + TypeScript browser runtime,
+        4-tier tactical AI, automated CI/CD smoke verification, and K3s/Helm reference manifests.
+      </p>
+      <div class="cta-row">
+        <a class="btn btn-primary" href="https://github.com/pokemon-battle-sim-dev/pokemon-battle-sim">View Source on GitHub</a>
+        <a class="btn btn-secondary" href="https://github.com/pokemon-battle-sim-dev/pokemon-battle-sim/releases">Download Docker Release</a>
+        <a class="btn btn-secondary" href="#architecture">Architecture</a>
+      </div>
+
+      <div class="metrics">
+        <div class="metric"><strong>937</strong><span>Cataloged Moves</span></div>
+        <div class="metric"><strong>635+</strong><span>Pytest Passing</span></div>
+        <div class="metric"><strong>97+</strong><span>Vitest Passing</span></div>
+        <div class="metric"><strong>7</strong><span>Decoupled Engine Modules</span></div>
+        <div class="metric"><strong>4</strong><span>AI Difficulty Tiers</span></div>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <section id="highlights" class="section">
+      <h2>Engineering Highlights</h2>
+      <div class="grid-3">
+        <article class="card">
+          <h3>Modular Battle Engine</h3>
+          <p>
+            Refactored a 3,153-line monolith into 7 acyclic Python subsystems
+            (<code>battle_constants</code>, <code>battle_transform</code>, <code>battle_helpers</code>,
+            <code>battle_switching</code>, <code>battle_status_moves</code>, <code>battle_end_of_turn</code>,
+            <code>battle</code>) preserving full test-hook compatibility.
+          </p>
+        </article>
+        <article class="card">
+          <h3>Browser-First Offline Runtime</h3>
+          <p>
+            Pure TypeScript engine inspired by <code>@pkmn/sim</code>'s declarative move flags,
+            paired with a seeded PRNG, IndexedDB catalog caching, and Service Worker app-shell caching
+            for instant offline battles.
+          </p>
+        </article>
+        <article class="card">
+          <h3>Event-Stream Playback</h3>
+          <p>
+            Normal-speed UI replays ordered, monotonic <code>BattleEvent</code> snapshots without
+            recomputing HP, PP, or outcomes — guaranteeing client/server convergence.
+          </p>
+        </article>
+        <article class="card">
+          <h3>4-Tier Tactical AI</h3>
+          <p>
+            Identical difficulty tiers (<code>easy</code> / <code>normal</code> / <code>hard</code> / <code>expert</code>)
+            in Python and TypeScript: lethal KO priority detection, hazard timing, Protect chip-stalling,
+            sound-move Substitute bypass, and matchup switching.
+          </p>
+        </article>
+        <article class="card">
+          <h3>Full CI/CD + Smoke Verify</h3>
+          <p>
+            GitHub Actions runs pytest, TypeScript build, Vitest, Docker image builds, and end-to-end
+            <code>cd-verify</code> probing FastAPI <code>/health</code>, <code>/openapi.json</code>,
+            and nginx reverse proxy — plus release-only <code>cd-deploy.yml</code>.
+          </p>
+        </article>
+        <article class="card">
+          <h3>Docker, Monolith &amp; K3s/Helm</h3>
+          <p>
+            Daily dev runs on Docker Compose; sharable builds ship as a single-image monolith;
+            standalone <code>deploy/k8s/</code> manifests and a Helm Chart demonstrate K3s readiness
+            and stateful replica trade-offs.
+          </p>
+        </article>
+      </div>
+    </section>
+
+    <section id="screenshots" class="section">
+      <h2>Product Showcase</h2>
+      <div class="shot-grid">
+        <figure class="shot">
+          <img src="./assets/screenshot-landing.png" alt="Landing overview page" loading="lazy" />
+          <figcaption>Overview &amp; Live Telemetry</figcaption>
+        </figure>
+        <figure class="shot">
+          <img src="./assets/screenshot-team-builder.png" alt="Team builder with coverage matrix" loading="lazy" />
+          <figcaption>Team Builder &amp; Type-Coverage Scoring</figcaption>
+        </figure>
+        <figure class="shot">
+          <img src="./assets/screenshot-battle.png" alt="Battle arena interface" loading="lazy" />
+          <figcaption>Zero-Scroll Battle Arena</figcaption>
+        </figure>
+        <figure class="shot">
+          <img src="./assets/screenshot-pokedex.png" alt="Interactive Pokédex" loading="lazy" />
+          <figcaption>Interactive 151-Species Pokédex</figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <section id="architecture" class="section">
+      <h2>System Architecture &amp; Trade-Offs</h2>
+      <div class="arch-box">
+        <div class="arch-layer">
+          <span class="tag">CLIENT</span>
+          <strong>React 18 + TypeScript + Vite</strong>
+          <small>Team Builder · Opponent Builder · Pokédex · Event Playback · Local Engine (IndexedDB + SW)</small>
+        </div>
+        <div class="arch-arrow">↓ HTTP JSON (<code>/api/v1</code>) · Authoritative <code>BattleEvent</code> stream</div>
+        <div class="arch-layer">
+          <span class="tag">API</span>
+          <strong>FastAPI + Pydantic v2</strong>
+          <small>Per-battle <code>asyncio.Lock</code> · OpenAPI Contract · DTO Isolation · 4-Tier AI</small>
+        </div>
+        <div class="arch-arrow">↓ Strict DAG (<code>src/ → src/session/ → src/server/</code>)</div>
+        <div class="arch-layer">
+          <span class="tag">ENGINE</span>
+          <strong>Pure Python Rule Engine (7 modules)</strong>
+          <small>Gen 5+ Damage · 18-Type Chart · Protect Variants · Hazards · Transform · Scoped <code>RngProxy</code></small>
+        </div>
+        <div class="arch-arrow">↓ Local Data Boundary (<code>src/api.py</code>)</div>
+        <div class="arch-layer">
+          <span class="tag">DATA</span>
+          <strong>Self-Hosted PokéAPI (Django + PostgreSQL + Redis)</strong>
+          <small>Offline-capable via cached catalog &amp; pinned monolith SQL snapshot</small>
+        </div>
+      </div>
+
+      <div class="tradeoff-note">
+        <strong>Key Engineering Decision (Single-Replica Constraint):</strong>
+        <code>BattleSessionManager</code> intentionally keeps live battle state in single-process memory
+        with per-battle <code>asyncio.Lock</code>. Both <code>backend/Dockerfile</code> and the K3s/Helm
+        manifests enforce <code>replicas: 1</code> until sessions are externalized to Redis — preventing
+        silent cross-pod 404 failures and avoiding premature distributed-state complexity.
+      </div>
+    </section>
+
+    <section id="ai" class="section">
+      <h2>Multi-Tier AI Design</h2>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Tier</th>
+              <th>Decision Strategy</th>
+              <th>Key Behaviors</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr><td><code>easy</code></td><td>Random</td><td>Uniform random usable move (baseline)</td></tr>
+            <tr><td><code>normal</code></td><td>Weighted Heuristics</td><td>STAB × effectiveness × accuracy, low-HP healing, basic status</td></tr>
+            <tr><td><code>hard</code></td><td>Tactical Preview</td><td>Deterministic damage preview, lethal KO + priority finishers, hazard timing</td></tr>
+            <tr><td><code>expert</code></td><td>Competitive Play</td><td>Protect stall vs burn/poison/Leech Seed, sound Substitute bypass, smart switching</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section id="deploy" class="section">
+      <h2>Deployment &amp; DevOps Paths</h2>
+      <div class="grid-3">
+        <article class="card">
+          <h3>Single-Image Monolith</h3>
+          <p>Turnkey container baking DB, cache, PokéAPI, FastAPI, and React. Published automatically on SemVer <code>v*</code> tags.</p>
+        </article>
+        <article class="card">
+          <h3>Docker Compose + CD</h3>
+          <p>Default low-cost production path with automated <code>cd-verify</code> smoke checks and release-only SSH deployment (<code>cd-deploy.yml</code>).</p>
+        </article>
+        <article class="card">
+          <h3>K3s &amp; Helm Reference</h3>
+          <p>Standalone <code>deploy/k8s/</code> Kustomize manifests and Helm Chart with Traefik Ingress, StatefulSet PostgreSQL, and probes.</p>
+        </article>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="container">
+      Built by <strong>Yichen Wu</strong> ·
+      <a href="https://github.com/pokemon-battle-sim-dev/pokemon-battle-sim">GitHub</a> ·
+      <a href="https://github.com/pokemon-battle-sim-dev/pokemon-battle-sim/blob/main/ARCHITECTURE.md">ARCHITECTURE.md</a> ·
+      <a href="https://github.com/pokemon-battle-sim-dev/pokemon-battle-sim/blob/main/deploy/k8s/README.md">K3s / Helm Docs</a>
+    </div>
+  </footer>
+</body>
+</html>

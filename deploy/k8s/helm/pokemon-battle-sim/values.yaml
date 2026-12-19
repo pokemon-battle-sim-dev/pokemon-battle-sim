@@ -1,0 +1,16 @@
+backend:
+  image: pokemon-battle-sim-backend:latest
+  # Keep replicaCount at 1 while BattleSessionManager uses in-memory state.
+  replicaCount: 1
+  port: 8001
+  pokeapiBaseUrl: http://pokeapi:8000/api/v2
+
+frontend:
+  image: pokemon-battle-sim-frontend:latest
+  replicaCount: 2
+  port: 80
+
+ingress:
+  enabled: true
+  className: traefik
+  host: pokemon.local

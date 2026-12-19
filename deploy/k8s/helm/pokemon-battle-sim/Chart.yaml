@@ -1,0 +1,6 @@
+apiVersion: v2
+name: pokemon-battle-sim
+description: K3s demo Helm chart for Pokémon Battle Simulator (FastAPI single-replica engine + stateless React SPA)
+type: application
+version: 0.1.0
+appVersion: "1.0.0"
