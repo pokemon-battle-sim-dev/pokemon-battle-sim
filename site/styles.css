@@ -190,6 +190,43 @@ h2 {
   width: 100%;
   aspect-ratio: 16 / 9;
   object-fit: cover;
+  object-position: top;
+}
+
+.shot-span-2 {
+  grid-column: 1 / -1;
+}
+
+.shot-arena-pair {
+  display: grid;
+  grid-template-columns: minmax(0, 3.1fr) minmax(200px, 1fr);
+  gap: 16px;
+  margin-top: 16px;
+  align-items: start;
+}
+
+.shot-mobile img {
+  aspect-ratio: auto;
+  max-height: 520px;
+  object-fit: contain;
+  background: #07121c;
+}
+
+.shot-summary {
+  margin-top: 16px;
+}
+
+.shot-summary img {
+  aspect-ratio: auto;
+  max-height: 680px;
+  object-fit: contain;
+  background: #07121c;
+}
+
+@media (max-width: 760px) {
+  .shot-arena-pair {
+    grid-template-columns: 1fr;
+  }
 }
 
 .shot figcaption {
