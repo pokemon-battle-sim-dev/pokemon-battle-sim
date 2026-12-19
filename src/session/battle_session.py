@@ -414,7 +414,14 @@ class BattleSession:
         begin_recording(player, opponent, state.player_hp, state.opponent_hp)
         try:
             with rng_scope(self._rng):
-                opponent_move = choose_opponent_move(opponent, self._rng)
+                opponent_move = choose_opponent_move(
+                    opponent,
+                    self._rng,
+                    player=player,
+                    difficulty=getattr(self, "ai_difficulty", "normal"),
+                    opponent_hp=state.opponent_hp,
+                    player_hp=state.player_hp,
+                )
                 player_idx_ref = [pi]
                 opponent_idx_ref = [oi]
                 summary = execute_turn(
@@ -476,7 +483,14 @@ class BattleSession:
                 state.player_hp = result.new_hp
                 logs = list(result.logs)
 
-                opponent_move = choose_opponent_move(opponent, self._rng)
+                opponent_move = choose_opponent_move(
+                    opponent,
+                    self._rng,
+                    player=new_pokemon,
+                    difficulty=getattr(self, "ai_difficulty", "normal"),
+                    opponent_hp=state.opponent_hp,
+                    player_hp=state.player_hp,
+                )
                 player_idx_ref = [new_idx]
                 opponent_idx_ref = [oi]
                 if state.opponent_hp > 0 and state.player_hp > 0:

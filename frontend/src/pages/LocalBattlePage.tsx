@@ -8,6 +8,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { createBattleEngine } from "../battle/engine/battleEngine";
+import type { AiDifficulty } from "../battle/engine/ai";
 import type { BattleSnapshot } from "../battle/runtime/contracts";
 import type {
   BattleEvent,
@@ -272,8 +273,14 @@ export function LocalBattlePage({
   const store = useMemo(() => createLocalStore(), []);
 
   const [opponentIdx, setOpponentIdx] = useState(0);
+  const [aiDifficulty, setAiDifficulty] = useState<AiDifficulty>("normal");
   const [mode, setMode] = useState<"fast" | "normal">("normal");
   const [busy, setBusy] = useState(false);
+
+  const handleDifficultyChange = (next: AiDifficulty) => {
+    setAiDifficulty(next);
+    engine.setAiDifficulty(next);
+  };
 
   const [snapshot, setSnapshot] = useState<BattleSnapshot>(() => {
     const snap = makeInitialSnapshot(team, 0, "normal");
@@ -431,6 +438,19 @@ export function LocalBattlePage({
         <BattleEnvironment environment={{}} />
 
         <div style={{ display: "flex", alignItems: "center", gap: 8, marginLeft: "auto", flexWrap: "wrap" }}>
+          <label className="muted" style={{ fontSize: "0.78rem", display: "inline-flex", alignItems: "center", gap: 6 }}>
+            <span>AI:</span>
+            <select
+              value={aiDifficulty}
+              onChange={(e) => handleDifficultyChange(e.target.value as AiDifficulty)}
+              style={{ padding: "5px 10px", fontSize: "0.8rem" }}
+            >
+              <option value="easy">Easy</option>
+              <option value="normal">Normal</option>
+              <option value="hard">Hard</option>
+              <option value="expert">Expert</option>
+            </select>
+          </label>
           <label className="muted" style={{ fontSize: "0.78rem", display: "inline-flex", alignItems: "center", gap: 6 }}>
             <span>{t("battle.localOpponentPick")}:</span>
             <select
