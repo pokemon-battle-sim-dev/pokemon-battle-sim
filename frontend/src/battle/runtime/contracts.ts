@@ -49,6 +49,8 @@ export interface BattleSnapshot {
   events: BattleEvent[];
   /** Highest sequence already assigned (`-1` if none). */
   last_sequence: number;
+  /** Optional serialized field conditions (weather, terrain, rooms, screens). */
+  environment?: Record<string, unknown>;
 }
 
 /**

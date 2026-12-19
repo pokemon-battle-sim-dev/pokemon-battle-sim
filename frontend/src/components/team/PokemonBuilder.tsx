@@ -80,7 +80,7 @@ export function PokemonBuilder({
   );
   const [ability, setAbility] = useState<string>(initial?.ability ?? "");
   const [nature, setNature] = useState<string>(initial?.nature ?? "neutral");
-  const [randomizeIvs, setRandomizeIvs] = useState(false);
+  const [randomizeIvs, setRandomizeIvs] = useState<boolean>(!initial);
   const [customStats, setCustomStats] = useState<Record<string, number>>({});
   const [seed, setSeed] = useState<number>(() => Math.floor(Math.random() * 1e9));
   const [statsPreview, setStatsPreview] = useState<{
@@ -123,7 +123,25 @@ export function PokemonBuilder({
 
   const requestSeqRef = useRef(0);
 
-  const fetchRecommendation = async (sp: string, st: string, autoSelect: boolean) => {
+  const pickRandomIndividual = (targetProfile: typeof profile) => {
+    const abilities = targetProfile?.abilities ?? [];
+    const nextAbility = abilities.length
+      ? abilities[Math.floor(Math.random() * abilities.length)]
+      : "";
+    const presets = NATURE_OPTIONS.filter((n) => n.value !== "custom");
+    const nextNature = presets[Math.floor(Math.random() * presets.length)].value;
+    const nextSeed = Math.floor(Math.random() * 1e9);
+    if (nextAbility) setAbility(nextAbility);
+    setNature(nextNature);
+    setSeed(nextSeed);
+  };
+
+  const fetchRecommendation = async (
+    sp: string,
+    st: string,
+    autoSelect: boolean,
+    preserveAbility = false
+  ) => {
     const seq = ++requestSeqRef.current;
     try {
       const res = await api.recommendMoves(sp, st);
@@ -131,8 +149,8 @@ export function PokemonBuilder({
       setRecommended(res.moves);
       if (autoSelect) {
         setSelectedMoves(res.moves.slice(0, 4).map((m) => m.name));
-        if (res.ability) setAbility(res.ability);
-      } else if (res.ability) {
+        if (res.ability && !preserveAbility) setAbility(res.ability);
+      } else if (res.ability && !preserveAbility) {
         setAbility((prev) => prev || res.ability);
       }
     } catch (e) {
@@ -145,6 +163,12 @@ export function PokemonBuilder({
   useEffect(() => {
     if (!species) return;
     const p = catalog.pokemon[species];
+    if (!initial && p) {
+      setRandomizeIvs(true);
+      pickRandomIndividual(p);
+      void fetchRecommendation(species, "均衡型", true, true);
+      return;
+    }
     if (p && !ability) setAbility(p.abilities[0] ?? "");
     void fetchRecommendation(species, "均衡型", !initial);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -153,14 +177,12 @@ export function PokemonBuilder({
   const pickSpecies = (name: string) => {
     setSpecies(name);
     const p = catalog.pokemon[name];
-    setAbility(p.abilities[0] ?? "");
-    setNature("neutral");
-    setRandomizeIvs(false);
+    setRandomizeIvs(true);
     setCustomStats({});
-    setSeed(Math.floor(Math.random() * 1e9));
+    pickRandomIndividual(p);
     setStyle("均衡型");
     setSelectedMoves([]);
-    void fetchRecommendation(name, "均衡型", true);
+    void fetchRecommendation(name, "均衡型", true, true);
   };
 
   const changeStyle = (s: string) => {
@@ -203,13 +225,7 @@ export function PokemonBuilder({
 
   const refreshIndividual = () => {
     if (!profile) return;
-    const abilities = profile.abilities;
-    if (abilities.length) {
-      setAbility(abilities[Math.floor(Math.random() * abilities.length)]);
-    }
-    const presets = NATURE_OPTIONS.filter((n) => n.value !== "custom");
-    setNature(presets[Math.floor(Math.random() * presets.length)].value);
-    setSeed(Math.floor(Math.random() * 1e9));
+    pickRandomIndividual(profile);
     setNotice(t("builder.refreshed"));
   };
 
