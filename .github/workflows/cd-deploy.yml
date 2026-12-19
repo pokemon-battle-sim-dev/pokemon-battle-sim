@@ -1,0 +1,127 @@
+name: CD Deploy (Production Release Only)
+
+# Triggered ONLY when a formal (non-prerelease) GitHub Release is published,
+# or manually via workflow_dispatch (e.g. rollback / redeploy).
+# Never runs on pull requests, pushes to main, drafts, or pre-releases.
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag to deploy (e.g. v1.0.0)"
+        required: true
+        type: string
+
+concurrency:
+  group: cd-deploy-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Deploy formal release to production
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    # Exclude pre-releases and drafts when triggered by release event.
+    if: github.event_name == 'workflow_dispatch' || (!github.event.release.prerelease && !github.event.release.draft)
+    environment: production
+    permissions:
+      contents: read
+      packages: read
+
+    steps:
+      - name: Resolve and validate release tag
+        id: meta
+        env:
+          INPUT_TAG: ${{ inputs.tag }}
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+        run: |
+          TAG="${INPUT_TAG:-$RELEASE_TAG}"
+          if [ -z "$TAG" ]; then
+            echo "::error:: could not determine release tag"
+            exit 1
+          fi
+          # Only accept formal SemVer tags (vMAJOR.MINOR.PATCH, no prerelease suffix).
+          python3 - "$TAG" <<'PY'
+          import re, sys
+          tag = sys.argv[1]
+          if re.fullmatch(r"v(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)", tag) is None:
+              print(f"::error:: refusing to deploy non-formal tag: {tag}")
+              sys.exit(1)
+          PY
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "image=ghcr.io/${GITHUB_REPOSITORY}:${TAG}" >> "$GITHUB_OUTPUT"
+          echo "Deployment target: ghcr.io/${GITHUB_REPOSITORY}:${TAG}"
+
+      - name: Check deployment configuration
+        id: cfg
+        env:
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+        run: |
+          if [ -n "$DEPLOY_HOST" ] && [ -n "$DEPLOY_USER" ] && [ -n "$DEPLOY_SSH_KEY" ]; then
+            echo "configured=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+            echo "::notice:: Production SSH secrets (DEPLOY_HOST, DEPLOY_USER, DEPLOY_SSH_KEY) are not configured yet; running dry-run verification only."
+          fi
+
+      - name: Verify release image exists in GHCR
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          IMAGE: ${{ steps.meta.outputs.image }}
+        run: |
+          echo "$GHCR_TOKEN" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+          if docker manifest inspect "$IMAGE" >/dev/null 2>&1; then
+            echo "Verified image manifest exists: $IMAGE"
+          else
+            echo "::notice:: Image $IMAGE is not yet present in GHCR (Publish Monolith Release may still be running)."
+            if [ "${{ steps.cfg.outputs.configured }}" = "true" ]; then
+              echo "::error:: Cannot deploy missing image $IMAGE"
+              exit 1
+            fi
+          fi
+
+      - name: Deploy monolith container over SSH
+        if: steps.cfg.outputs.configured == 'true'
+        env:
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+          DEPLOY_PORT: ${{ secrets.DEPLOY_PORT }}
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          IMAGE: ${{ steps.meta.outputs.image }}
+          CONTAINER_NAME: pokemon-battle-sim
+          HTTP_PORT: ${{ vars.PRODUCTION_HTTP_PORT }}
+        run: |
+          set -euo pipefail
+          SSH_PORT="${DEPLOY_PORT:-22}"
+          HOST_PORT="${HTTP_PORT:-80}"
+
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/id_deploy
+          chmod 600 ~/.ssh/id_deploy
+          ssh-keyscan -p "$SSH_PORT" "$DEPLOY_HOST" >> ~/.ssh/known_hosts 2>/dev/null
+
+          ssh -i ~/.ssh/id_deploy -p "$SSH_PORT" "${DEPLOY_USER}@${DEPLOY_HOST}" \
+            "IMAGE='${IMAGE}' CONTAINER_NAME='${CONTAINER_NAME}' HOST_PORT='${HOST_PORT}' bash -s" <<'REMOTE'
+          set -euo pipefail
+          docker pull "$IMAGE"
+          docker rm -f "$CONTAINER_NAME" >/dev/null 2>&1 || true
+          docker run -d \
+            --name "$CONTAINER_NAME" \
+            --restart always \
+            -p "${HOST_PORT}:80" \
+            "$IMAGE"
+
+          # Post-deploy health check
+          deadline=$(( $(date +%s) + 180 ))
+          until curl -fsS "http://127.0.0.1:${HOST_PORT}/" >/dev/null 2>&1; do
+            if [ "$(date +%s)" -ge "$deadline" ]; then
+              docker logs "$CONTAINER_NAME" >&2 || true
+              exit 1
+            fi
+            sleep 5
+          done
+          echo "Production deploy healthy on port ${HOST_PORT}: ${IMAGE}"
+          REMOTE

@@ -6,6 +6,10 @@ on:
   pull_request:
     branches: [main]
 
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   backend:
     name: Backend (Python 3.12 + pytest)
@@ -45,6 +49,6 @@ jobs:
         working-directory: frontend
         run: npm run build
 
-      - name: Run frontend tests
+      - name: Run Vitest unit tests
         working-directory: frontend
         run: npm test
