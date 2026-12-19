@@ -1,13 +1,16 @@
-// Lightweight Service Worker for offline-ready app shell & static artwork.
+// Service Worker for full offline-first app shell, static catalog, and artwork.
 //
 // Strategy:
-// - /api/ requests are always network-only (never serve stale battle state).
-// - Immutable artwork (/pokemon_webp/, /pokemon_thumbnails/, /pokemon_sprites/,
-//   /assets/) uses cache-first so sprites and Vite bundles load instantly offline.
+// - /api/ requests are strictly network-only (never serve stale online battle state).
+// - Static catalog (/data/), Vite bundles (/assets/), and all Pokémon artwork
+//   (/pokemon_webp/, /pokemon_thumbnails/, /pokemon_sprites/, /pokemon/) use
+//   cache-first so disconnecting only affects online battles.
 // - Navigation requests (index.html) use network-first with cached shell fallback.
 
-const CACHE_NAME = "pbs-offline-v1";
-const IMMUTABLE_PREFIXES = [
+const CACHE_NAME = "pbs-offline-v2";
+const PRECACHE_URLS = ["/", "/index.html", "/data/catalog.json"];
+const CACHE_FIRST_PREFIXES = [
+  "/data/",
   "/assets/",
   "/pokemon_webp/",
   "/pokemon_thumbnails/",
@@ -17,16 +20,22 @@ const IMMUTABLE_PREFIXES = [
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(["/", "/index.html"]).catch(() => undefined))
+    caches
+      .open(CACHE_NAME)
+      .then((cache) =>
+        Promise.allSettled(PRECACHE_URLS.map((url) => cache.add(url)))
+      )
   );
   self.skipWaiting();
 });
 
 self.addEventListener("activate", (event) => {
   event.waitUntil(
-    caches.keys().then((keys) =>
-      Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))
-    )
+    caches
+      .keys()
+      .then((keys) =>
+        Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))
+      )
   );
   self.clients.claim();
 });
@@ -38,13 +47,15 @@ self.addEventListener("fetch", (event) => {
   if (url.origin !== self.location.origin) return;
   if (url.pathname.startsWith("/api/")) return;
 
-  if (IMMUTABLE_PREFIXES.some((prefix) => url.pathname.startsWith(prefix))) {
+  if (CACHE_FIRST_PREFIXES.some((prefix) => url.pathname.startsWith(prefix))) {
     event.respondWith(
       caches.open(CACHE_NAME).then(async (cache) => {
         const cached = await cache.match(req);
         if (cached) return cached;
         const resp = await fetch(req);
-        if (resp.ok) cache.put(req, resp.clone());
+        if (resp.ok) {
+          cache.put(req, resp.clone());
+        }
         return resp;
       })
     );

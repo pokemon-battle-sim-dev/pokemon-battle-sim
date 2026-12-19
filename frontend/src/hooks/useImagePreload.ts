@@ -1,11 +1,12 @@
-// Preload the local Pokémon artwork into the browser cache once the Pokédex
-// catalog is ready. This is what makes the landing screen's "cache" claim
-// honest: after bootstrap, every sprite is already in the browser cache (with
-// the nginx immutable Cache-Control header), so browsing the Pokédex / team
-// builder / battle feels instant even behind Cloudflare Tunnel.
+// Preload and persistently cache ALL local Pokémon visual assets once when the
+// catalog is available: thumbnails, Gen-5 battle sprites (front + back), and
+// full WebP artwork. Disconnecting later never breaks Pokédex cards, team
+// builder portraits, or local battle sprites.
 import { useEffect, useRef, useState } from "react";
 import type { PokedexCatalog } from "../types";
-import { getPokemonImage } from "../utils/pokemonAssets";
+import { getPokemonImage, getPokemonSprite } from "../utils/pokemonAssets";
+
+const ASSET_CACHE_NAME = "pbs-offline-v2";
 
 export interface ImagePreloadState {
   total: number;
@@ -13,8 +14,7 @@ export interface ImagePreloadState {
   done: boolean;
 }
 
-/** Load a single image URL, resolving regardless of success/failure. */
-function loadImage(src: string): Promise<void> {
+function loadImageTag(src: string): Promise<void> {
   return new Promise((resolve) => {
     const img = new Image();
     img.onload = () => resolve();
@@ -23,17 +23,34 @@ function loadImage(src: string): Promise<void> {
   });
 }
 
-/** Load a list of URLs with bounded concurrency, reporting progress. */
+async function warmUrl(src: string, cache: Cache | null): Promise<void> {
+  if (cache) {
+    try {
+      const hit = await cache.match(src);
+      if (hit) return;
+      const resp = await fetch(src);
+      if (resp.ok) {
+        await cache.put(src, resp);
+        return;
+      }
+    } catch {
+      // Fall back to standard image tag warmup.
+    }
+  }
+  await loadImageTag(src);
+}
+
 async function loadBatch(
   urls: string[],
   concurrency: number,
+  cache: Cache | null,
   onProgress: () => void
 ): Promise<void> {
   let cursor = 0;
   const worker = async () => {
     while (cursor < urls.length) {
       const url = urls[cursor++];
-      await loadImage(url);
+      await warmUrl(url, cache);
       onProgress();
     }
   };
@@ -42,11 +59,6 @@ async function loadBatch(
   );
 }
 
-/**
- * Preload every Pokémon image (thumbnails first, then full artwork) once the
- * catalog is available. Thumbnails finish almost instantly so the UI is usable
- * right away; full artwork keeps loading in the background without blocking.
- */
 export function useImagePreload(catalog: PokedexCatalog | null): ImagePreloadState {
   const [state, setState] = useState<ImagePreloadState>({ total: 0, loaded: 0, done: false });
   const started = useRef(false);
@@ -57,8 +69,10 @@ export function useImagePreload(catalog: PokedexCatalog | null): ImagePreloadSta
 
     const names = catalog.names;
     const thumbs = names.map((n) => getPokemonImage(n, "thumb"));
+    const frontSprites = names.map((n) => getPokemonSprite(n, "front"));
+    const backSprites = names.map((n) => getPokemonSprite(n, "back"));
     const fulls = names.map((n) => getPokemonImage(n, "full"));
-    const total = thumbs.length + fulls.length;
+    const total = thumbs.length + frontSprites.length + backSprites.length + fulls.length;
 
     setState({ total, loaded: 0, done: false });
     let loaded = 0;
@@ -68,8 +82,18 @@ export function useImagePreload(catalog: PokedexCatalog | null): ImagePreloadSta
     };
 
     void (async () => {
-      await loadBatch(thumbs, 8, onProgress);
-      await loadBatch(fulls, 4, onProgress);
+      let cache: Cache | null = null;
+      if (typeof caches !== "undefined") {
+        try {
+          cache = await caches.open(ASSET_CACHE_NAME);
+        } catch {
+          cache = null;
+        }
+      }
+      await loadBatch(thumbs, 10, cache, onProgress);
+      await loadBatch(frontSprites, 10, cache, onProgress);
+      await loadBatch(backSprites, 10, cache, onProgress);
+      await loadBatch(fulls, 6, cache, onProgress);
     })();
   }, [catalog]);
 

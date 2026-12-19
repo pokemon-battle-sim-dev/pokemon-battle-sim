@@ -1,6 +1,11 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { useTranslation } from "react-i18next";
 import { api } from "../../api/client";
+import {
+  offlineBuildPokemon,
+  offlineRecommendMoves,
+  offlineStatsPreview,
+} from "../../utils/offlineBuilder";
 import type { BuiltPokemon, PokedexCatalog, RecommendedMove } from "../../types";
 import {
   titleCase,
@@ -153,9 +158,15 @@ export function PokemonBuilder({
       } else if (res.ability && !preserveAbility) {
         setAbility((prev) => prev || res.ability);
       }
-    } catch (e) {
-      if (seq === requestSeqRef.current) {
-        setError(e instanceof Error ? e.message : String(e));
+    } catch {
+      if (seq !== requestSeqRef.current) return;
+      const res = offlineRecommendMoves(catalog, sp, st);
+      setRecommended(res.moves);
+      if (autoSelect) {
+        setSelectedMoves(res.moves.slice(0, 4).map((m) => m.name));
+        if (res.ability && !preserveAbility) setAbility(res.ability);
+      } else if (res.ability && !preserveAbility) {
+        setAbility((prev) => prev || res.ability);
       }
     }
   };
@@ -215,8 +226,18 @@ export function PokemonBuilder({
       .then((res) => {
         if (!cancelled) setStatsPreview(res);
       })
-      .catch((e) => {
-        if (!cancelled) setError(e instanceof Error ? e.message : String(e));
+      .catch(() => {
+        if (!cancelled) {
+          setStatsPreview(
+            offlineStatsPreview(catalog, {
+              name: species,
+              nature,
+              randomize_ivs: nature !== "custom" && randomizeIvs,
+              custom_stats: nature === "custom" ? customStats : null,
+              seed: nature !== "custom" ? seed : null,
+            })
+          );
+        }
       });
     return () => {
       cancelled = true;
@@ -285,7 +306,7 @@ export function PokemonBuilder({
           override[key] = statsPreview.stats[normKey] ?? 0;
         }
       }
-      const pokemon = await api.buildPokemon({
+      const reqBody = {
         name: species,
         level,
         nature,
@@ -294,7 +315,13 @@ export function PokemonBuilder({
         moves: selectedMoves.length ? selectedMoves : undefined,
         randomize_ivs: !isCustom && randomizeIvs,
         stats_override: override,
-      });
+      };
+      let pokemon: BuiltPokemon;
+      try {
+        pokemon = await api.buildPokemon(reqBody);
+      } catch {
+        pokemon = offlineBuildPokemon(catalog, reqBody);
+      }
       onBuilt(pokemon);
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));

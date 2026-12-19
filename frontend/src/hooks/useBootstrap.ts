@@ -27,17 +27,9 @@ export interface BootstrapError {
   detail: string;
 }
 
+const STATIC_CATALOG_URL = "/data/catalog.json";
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-/**
- * Classify an exception thrown while talking to the backend.
- *
- * - A network ``TypeError`` (connection refused / DNS) or a non-JSON 5xx from the
- *   Vite proxy means the FastAPI backend is not reachable (this is the common
- *   "Internal Server Error" symptom when the proxy target port has no listener).
- * - ``ApiError`` with our own ``INTERNAL_ERROR`` code means the backend answered
- *   but raised internally.
- */
 function classifyError(e: unknown): BootstrapError {
   const t = i18n.t.bind(i18n);
   if (e instanceof ApiError) {
@@ -55,8 +47,6 @@ function classifyError(e: unknown): BootstrapError {
         detail: e.message,
       };
     }
-    // A non-JSON 5xx (e.g. the Vite proxy responding "Internal Server Error"
-    // when its target port has no listener) reads as a bare status code.
     if (e.code === "ERROR" && e.status >= 500) {
       return {
         kind: "backend_unreachable",
@@ -107,16 +97,39 @@ function classifyCacheFailure(st: CacheStatus): BootstrapError {
   };
 }
 
+async function fetchStaticCatalog(): Promise<PokedexCatalog | null> {
+  try {
+    const res = await fetch(STATIC_CATALOG_URL, { cache: "force-cache" });
+    if (!res.ok) return null;
+    const data = (await res.json()) as PokedexCatalog;
+    return data?.names?.length ? data : null;
+  } catch {
+    return null;
+  }
+}
+
 /**
- * Single bootstrap flow for the whole app: initialize the Pokédex cache once,
- * poll its real backend-reported progress, then fetch the ready catalog.
+ * Single offline-first bootstrap flow for the whole app:
+ *   1. Hydrate from IndexedDB immediately (0ms repeat visits).
+ *   2. Otherwise load the bundled static `/data/catalog.json` snapshot once and
+ *      persist it to IndexedDB so Pokédex, artwork, builder, and local battle
+ *      all work immediately without FastAPI or internet access.
+ *   3. Silently probe the FastAPI backend in the background so online battles
+ *      know live connectivity (`backendOnline`) without blocking offline UX.
  */
 export function useBootstrap() {
   const store = useMemo(() => createLocalStore(), []);
   const [catalog, setCatalog] = useState<PokedexCatalog | null>(null);
+  const [backendOnline, setBackendOnline] = useState<boolean>(false);
   const [status, setStatus] = useState<CacheStatus>({
-    status: "NOT_STARTED", step: 0, total_steps: 3, progress: 0,
-    message: "", completed: false, error: null, error_code: null,
+    status: "NOT_STARTED",
+    step: 0,
+    total_steps: 3,
+    progress: 0,
+    message: "",
+    completed: false,
+    error: null,
+    error_code: null,
   });
   const [error, setError] = useState<BootstrapError | null>(null);
   const running = useRef(false);
@@ -125,44 +138,84 @@ export function useBootstrap() {
     if (running.current) return;
     running.current = true;
     setError(null);
-    // Hydrate cached Pokédex catalog immediately so offline-capable views
-    // are available on first load before any backend round-trip completes.
-    let hasCached = false;
+
+    let hasCatalog = false;
     try {
       const cached = await store.loadCatalog();
-      if (cached) {
-        hasCached = true;
+      if (cached?.names?.length) {
+        hasCatalog = true;
         setCatalog((prev) => prev ?? cached);
-        setStatus((prev) => ({
-          ...prev,
+        setStatus({
           status: "READY",
+          step: 3,
+          total_steps: 3,
           progress: 100,
+          message: "Loaded from local cache",
           completed: true,
-        }));
+          error: null,
+          error_code: null,
+        });
       }
     } catch {
-      // IndexedDB unavailable: continue with network bootstrap.
+      // IndexedDB unavailable: fall back to bundled static catalog.
     }
+
+    if (!hasCatalog) {
+      setStatus((prev) => ({
+        ...prev,
+        status: "INITIALIZING",
+        step: 1,
+        progress: 40,
+        message: "Loading offline Pokédex bundle…",
+      }));
+      const staticCat = await fetchStaticCatalog();
+      if (staticCat) {
+        hasCatalog = true;
+        setCatalog(staticCat);
+        setStatus({
+          status: "READY",
+          step: 3,
+          total_steps: 3,
+          progress: 100,
+          message: "Offline Pokédex ready",
+          completed: true,
+          error: null,
+          error_code: null,
+        });
+        void store.saveCatalog(staticCat).catch(() => undefined);
+      }
+    }
+
+    // Background sync with FastAPI: updates backendOnline flag and refreshes
+    // the catalog silently when online. Never blocks offline-capable pages.
+    if (typeof navigator !== "undefined" && navigator.onLine === false) {
+      setBackendOnline(false);
+      running.current = false;
+      return;
+    }
+
     try {
       await api.initializeCache();
-      // Poll the real status until READY / FAILED.
+      setBackendOnline(true);
       for (;;) {
         const st = await api.cacheStatus();
-        setStatus(st);
+        if (!hasCatalog) setStatus(st);
         if (st.status === "READY") {
           const cat = await api.getPokedex();
           setCatalog(cat);
+          setStatus(st);
           void store.saveCatalog(cat).catch(() => undefined);
           break;
         }
         if (st.status === "FAILED") {
-          if (!hasCached) setError(classifyCacheFailure(st));
+          if (!hasCatalog) setError(classifyCacheFailure(st));
           break;
         }
         await sleep(500);
       }
     } catch (e) {
-      if (!hasCached) setError(classifyError(e));
+      setBackendOnline(false);
+      if (!hasCatalog) setError(classifyError(e));
     } finally {
       running.current = false;
     }
@@ -172,5 +225,16 @@ export function useBootstrap() {
     void initialize();
   }, [initialize]);
 
-  return { catalog, status, error, retry: initialize };
+  useEffect(() => {
+    const onOffline = () => setBackendOnline(false);
+    const onOnline = () => void initialize();
+    window.addEventListener("offline", onOffline);
+    window.addEventListener("online", onOnline);
+    return () => {
+      window.removeEventListener("offline", onOffline);
+      window.removeEventListener("online", onOnline);
+    };
+  }, [initialize]);
+
+  return { catalog, backendOnline, status, error, retry: initialize };
 }

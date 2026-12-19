@@ -258,6 +258,9 @@ const en = {
     starterBuiltScored: "Added {{added}} Pokémon via random build (team score {{score}})",
     localBattle: "Start Local Battle",
     onlineBattle: "Online Battle",
+    offlineTag: "Offline",
+    onlineOfflineHint: "Online Battle requires the backend server; Pokédex, artwork, and Local Battle stay fully available offline.",
+    aiDifficulty: "AI Difficulty",
     clearTeam: "Clear",
   },
 
