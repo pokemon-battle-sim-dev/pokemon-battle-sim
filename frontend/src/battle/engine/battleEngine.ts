@@ -300,9 +300,13 @@ function chooseAiSwitch(aiSide: SideState, foe: Combatant): number | null {
 export function createBattleEngine(
   seed = 1,
   initialDifficulty: AiDifficulty = "normal"
-): BattleEngine & { setAiDifficulty(d: AiDifficulty): void } {
+): BattleEngine & {
+  setAiDifficulty(d: AiDifficulty): void;
+  setOpponentMovePicker(fn: ((snapshot: BattleSnapshot) => number | null) | null): void;
+} {
   let state: EngineState | null = null;
   let aiDifficulty: AiDifficulty = initialDifficulty;
+  let opponentMovePicker: ((snapshot: BattleSnapshot) => number | null) | null = null;
   const rng: Rng = createRng(seed);
 
   const snapshotToEngineState = (snap: BattleSnapshot): EngineState => {
@@ -1133,14 +1137,35 @@ export function createBattleEngine(
         : (pActive.moves[command.moveIndex] && (pActive.moves[command.moveIndex].currentPp ?? pActive.moves[command.moveIndex].pp ?? 1) > 0)
           ? pActive.moves[command.moveIndex]
           : usablePlayer[0];
-    const opponentMove = pickAiMove(
-      oActive,
-      pActive,
-      st.field,
-      st.player.hazards,
-      aiDifficulty,
-      rng
-    );
+    const pickOpponent = (): EngineMove => {
+      if (aiDifficulty === "mcts" && opponentMovePicker) {
+        const chosenIdx = opponentMovePicker({
+          battle_id: st.battleId,
+          status: st.status,
+          mode: st.mode,
+          turn_count: st.turnCount,
+          winner: st.winner,
+          player_idx: st.player.activeIdx,
+          opponent_idx: st.opponent.activeIdx,
+          player_team: st.player.party.map(combatantToEntry),
+          opponent_team: st.opponent.party.map(combatantToEntry),
+          events: [],
+          last_sequence: st.nextSequence - 1,
+        });
+        if (chosenIdx !== null && oActive.moves[chosenIdx] && (oActive.moves[chosenIdx].currentPp ?? oActive.moves[chosenIdx].pp ?? 1) > 0) {
+          return oActive.moves[chosenIdx];
+        }
+      }
+      return pickAiMove(
+        oActive,
+        pActive,
+        st.field,
+        st.player.hazards,
+        aiDifficulty === "mcts" ? "expert" : aiDifficulty,
+        rng
+      );
+    };
+    const opponentMove = pickOpponent();
 
     const pPri = effectiveMovePriority(playerMove, pActive.pokemon, st.field);
     const oPri = effectiveMovePriority(opponentMove, oActive.pokemon, st.field);
@@ -1200,6 +1225,9 @@ export function createBattleEngine(
     },
     setAiDifficulty(d: AiDifficulty): void {
       aiDifficulty = d;
+    },
+    setOpponentMovePicker(fn: ((snapshot: BattleSnapshot) => number | null) | null): void {
+      opponentMovePicker = fn;
     },
   };
 }

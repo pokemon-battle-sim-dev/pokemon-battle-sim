@@ -21,7 +21,7 @@ import {
 import type { Rng } from "./rng";
 import { typeEffectiveness } from "./typeChart";
 
-export type AiDifficulty = "easy" | "normal" | "hard" | "expert";
+export type AiDifficulty = "easy" | "normal" | "hard" | "expert" | "mcts";
 
 export interface AiCombatantView {
   pokemon: EnginePokemon;
