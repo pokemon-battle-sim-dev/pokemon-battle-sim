@@ -7,7 +7,7 @@
 [![GitHub Pages](https://github.com/pokemon-battle-sim-dev/pokemon-battle-sim/actions/workflows/pages.yml/badge.svg)](https://pokemon-battle-sim-dev.github.io/pokemon-battle-sim/)
 [![License](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](./LICENSE)
 
-The project reproduces Generation 1–5+ turn-based battle mechanics — speed-based turn order, the Generation 5+ damage formula, an 18-type effectiveness chart, status conditions, stat-stage changes, Protect variants, entry hazards, Transform, and weather/terrain/field effects — rather than a simplified approximation. It is built and maintained as an independent open-source project by **Yichen Wu**.
+The project **began as a two-week course project** and has been continuously engineered into an independent full-stack battle simulation platform — reproducing Generation 1–5+ turn-based mechanics (speed-based turn order, the Generation 5+ damage formula, an 18-type effectiveness chart, status conditions, stat-stage changes, Protect variants, entry hazards, Transform, and weather/terrain/field effects) rather than a simplified approximation. It is built and maintained by **Yichen Wu**.
 
 | | |
 |---|---|
@@ -23,9 +23,18 @@ The project reproduces Generation 1–5+ turn-based battle mechanics — speed-b
 |---|---|
 | **Core Engine** | 7 decoupled acyclic Python modules (`battle_constants`, `battle_transform`, `battle_helpers`, `battle_switching`, `battle_status_moves`, `battle_end_of_turn`, `battle`); 937 cataloged moves; non-item single-battle mechanics covered |
 | **Browser-First Runtime** | Pure TS local battle engine inspired by `@pkmn/sim`, seeded PRNG, IndexedDB catalog cache, and Service Worker offline shell |
-| **Tactical AI** | 4 difficulty tiers (`easy` / `normal` / `hard` / `expert`) mirrored across Python and TypeScript |
-| **UX & Engineering** | Drag-and-drop Player & Opponent team builders, live coverage scoring, duplicate-in-team editing, viewport-locked zero-scroll battle arena |
-| **Quality & DevOps** | Automated pytest (`635+` passing) + Vitest (`97+` passing) + `cd-verify` runtime proxy smoke test + release-only `cd-deploy.yml` + K3s/Helm reference charts |
+| **Tactical AI & Coach** | 5 difficulty tiers (`easy` / `normal` / `hard` / `expert` / `mcts`) mirrored across Python and TypeScript, plus a Decoupled-UCB1 MCTS Coach Mode displaying real-time win rates and per-move deltas |
+| **UX & Engineering** | Drag-and-drop Player & Opponent team builders, live coverage scoring, duplicate-in-team editing, modern type-accented cards, and a viewport-locked zero-scroll battle arena |
+| **Quality & DevOps** | Automated pytest (`635+` passing) + Vitest (`100` passing) + `cd-verify` runtime proxy smoke test + release-only `cd-deploy.yml` + K3s/Helm reference charts |
+
+### Origin & Evolution
+
+| Stage | Milestone |
+|---|---|
+| **Weeks 1–2 (Course Project)** | Single-repo Python + Streamlit prototype wired to a local PokéAPI Docker stack |
+| **Full-Stack Refactor** | Extracted pure engine + session layer → FastAPI OpenAPI backend → React + TypeScript SPA with `BattleEvent` playback |
+| **Engine & Local Runtime** | Decoupled 3,153-line `battle.py` into 7 acyclic modules; completed non-item single-battle move mechanics; built offline-ready browser runtime with IndexedDB + Service Worker |
+| **AI, UX & Cloud-Native** | Added 5-tier AI + MCTS Coach Mode, customizable opponent squads, zero-scroll arena, automated `cd-verify` CI/CD, GitHub Pages showcase, and K3s/Helm demo manifests |
 
 ---
 

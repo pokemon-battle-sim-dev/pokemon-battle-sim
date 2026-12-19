@@ -6,6 +6,7 @@ import "./theme";
 import App from "./App";
 import "./styles/global.css";
 import "./styles/themes.css";
+import "./styles/polish.css";
 
 ReactDOM.createRoot(document.getElementById("root")!).render(
   <React.StrictMode>
