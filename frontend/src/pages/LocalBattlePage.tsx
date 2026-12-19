@@ -138,11 +138,20 @@ function makeTeamEntry(preset: LocalPreset): TeamEntryInput {
 
 function makeInitialSnapshot(
   playerTeam: TeamEntryInput[],
-  opponentPreset: LocalPreset,
+  opponentPresetIdx: number,
   mode: "fast" | "normal"
 ): BattleSnapshot {
-  const player = playerTeam[0] ?? makeTeamEntry(DEFAULT_PLAYER);
-  const opponent = makeTeamEntry(opponentPreset);
+  const playerEntries =
+    playerTeam.length > 0
+      ? playerTeam
+      : [
+          makeTeamEntry(DEFAULT_PLAYER),
+          makeTeamEntry(OPPONENT_PRESETS[2]),
+          makeTeamEntry(OPPONENT_PRESETS[1]),
+        ];
+  const oppOrder = [0, 1, 2].map(
+    (offset) => OPPONENT_PRESETS[(opponentPresetIdx + offset) % OPPONENT_PRESETS.length]
+  );
   return {
     battle_id: `local-${crypto.randomUUID()}`,
     status: "waiting_for_action",
@@ -151,15 +160,16 @@ function makeInitialSnapshot(
     winner: null,
     player_idx: 0,
     opponent_idx: 0,
-    player_team: [player],
-    opponent_team: [opponent],
+    player_team: playerEntries,
+    opponent_team: oppOrder.map(makeTeamEntry),
     events: [],
     last_sequence: -1,
   };
 }
 
-function toMemberInfo(entry: TeamEntryInput, currentHp: number): TeamMemberInfo {
+function toMemberInfo(entry: TeamEntryInput, override?: Partial<TeamMemberInfo>): TeamMemberInfo {
   const p = entry.pokemon;
+  const currentHp = override?.current_hp ?? p.current_hp ?? p.max_hp;
   const moves: MoveInfo[] = (p.moves ?? []).map((m) => ({
     name: m.name,
     current_pp: m.current_pp ?? m.pp ?? 15,
@@ -175,33 +185,56 @@ function toMemberInfo(entry: TeamEntryInput, currentHp: number): TeamMemberInfo 
     ailment_chance: null,
     stat_changes: m.stat_changes ?? {},
   }));
+  const transformedInto = override?.transformed_into ?? (p as unknown as { transformed_into?: string | null }).transformed_into ?? null;
   return {
     id: entry.id,
     name: p.name,
-    species: p.name,
-    transformed_into: null,
+    species: override?.species ?? transformedInto ?? p.name,
+    transformed_into: transformedInto,
     level: p.level ?? 50,
     ability: p.ability ?? "none",
     current_hp: currentHp,
     max_hp: p.max_hp,
     fainted: currentHp <= 0,
-    status: p.status ?? null,
+    status: override?.status ?? p.status ?? null,
     types: p.types ?? ["normal"],
-    stat_stages: {},
-    substitute_hp: 0,
-    volatile_statuses: {},
+    stat_stages: override?.stat_stages ?? (p as unknown as { stat_stages?: Record<string, number> }).stat_stages ?? {},
+    substitute_hp: override?.substitute_hp ?? (p as unknown as { substitute_hp?: number }).substitute_hp ?? 0,
+    volatile_statuses: override?.volatile_statuses ?? (p as unknown as { volatile_statuses?: Record<string, number> }).volatile_statuses ?? {},
     moves,
   };
 }
 
 function buildStateResponse(snapshot: BattleSnapshot, mode: "fast" | "normal"): BattleStateResponse {
   const last = snapshot.events[snapshot.events.length - 1];
-  const pEntry = snapshot.player_team[0];
-  const oEntry = snapshot.opponent_team[0];
-  const playerHp = last?.hp_player ?? pEntry.pokemon.max_hp;
-  const opponentHp = last?.hp_opponent ?? oEntry.pokemon.max_hp;
-  const playerActive = toMemberInfo(pEntry, playerHp);
-  const opponentActive = toMemberInfo(oEntry, opponentHp);
+  const playerTeam = snapshot.player_team.map((entry, idx) =>
+    idx === snapshot.player_idx
+      ? toMemberInfo(entry, {
+          current_hp: last?.hp_player ?? entry.pokemon.current_hp ?? entry.pokemon.max_hp,
+          species: last?.species_player ?? undefined,
+          status: last?.status_player ?? entry.pokemon.status ?? null,
+          stat_stages: last?.stat_player ?? undefined,
+          volatile_statuses: last?.volatile_status_player ?? undefined,
+          substitute_hp: last?.substitute_hp_player ?? undefined,
+        })
+      : toMemberInfo(entry)
+  );
+  const opponentTeam = snapshot.opponent_team.map((entry, idx) =>
+    idx === snapshot.opponent_idx
+      ? toMemberInfo(entry, {
+          current_hp: last?.hp_opponent ?? entry.pokemon.current_hp ?? entry.pokemon.max_hp,
+          species: last?.species_opponent ?? undefined,
+          status: last?.status_opponent ?? entry.pokemon.status ?? null,
+          stat_stages: last?.stat_opponent ?? undefined,
+          volatile_statuses: last?.volatile_status_opponent ?? undefined,
+          substitute_hp: last?.substitute_hp_opponent ?? undefined,
+        })
+      : toMemberInfo(entry)
+  );
+  const playerActive = playerTeam[snapshot.player_idx] ?? playerTeam[0];
+  const opponentActive = opponentTeam[snapshot.opponent_idx] ?? opponentTeam[0];
+  const needsSwitch = snapshot.status === "waiting_for_switch";
+  const hasAliveReserve = playerTeam.some((m, i) => i !== snapshot.player_idx && !m.fainted);
 
   return {
     battle_id: snapshot.battle_id,
@@ -209,18 +242,18 @@ function buildStateResponse(snapshot: BattleSnapshot, mode: "fast" | "normal"): 
     mode,
     turn_count: snapshot.turn_count,
     winner: snapshot.winner,
-    player_idx: 0,
-    opponent_idx: 0,
-    needs_switch: false,
+    player_idx: snapshot.player_idx,
+    opponent_idx: snapshot.opponent_idx,
+    needs_switch: needsSwitch,
     available_actions: {
-      move: !snapshot.winner,
-      switch: false,
-      needs_switch: false,
+      move: !snapshot.winner && !needsSwitch,
+      switch: !snapshot.winner && hasAliveReserve,
+      needs_switch: needsSwitch,
       finished: Boolean(snapshot.winner),
     },
     environment: {},
-    player_team: [playerActive],
-    opponent_team: [opponentActive],
+    player_team: playerTeam,
+    opponent_team: opponentTeam,
     player_active: playerActive,
     opponent_active: opponentActive,
   };
@@ -243,7 +276,7 @@ export function LocalBattlePage({
   const [busy, setBusy] = useState(false);
 
   const [snapshot, setSnapshot] = useState<BattleSnapshot>(() => {
-    const snap = makeInitialSnapshot(team, OPPONENT_PRESETS[0], "normal");
+    const snap = makeInitialSnapshot(team, 0, "normal");
     engine.load(snap);
     return snap;
   });
@@ -319,7 +352,7 @@ export function LocalBattlePage({
   }, [snapshot.winner, snapshot, store]);
 
   const act = (moveIndex: number) => {
-    if (busy || snapshot.winner) return;
+    if (busy || snapshot.winner || snapshot.status === "waiting_for_switch") return;
     const prevCount = snapshot.events.length;
     const base = initialPresentation(state);
     const allEvents: BattleEvent[] = engine.execute({ kind: "move", moveIndex });
@@ -337,11 +370,31 @@ export function LocalBattlePage({
     }
   };
 
+  const switchTo = (targetIndex: number) => {
+    if (busy || snapshot.winner) return;
+    const prevCount = snapshot.events.length;
+    const base = initialPresentation(state);
+    const allEvents: BattleEvent[] = engine.execute({ kind: "switch", targetIndex });
+    const turnEvents = allEvents.slice(prevCount);
+    if (turnEvents.length === 0) return;
+    const nextSnap = engine.snapshot();
+    setSnapshot(nextSnap);
+
+    if (mode === "normal") {
+      setBusy(true);
+      beginTurn(turnEvents, "normal", base, () => {
+        setBusy(false);
+      });
+    } else {
+      beginTurn(turnEvents, "fast", base);
+    }
+  };
+
   const resetWithOpponent = (nextOppIdx: number) => {
     resetPlayback();
     setBusy(false);
     setOpponentIdx(nextOppIdx);
-    const snap = makeInitialSnapshot(team, OPPONENT_PRESETS[nextOppIdx], mode);
+    const snap = makeInitialSnapshot(team, nextOppIdx, mode);
     engine.load(snap);
     setSnapshot(snap);
   };
@@ -412,7 +465,7 @@ export function LocalBattlePage({
 
       <TurnInfo
         turnCount={snapshot.turn_count}
-        needsSwitch={false}
+        needsSwitch={!playing && state.needs_switch}
         winner={playing ? null : snapshot.winner}
         onPlayAgain={() => resetWithOpponent(opponentIdx)}
         onReturn={onExit}
@@ -425,9 +478,9 @@ export function LocalBattlePage({
               state={state}
               busy={busy}
               typeChart={typeChart}
-              canSwitch={false}
+              canSwitch={state.available_actions.switch}
               onMove={act}
-              onSwitch={() => {}}
+              onSwitch={switchTo}
             />
           )}
         </div>
