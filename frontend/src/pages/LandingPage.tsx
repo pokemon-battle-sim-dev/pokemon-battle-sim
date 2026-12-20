@@ -70,11 +70,11 @@ export function LandingPage({
   const isZh = i18n.language.startsWith("zh");
   const loading = !error && !catalog && (status.status === "NOT_STARTED" || status.status === "INITIALIZING");
 
-  const pokemonCount = catalog ? catalog.names.length : 151;
+  const pokemonCount = catalog ? catalog.names.length : 1025;
   const moveCount = catalog ? Object.keys(catalog.moves).length : 937;
   const spriteCount = imagePreload.total > 0
     ? (imagePreload.done ? imagePreload.total : imagePreload.loaded)
-    : 604;
+    : 4100;
 
   const [previewIdx, setPreviewIdx] = useState(0);
   const [preview, setPreview] = useState<MatchupPreview>(FEATURED_MATCHUPS[0]);

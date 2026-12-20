@@ -57,4 +57,7 @@ pokemon-battle-sim-stable.tar
 # Local code-metrics tooling (scc binary, not committed)
 .tools/
 
+# Local build/asset caches (scripts/sync_pokemon_assets.py raw download cache, logs)
+.cache/
+
 

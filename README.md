@@ -51,7 +51,7 @@ All screenshots are captured directly from the live React + TypeScript client ru
 
 ### Team Builder (Pre-Battle AI Picker) & Interactive Pokédex
 
-| Team Builder & Defensive Coverage | Interactive 151-Species Pokédex |
+| Team Builder & Defensive Coverage | Interactive 1025-Species Pokédex |
 |---|---|
 | <img src="docs/assets/screenshot-team-builder.png" alt="Team Builder with pre-battle AI difficulty selector and 100/100 type coverage matrix" width="100%"> | <img src="docs/assets/screenshot-pokedex.png" alt="Interactive Gen-1 Pokédex with type filters and base stat totals" width="100%"> |
 
@@ -185,7 +185,7 @@ The backend is layered with a strict dependency direction — **engine → sessi
 
 ## Features
 
-- **Data layer** — Searchable 151-species Pokédex; Pokémon/move data and images loaded from the configured PokéAPI and cached on first visit.
+- **Data layer** — Searchable full National Dex (1025 species); Pokémon/move data and images are pre-baked from the local PokéAPI and shipped with the app.
 - **Pokémon builder** — Guided recommendations, manual move browsing, one-click random builds, nature/IV-like stat variation, custom nicknames.
 - **Team building** — Party size 1–6, a build pool, drag-to-reorder, and a rule-based **type-coverage analysis** (0–100 score, grade badge, 18-type grid, shared-weakness/resist chips, species recommendations with exact score gain).
 - **Turn-based combat** — Speed-based turn order with priority and Trick Room; STAB; the 18-type chart (including Fairy); critical hits; accuracy checks; the official Generation 5+ damage formula.

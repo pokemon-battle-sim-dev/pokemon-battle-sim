@@ -140,9 +140,19 @@ export function useBootstrap() {
     setError(null);
 
     let hasCatalog = false;
+    // The bundled static snapshot is the source of truth for what this build
+    // ships (currently the full 1025-species National Dex). It is also cheap
+    // to read (same-origin, precached by the service worker).
+    const staticCat = await fetchStaticCatalog();
     try {
       const cached = await store.loadCatalog();
-      if (cached?.names?.length) {
+      // Ignore an IndexedDB catalog that is older/smaller than the bundled
+      // snapshot (for example a leftover 151-species cache from a previous
+      // build): otherwise returning users would stay stuck on the old slice.
+      const cacheIsCurrent =
+        !!cached?.names?.length &&
+        (!staticCat || cached.names.length >= staticCat.names.length);
+      if (cacheIsCurrent) {
         hasCatalog = true;
         setCatalog((prev) => prev ?? cached);
         setStatus({
@@ -168,7 +178,6 @@ export function useBootstrap() {
         progress: 40,
         message: "Loading offline Pokédex bundle…",
       }));
-      const staticCat = await fetchStaticCatalog();
       if (staticCat) {
         hasCatalog = true;
         setCatalog(staticCat);

@@ -1,13 +1,14 @@
 // Preload and persistently cache ALL local Pokémon visual assets once when the
 // catalog is available: thumbnails, Gen-5 battle sprites (front + back), and
 // full WebP artwork. Ensures the Service Worker is active and populates the
-// exact same Cache API bucket (`pbs-offline-v3`) so disconnecting never breaks
+// exact same Cache API bucket (`pbs-offline-v4`) so disconnecting never breaks
 // any Pokémon image anywhere in the app.
 import { useEffect, useRef, useState } from "react";
 import type { PokedexCatalog } from "../types";
 import { getPokemonImage, getPokemonSprite } from "../utils/pokemonAssets";
 
-export const ASSET_CACHE_NAME = "pbs-offline-v3";
+// v4: full National Dex asset set (4100 files); matches CACHE_NAME in sw.js.
+export const ASSET_CACHE_NAME = "pbs-offline-v4";
 
 export interface ImagePreloadState {
   total: number;
