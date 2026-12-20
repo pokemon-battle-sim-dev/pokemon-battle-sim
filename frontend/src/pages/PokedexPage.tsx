@@ -155,6 +155,8 @@ export function PokedexPage({
               <img
                 src={getPokemonImage(name, dense ? "thumb" : "full")}
                 alt={name}
+                loading="lazy"
+                decoding="async"
                 onError={(e) => {
                   const img = e.target as HTMLImageElement;
                   if (!dense && !img.dataset.fallback) {
