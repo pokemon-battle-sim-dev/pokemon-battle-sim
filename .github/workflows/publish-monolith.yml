@@ -7,6 +7,17 @@ on:
   push:
     tags:
       - "v*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Test/dry-run version label (e.g. v1.2.0-rc.1)"
+        required: true
+        type: string
+      dry_run:
+        description: "Run validation + build + smoke test without pushing/publishing"
+        required: false
+        default: true
+        type: boolean
 
 # Serialize release runs so concurrent releases cannot race on the mutable
 # `latest` tag. `queue: max` queues later runs instead of cancelling them.
@@ -17,7 +28,8 @@ concurrency:
 env:
   DATA_RELEASE: pokemon-data-v1
   IMAGE: ghcr.io/${{ github.repository }}
-  TAG: ${{ github.ref_name }}
+  TAG: ${{ inputs.tag || github.ref_name }}
+  DRY_RUN: ${{ (github.event_name == 'workflow_dispatch' && inputs.dry_run) && 'true' || 'false' }}
 
 jobs:
   publish:
@@ -177,10 +189,12 @@ jobs:
           echo "smoke test passed (nginx, FastAPI, PokéAPI)"
 
       - name: Push versioned image to GHCR
+        if: env.DRY_RUN != 'true'
         run: |
           docker push "$IMAGE:$TAG"
 
       - name: Export portable image archive
+        if: env.DRY_RUN != 'true'
         run: |
           TAR="pokemon-battle-sim-${TAG}-linux-amd64.tar"
           docker save "$IMAGE:$TAG" -o "$TAR"
@@ -206,6 +220,7 @@ jobs:
           echo "archive ready: $TAR_FILE"
 
       - name: Prepare release (draft)
+        if: env.DRY_RUN != 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -223,6 +238,7 @@ jobs:
           fi
 
       - name: Upload release assets (idempotent)
+        if: env.DRY_RUN != 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -266,6 +282,7 @@ jobs:
           upload_if_needed "$TAR_SHA"
 
       - name: Verify assets and publish release
+        if: env.DRY_RUN != 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -277,7 +294,7 @@ jobs:
           echo "release $TAG published"
 
       - name: Update latest tag (stable only, fail-closed)
-        if: env.IS_PRERELEASE == 'false'
+        if: env.IS_PRERELEASE == 'false' && env.DRY_RUN != 'true'
         run: |
           # Fail closed: only treat as first publish when we positively confirm
           # the remote `latest` does not exist. Network/auth/label-read failures
