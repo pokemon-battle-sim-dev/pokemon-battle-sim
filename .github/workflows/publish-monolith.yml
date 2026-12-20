@@ -183,7 +183,10 @@ jobs:
           docker run -d --name "$CONTAINER" -p 127.0.0.1::80 "$IMAGE:$TAG"
           HOST_PORT="$(docker port "$CONTAINER" 80 | head -1 | sed 's/.*://')"
 
-          check_nginx()   { curl -fsS "http://127.0.0.1:$HOST_PORT/" >/dev/null 2>&1; }
+          check_nginx()   {
+            BODY="$(curl -fsS "http://127.0.0.1:$HOST_PORT/" 2>/dev/null || true)"
+            printf '%s' "$BODY" | grep -q 'id="root"' && ! printf '%s' "$BODY" | grep -qi 'streamlit'
+          }
           check_health()  { docker exec "$CONTAINER" wget -q -O - http://127.0.0.1:8001/health 2>/dev/null | grep -q '"ok"'; }
           check_pokeapi() { docker exec "$CONTAINER" wget -q -O - http://127.0.0.1:8000/api/v2/pokemon/bulbasaur/ 2>/dev/null | grep -q bulbasaur; }
 
