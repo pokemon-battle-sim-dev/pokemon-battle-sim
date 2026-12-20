@@ -734,6 +734,31 @@
   color: var(--text);
 }
 
+.summary-kpi-name {
+  font-size: 1.05rem !important;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.summary-kpi-name--opp {
+  color: #fda4af !important;
+}
+
+.summary-kpi-sub {
+  font-size: 0.7rem;
+  color: var(--text-dim);
+}
+
+.summary-mvp-badge.opponent {
+  background: linear-gradient(135deg, #f43f5e, #fb7185);
+  color: #fff;
+}
+
+.summary-mvp-badge.overall {
+  box-shadow: 0 0 0 1px rgba(250, 204, 21, 0.55);
+}
+
 .summary-team-head {
   display: flex;
   align-items: center;
