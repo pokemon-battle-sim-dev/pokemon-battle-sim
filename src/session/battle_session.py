@@ -179,6 +179,7 @@ class BattleSession:
         rng: Optional[random.Random] = None,
         metronome_catalog: Optional[Dict[str, Move]] = None,
         lang: str = "en",
+        pvp: bool = False,
     ):
         """Construct a session from two built teams.
 
@@ -194,8 +195,13 @@ class BattleSession:
         shows the turn result at once). It never changes battle rules: a player
         knockout always defers to an explicit substitute choice in both modes.
         """
-        if mode not in ("normal", "fast"):
+        if mode not in ("normal", "fast", "pvp"):
             raise ValueError(f"unknown battle mode: {mode!r}")
+        self.is_pvp = bool(pvp or mode == "pvp")
+        if mode == "pvp":
+            # "pvp" selects the two-human rule path; the playback speed hint
+            # stays at its default ("normal") and can still be changed later.
+            mode = "normal"
         # Deep-copy both teams in a single pass so any shared references within
         # the input object graph (e.g. the same object used as both player and
         # opponent, or two team members sharing a nested value) are preserved
@@ -228,6 +234,10 @@ class BattleSession:
         self._event_sequence = 0
         self._pending_turn_events: List[BattleEvent] = []
         self._needs_switch = False
+        # PvP-only bookkeeping: actions parked from one side until the other
+        # side also acts, and the sides still due to pick a forced substitute.
+        self._pvp_pending_actions: Dict[str, dict] = {}
+        self._pvp_forced_sides: List[str] = []
 
     # ------------------------------------------------------------------
     # Party HP views (derived from each Pokémon's persistent current_hp)
@@ -306,6 +316,8 @@ class BattleSession:
 
     def get_available_actions(self) -> dict:
         """Return which player actions are currently legal."""
+        if self.is_pvp:
+            return self._pvp_available_actions("player")
         if self._status is SessionStatus.WAITING_FOR_ACTION:
             return {"move": True, "switch": True, "needs_switch": False, "finished": False}
         if self._status is SessionStatus.WAITING_FOR_SWITCH:
@@ -313,6 +325,25 @@ class BattleSession:
         if self._status is SessionStatus.FINISHED:
             return {"move": False, "switch": False, "needs_switch": False, "finished": True}
         return {"move": False, "switch": False, "needs_switch": False, "finished": False}
+
+    def _pvp_available_actions(self, side: str) -> dict:
+        """Availability for one seat in a two-human battle."""
+        status = self._status
+        if status is SessionStatus.FINISHED:
+            return {"move": False, "switch": False, "needs_switch": False, "finished": True}
+        if status is SessionStatus.CREATED:
+            return {"move": False, "switch": False, "needs_switch": False, "finished": False}
+        owed = side in self.pvp_owed_sides()
+        if status is SessionStatus.WAITING_FOR_SWITCH:
+            return {"move": False, "switch": owed, "needs_switch": owed, "finished": False}
+        return {"move": owed, "switch": owed, "needs_switch": False, "finished": False}
+
+    def get_pvp_available_actions(self, side: str) -> dict:
+        """Public seat-specific availability for PvP clients."""
+        self._require_pvp()
+        if side not in self._PVP_SIDES:
+            raise ValueError(f"invalid side: {side!r}")
+        return self._pvp_available_actions(side)
 
     def get_events(self, after_sequence: Optional[int] = None) -> List[BattleEvent]:
         """Return the battle's ordered events (optionally only newer ones)."""
@@ -344,6 +375,8 @@ class BattleSession:
         ``move`` may be an int index into the active Pokémon's move list, a
         move name, or a ``Move`` object.
         """
+        if self.is_pvp:
+            raise ValueError("pvp battles must use submit_pvp_move")
         self._require_acting()
         player = self.player_team[self.state.player_idx]["pokemon"]
         selected_move = self._resolve_move(player, move)
@@ -356,6 +389,8 @@ class BattleSession:
         knockout; while ``WAITING_FOR_ACTION`` it performs a manual switch
         (costing the player's action for the turn).
         """
+        if self.is_pvp:
+            raise ValueError("pvp battles must use submit_pvp_switch")
         if self._status is SessionStatus.FINISHED:
             raise ValueError("battle is already finished")
         if self._status is SessionStatus.CREATED:
@@ -368,6 +403,373 @@ class BattleSession:
         if self._status is SessionStatus.WAITING_FOR_SWITCH:
             return self._resolve_forced_switch(pokemon_index)
         return self._resolve_manual_switch(pokemon_index)
+
+    # ------------------------------------------------------------------
+    # PvP (two-human) action submission
+    # ------------------------------------------------------------------
+    _PVP_SIDES = ("player", "opponent")
+
+    def _require_pvp(self) -> None:
+        if not self.is_pvp:
+            raise ValueError("battle is not a pvp battle")
+
+    def pvp_owed_sides(self) -> List[str]:
+        """Return the seats that still owe an action in the current state."""
+        if not self.is_pvp or self.state is None:
+            return []
+        if self._status is SessionStatus.WAITING_FOR_ACTION:
+            return [s for s in self._PVP_SIDES if s not in self._pvp_pending_actions]
+        if self._status is SessionStatus.WAITING_FOR_SWITCH:
+            return list(self._pvp_forced_sides)
+        return []
+
+    def pvp_pending_sides(self) -> List[str]:
+        """Return seats whose regular action is parked for this turn."""
+        return [s for s in self._PVP_SIDES if s in self._pvp_pending_actions]
+
+    def _pvp_team_and_party(self, side: str):
+        if side == "player":
+            return self.player_team, self.player_party, self.state.player_idx
+        return self.opponent_team, self.opponent_party, self.state.opponent_idx
+
+    def _pvp_require_status(self, side: str) -> None:
+        self._require_pvp()
+        if side not in self._PVP_SIDES:
+            raise ValueError(f"invalid side: {side!r}")
+        if self._status is SessionStatus.FINISHED:
+            raise ValueError("battle is already finished")
+        if self._status is SessionStatus.CREATED:
+            raise ValueError("battle has not been initialized")
+        if side not in self.pvp_owed_sides():
+            if self._status is SessionStatus.WAITING_FOR_SWITCH and side in self._pvp_forced_sides:
+                raise ValueError("a substitute must be chosen before acting")
+            raise ValueError(f"not awaiting an action from side: {side}")
+
+    def submit_pvp_move(self, side: str, move_index: int) -> TurnResult:
+        """Park/execute ``side``'s move choice; resolves once both sides chose."""
+        self._pvp_require_status(side)
+        if self._status is SessionStatus.WAITING_FOR_SWITCH:
+            raise ValueError("a substitute must be chosen before acting")
+        team, party, active_idx = self._pvp_team_and_party(side)
+        active = party.pokemon_at(active_idx)
+        if (
+            not isinstance(move_index, int)
+            or isinstance(move_index, bool)
+            or not (0 <= move_index < len(active.moves))
+        ):
+            raise ValueError(f"invalid move index: {move_index!r}")
+        if active.moves[move_index].current_pp <= 0:
+            raise ValueError("the selected move has no PP left")
+        self._pvp_pending_actions[side] = {"type": "move", "move_index": move_index}
+        return self._advance_pvp_or_wait()
+
+    def submit_pvp_switch(self, side: str, target_index: int) -> TurnResult:
+        """Park a regular switch, or resolve a forced substitute switch."""
+        self._pvp_require_status(side)
+        team, party, active_idx = self._pvp_team_and_party(side)
+        if (
+            not isinstance(target_index, int)
+            or isinstance(target_index, bool)
+            or not (0 <= target_index < len(team))
+        ):
+            raise ValueError(f"invalid team index: {target_index}")
+        if target_index == active_idx:
+            raise ValueError("cannot switch to the active Pokémon")
+        if party.hp_at(target_index) <= 0:
+            raise ValueError("the chosen Pokémon has fainted")
+        if self._status is SessionStatus.WAITING_FOR_SWITCH:
+            return self._resolve_pvp_forced_switch(side, target_index)
+        self._pvp_pending_actions[side] = {"type": "switch", "target_index": target_index}
+        return self._advance_pvp_or_wait()
+
+    def _advance_pvp_or_wait(self) -> TurnResult:
+        state = self.state
+        if len(self._pvp_pending_actions) == 2:
+            player_action = self._pvp_pending_actions.pop("player")
+            opponent_action = self._pvp_pending_actions.pop("opponent")
+            return self._resolve_pvp_round(player_action, opponent_action)
+        return TurnResult(
+            turn=state.turn_count,
+            logs=[],
+            events=[],
+            winner=state.winner,
+            needs_switch="player" in self._pvp_forced_sides,
+            status=self._status,
+        )
+
+    def _resolve_pvp_round(self, player_action: dict, opponent_action: dict) -> TurnResult:
+        """Resolve a complete turn in which both seats submitted an action."""
+        state = self.state
+        player = self.player_party.pokemon_at(state.player_idx)
+        opponent = self.opponent_party.pokemon_at(state.opponent_idx)
+        p_kind = player_action["type"]
+        o_kind = opponent_action["type"]
+
+        begin_recording(player, opponent, state.player_hp, state.opponent_hp)
+        try:
+            with rng_scope(self._rng):
+                summary: List[str] = []
+                if p_kind == "move" and o_kind == "move":
+                    player_move = self._resolve_move(player, player_action["move_index"])
+                    opponent_move = self._resolve_move(opponent, opponent_action["move_index"])
+                    player_idx_ref = [state.player_idx]
+                    opponent_idx_ref = [state.opponent_idx]
+                    summary = execute_turn(
+                        state=state,
+                        player=player,
+                        opponent=opponent,
+                        player_move=player_move,
+                        opponent_move=opponent_move,
+                        player_party=self.player_party,
+                        opponent_party=self.opponent_party,
+                        player_idx=player_idx_ref,
+                        opponent_idx=opponent_idx_ref,
+                        metronome_catalog=self._metronome_catalog,
+                    )
+                    state.player_idx = player_idx_ref[0]
+                    state.opponent_idx = opponent_idx_ref[0]
+                elif p_kind == "switch" and o_kind == "switch":
+                    player_result = self._switch_service.perform_switch(
+                        self.player_party, state.player_idx, player_action["target_index"],
+                        side="player", opponent=opponent, active_hp=state.player_hp,
+                    )
+                    state.player_idx = player_action["target_index"]
+                    state.player_hp = player_result.new_hp
+                    summary = list(player_result.logs)
+                    opponent_result = self._switch_service.perform_switch(
+                        self.opponent_party, state.opponent_idx, opponent_action["target_index"],
+                        side="opponent",
+                        opponent=self.player_party.pokemon_at(state.player_idx),
+                        active_hp=state.opponent_hp,
+                    )
+                    state.opponent_idx = opponent_action["target_index"]
+                    state.opponent_hp = opponent_result.new_hp
+                    summary += opponent_result.logs
+                elif p_kind == "switch":
+                    # Player switches first; the opponent then attacks the
+                    # replacement (mirrors the AI manual-switch path).
+                    opponent_move = self._resolve_move(opponent, opponent_action["move_index"])
+                    player_result = self._switch_service.perform_switch(
+                        self.player_party, state.player_idx, player_action["target_index"],
+                        side="player", opponent=opponent, active_hp=state.player_hp,
+                    )
+                    state.player_idx = player_action["target_index"]
+                    state.player_hp = player_result.new_hp
+                    new_pokemon = player_result.new_pokemon
+                    summary = list(player_result.logs)
+                    if state.opponent_hp > 0 and state.player_hp > 0:
+                        player_idx_ref = [state.player_idx]
+                        opponent_idx_ref = [state.opponent_idx]
+                        state.opponent_hp, state.player_hp, attack_logs = _perform_attack(
+                            opponent, new_pokemon, opponent_move, state.opponent_hp, state.player_hp,
+                            attacker_party=self.opponent_party, defender_party=self.player_party,
+                            attacker_idx=opponent_idx_ref, defender_idx=player_idx_ref,
+                            metronome_catalog=self._metronome_catalog,
+                        )
+                        state.opponent_idx = opponent_idx_ref[0]
+                        state.player_idx = player_idx_ref[0]
+                        summary.extend(attack_logs)
+                else:
+                    # Opponent switches first; the player then attacks the
+                    # replacement from the other seat.
+                    player_move = self._resolve_move(player, player_action["move_index"])
+                    opponent_result = self._switch_service.perform_switch(
+                        self.opponent_party, state.opponent_idx, opponent_action["target_index"],
+                        side="opponent", opponent=player, active_hp=state.opponent_hp,
+                    )
+                    state.opponent_idx = opponent_action["target_index"]
+                    state.opponent_hp = opponent_result.new_hp
+                    new_opponent = opponent_result.new_pokemon
+                    summary = list(opponent_result.logs)
+                    if state.player_hp > 0 and state.opponent_hp > 0:
+                        player_idx_ref = [state.player_idx]
+                        opponent_idx_ref = [state.opponent_idx]
+                        state.player_hp, state.opponent_hp, attack_logs = _perform_attack(
+                            player, new_opponent, player_move, state.player_hp, state.opponent_hp,
+                            attacker_party=self.player_party, defender_party=self.opponent_party,
+                            attacker_idx=player_idx_ref, defender_idx=opponent_idx_ref,
+                            metronome_catalog=self._metronome_catalog,
+                        )
+                        state.player_idx = player_idx_ref[0]
+                        state.opponent_idx = opponent_idx_ref[0]
+                        summary.extend(attack_logs)
+
+                # Moves may have switched the active members (U-turn, Roar, ...).
+                player = self.player_party.pokemon_at(state.player_idx)
+                opponent = self.opponent_party.pokemon_at(state.opponent_idx)
+                summary += apply_end_of_turn_effects(
+                    state=state, player=player, opponent=opponent
+                )
+
+            self.player_party.set_hp(state.player_idx, state.player_hp)
+            self.opponent_party.set_hp(state.opponent_idx, state.opponent_hp)
+
+            knockout_logs, forced_sides = self._handle_pvp_knockouts()
+            summary += knockout_logs
+            return self._finish_pvp_resolution(summary, forced_sides)
+        except Exception:
+            stop_recording()
+            raise
+
+    def _handle_pvp_knockouts(self) -> tuple:
+        """Record faints for both seats and report which need a substitute."""
+        state = self.state
+        player_hps = self.player_team_hps
+        opponent_hps = self.opponent_team_hps
+        pi = state.player_idx
+        oi = state.opponent_idx
+        player_out = player_hps[pi] <= 0
+        opponent_out = opponent_hps[oi] <= 0
+        player_remaining = [i for i, hp in enumerate(player_hps) if hp > 0]
+        opponent_remaining = [i for i, hp in enumerate(opponent_hps) if hp > 0]
+
+        logs: List[str] = []
+        if player_out:
+            fallen = self.player_team[pi]["pokemon"]
+            text = t(self.lang, "faint_player", name=title_name(fallen))
+            _record(FAINT, actor="player", text=text, hp_updates={"player": 0})
+            logs.append(text)
+        if opponent_out:
+            fallen = self.opponent_team[oi]["pokemon"]
+            text = t(self.lang, "faint_opponent", name=title_name(fallen))
+            _record(FAINT, actor="opponent", text=text, hp_updates={"opponent": 0})
+            logs.append(text)
+
+        forced: List[str] = []
+        state.winner = None
+        if not player_remaining and not opponent_remaining:
+            state.winner = "draw"
+        elif not player_remaining:
+            state.winner = "opponent"
+        elif not opponent_remaining:
+            state.winner = "player"
+        else:
+            if player_out:
+                forced.append("player")
+            if opponent_out:
+                forced.append("opponent")
+        state.player_hp = player_hps[pi]
+        state.opponent_hp = opponent_hps[oi]
+        return logs, forced
+
+    def _finish_pvp_resolution(self, summary: List[str], forced_sides: List[str]) -> TurnResult:
+        """Commit events/logs and either request substitutes or advance the turn."""
+        state = self.state
+        turn = state.turn_count
+        self.last_turn_summary = summary
+        self.battle_log.extend(summary)
+        self.battle_log_turns.extend([turn] * len(summary))
+        self._pending_turn_events = []
+
+        if forced_sides:
+            events = self._commit_events(stop_recording(), turn)
+            self._pvp_forced_sides = list(forced_sides)
+            self._needs_switch = "player" in forced_sides
+            self._status = SessionStatus.WAITING_FOR_SWITCH
+            return TurnResult(
+                turn=turn, logs=summary, events=events, winner=None,
+                needs_switch=self._needs_switch, status=self._status,
+            )
+
+        recorder = active_recorder()
+        if recorder is not None:
+            recorder.finalize(
+                TURN_END,
+                text=t(self.lang, "turn_end", turn=turn),
+                hp_player=state.player_hp,
+                hp_opponent=state.opponent_hp,
+            )
+            if state.winner is not None:
+                recorder.finalize(
+                    BATTLE_END,
+                    text=t(self.lang, "battle_end_win" if state.winner == "player"
+                           else "battle_end_lose"),
+                    hp_player=state.player_hp,
+                    hp_opponent=state.opponent_hp,
+                )
+        events = self._commit_events(stop_recording(), turn)
+        self._pvp_forced_sides = []
+        self._needs_switch = False
+        self._advance_or_finish()
+        return TurnResult(
+            turn=turn, logs=summary, events=events, winner=state.winner,
+            needs_switch=False, status=self._status,
+        )
+
+    def _resolve_pvp_forced_switch(self, side: str, new_idx: int) -> TurnResult:
+        """Switch in a substitute chosen by ``side`` after a knockout."""
+        state = self.state
+        team, party, _ = self._pvp_team_and_party(side)
+        new_pokemon = party.pokemon_at(new_idx)
+        if side == "player":
+            state.player_idx = new_idx
+            state.player_hp = party.hp_at(new_idx)
+        else:
+            state.opponent_idx = new_idx
+            state.opponent_hp = party.hp_at(new_idx)
+
+        player = self.player_party.pokemon_at(state.player_idx)
+        opponent = self.opponent_party.pokemon_at(state.opponent_idx)
+        begin_recording(player, opponent, state.player_hp, state.opponent_hp)
+        switch_text = t(
+            self.lang,
+            "send_out_player" if side == "player" else "send_out_opponent",
+            name=title_name(new_pokemon),
+        )
+        turn = state.turn_count
+        try:
+            recorder = active_recorder()
+            if recorder is not None:
+                recorder.remap(**{side: new_pokemon})
+            _record(
+                SWITCH_IN,
+                actor=side,
+                text=switch_text,
+                hp_updates={side: state.player_hp if side == "player" else state.opponent_hp},
+            )
+            if side in self._pvp_forced_sides:
+                self._pvp_forced_sides.remove(side)
+            if self._pvp_forced_sides:
+                # The other seat still owes its substitute; keep the turn open.
+                switch_events = stop_recording()
+            else:
+                if recorder is not None:
+                    recorder.finalize(
+                        TURN_END,
+                        text=t(self.lang, "turn_end", turn=turn),
+                        hp_player=state.player_hp,
+                        hp_opponent=state.opponent_hp,
+                    )
+                    if state.winner is not None:
+                        recorder.finalize(
+                            BATTLE_END,
+                            text=t(self.lang, "battle_end_win" if state.winner == "player"
+                                   else "battle_end_lose"),
+                            hp_player=state.player_hp,
+                            hp_opponent=state.opponent_hp,
+                        )
+                switch_events = stop_recording()
+        except Exception:
+            stop_recording()
+            raise
+
+        self._pending_turn_events = []
+        merged_events = self._commit_events(switch_events, turn)
+        self.battle_log.append(switch_text)
+        self.battle_log_turns.append(turn)
+        self.last_turn_summary.append(switch_text)
+        self._needs_switch = "player" in self._pvp_forced_sides
+        if self._needs_switch:
+            self._status = SessionStatus.WAITING_FOR_SWITCH
+            return TurnResult(
+                turn=turn, logs=[switch_text], events=merged_events, winner=None,
+                needs_switch=True, status=self._status,
+            )
+        self._advance_or_finish()
+        return TurnResult(
+            turn=turn, logs=[switch_text], events=merged_events, winner=state.winner,
+            needs_switch=False, status=self._status,
+        )
 
     # ------------------------------------------------------------------
     # Internal: action resolution (mirrors the prior UI orchestration)
@@ -694,6 +1096,9 @@ class BattleSession:
             "event_sequence": self._event_sequence,
             "pending_turn_events": [e.to_dict() for e in self._pending_turn_events],
             "needs_switch": self._needs_switch,
+            "pvp": self.is_pvp,
+            "pvp_pending_actions": deepcopy(self._pvp_pending_actions),
+            "pvp_forced_sides": list(self._pvp_forced_sides),
         }
 
     @classmethod
@@ -745,6 +1150,9 @@ class BattleSession:
         ]
         session._needs_switch = data.get("needs_switch", False)
         session._status = SessionStatus(data["status"])
+        session.is_pvp = bool(data.get("pvp", False))
+        session._pvp_pending_actions = deepcopy(data.get("pvp_pending_actions", {}))
+        session._pvp_forced_sides = list(data.get("pvp_forced_sides", []))
         return session
 
 

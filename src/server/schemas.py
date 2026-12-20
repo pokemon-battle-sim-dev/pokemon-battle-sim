@@ -146,6 +146,41 @@ class BattleStateResponse(BaseModel):
     opponent_team: List[TeamMemberInfo]
     player_active: TeamMemberInfo
     opponent_active: TeamMemberInfo
+    battle_type: Literal["ai", "pvp"] = Field(
+        default="ai",
+        description="'pvp' for two-human battles with seat ownership; 'ai' for legacy single-player battles.",
+    )
+    pending_sides: List[Literal["player", "opponent"]] = Field(
+        default_factory=list,
+        description="PvP seats whose action for this turn is already parked.",
+    )
+    owed_sides: List[Literal["player", "opponent"]] = Field(
+        default_factory=list,
+        description="PvP seats from which an action (move/switch or forced substitute) is still expected.",
+    )
+
+
+class CreateLobbyRequest(BaseModel):
+    """Host's team when opening an invite-code lobby."""
+
+    team: List[TeamEntry] = Field(min_length=1, max_length=6)
+
+
+class JoinLobbyRequest(BaseModel):
+    """Guest's team when joining an invite-code lobby."""
+
+    team: List[TeamEntry] = Field(min_length=1, max_length=6)
+
+
+class LobbyResponse(BaseModel):
+    """Invite-code lobby state (teams are intentionally not echoed back)."""
+
+    code: str
+    status: Literal["waiting", "active"]
+    host_user_id: str
+    guest_user_id: Optional[str] = None
+    battle_id: Optional[str] = None
+    created_at: int
 
 
 class BattleEventResponse(BaseModel):
