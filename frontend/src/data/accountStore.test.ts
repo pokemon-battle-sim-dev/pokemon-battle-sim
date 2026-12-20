@@ -74,4 +74,111 @@ describe("accountStore", () => {
     expect(m1.savedPokemon).toHaveLength(0);
     expect(m2.savedTeams).toHaveLength(0);
   });
+
+  it("renames/updates saved teams and persists compact battle summary snapshots", async () => {
+    const store = createAccountStore();
+    await store.register("gary", "eevee123", "Gary Oak");
+
+    const entry: TeamEntryInput = { id: "g1", pokemon: sampleMon };
+    const saved = await store.saveTeam("Starter Squad", [entry], "player");
+    const teamId = saved.savedTeams[0].id;
+
+    const renamed = await store.renameTeam(teamId, "  Champion Six  ");
+    expect(renamed.savedTeams[0].name).toBe("Champion Six");
+
+    const updated = await store.updateTeam(teamId, {
+      name: "Kanto Finals",
+      entries: [{ id: "g2", pokemon: { ...sampleMon, name: "blastoise", types: ["water"] } }],
+    });
+    expect(updated.savedTeams[0].name).toBe("Kanto Finals");
+    expect(updated.savedTeams[0].entries[0].pokemon.name).toBe("blastoise");
+
+    const withMissing = await store.updateTeam("does-not-exist", { name: "Ghost" });
+    expect(withMissing.savedTeams).toHaveLength(1);
+    expect(withMissing.savedTeams[0].name).toBe("Kanto Finals");
+
+    const withSummary = await store.recordBattle({
+      endedAt: Date.now(),
+      winner: "player",
+      turnCount: 4,
+      mode: "local",
+      aiDifficulty: "hard",
+      playerTeamNames: ["charizard"],
+      opponentTeamNames: ["venusaur"],
+      summarySnapshot: {
+        events: [
+          {
+            sequence: 0,
+            turn: 1,
+            type: "damage",
+            actor: "charizard",
+            target: "opponent",
+            move: "flamethrower",
+            amount: 95,
+            stat: null,
+            delta: null,
+            status: null,
+            text: "",
+            hp_player: 165,
+            hp_opponent: 60,
+            max_hp_player: 165,
+            max_hp_opponent: 155,
+            name_player: "charizard",
+            name_opponent: "venusaur",
+            species_player: "charizard",
+            species_opponent: "venusaur",
+            stat_player: null,
+            stat_opponent: null,
+            status_player: null,
+            status_opponent: null,
+            volatile_status_player: null,
+            volatile_status_opponent: null,
+            substitute_hp_player: null,
+            substitute_hp_opponent: null,
+          },
+        ],
+        playerTeam: [
+          {
+            id: "g1",
+            name: "charizard",
+            species: "charizard",
+            transformed_into: null,
+            level: 50,
+            ability: "blaze",
+            current_hp: 165,
+            max_hp: 165,
+            fainted: false,
+            status: null,
+            types: ["fire", "flying"],
+            stat_stages: {},
+            substitute_hp: 0,
+            volatile_statuses: {},
+            moves: [
+              {
+                name: "flamethrower",
+                current_pp: 14,
+                pp: 15,
+                move_type: "fire",
+                power: 90,
+                accuracy: 100,
+                damage_class: "special",
+                effect_chance: 10,
+                effect_entries: ["Bulky description that should be compacted"],
+                priority: 0,
+                ailment: "burn",
+                ailment_chance: 10,
+                stat_changes: {},
+              },
+            ],
+          },
+        ],
+        opponentTeam: [],
+        aiBadge: "AI · Hard",
+      },
+    });
+    const rec = withSummary?.battleHistory[0];
+    expect(rec?.summarySnapshot?.events).toHaveLength(1);
+    expect(rec?.summarySnapshot?.aiBadge).toBe("AI · Hard");
+    expect(rec?.summarySnapshot?.playerTeam[0].moves[0].effect_entries).toEqual([]);
+  });
 });

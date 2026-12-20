@@ -378,10 +378,16 @@ export function LocalBattlePage({
           aiDifficulty,
           playerTeamNames: snapshot.player_team.map((e) => e.pokemon.name),
           opponentTeamNames: snapshot.opponent_team.map((e) => e.pokemon.name),
+          summarySnapshot: {
+            events: snapshot.events,
+            playerTeam: state.player_team,
+            opponentTeam: state.opponent_team,
+            aiBadge: `AI · ${aiDifficulty === "mcts" ? "MCTS" : titleCase(aiDifficulty)}`,
+          },
         });
       }
     }
-  }, [snapshot.winner, snapshot, store, recordBattle, aiDifficulty]);
+  }, [snapshot.winner, snapshot, state.player_team, state.opponent_team, store, recordBattle, aiDifficulty]);
 
   const act = (moveIndex: number) => {
     if (busy || snapshot.winner || snapshot.status === "waiting_for_switch") return;

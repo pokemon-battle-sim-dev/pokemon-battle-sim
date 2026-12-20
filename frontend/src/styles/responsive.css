@@ -85,3 +85,76 @@
     justify-content: center;
   }
 }
+
+/* Runtime device-mode hooks driven by useDeviceMode() (<html data-device="...">) */
+:root[data-device="mobile"] .nav-btn,
+:root[data-device="mobile"] .vault-tab,
+:root[data-device="mobile"] .acct-hub-tab {
+  touch-action: manipulation;
+}
+
+:root[data-device="mobile"] .pb-deck-actions button,
+:root[data-device="mobile"] .vault-team-actions button {
+  min-height: 36px;
+}
+
+:root[data-device="desktop"] .arena-shell {
+  min-height: 100dvh;
+}
+
+.team-name-editor {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.team-name-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--border-strong);
+  background: var(--surface-2);
+  color: var(--text);
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.team-name-badge:hover {
+  border-color: var(--accent-2);
+}
+
+.team-name-input {
+  padding: 4px 10px;
+  border-radius: 9px;
+  border: 1px solid var(--accent-2);
+  background: var(--surface-2);
+  color: var(--text);
+  font-size: 0.84rem;
+  font-weight: 600;
+  min-width: 150px;
+  max-width: 240px;
+}
+
+.acct-history-card.clickable {
+  transition: border-color 0.14s ease, transform 0.14s ease;
+}
+
+.acct-history-card.clickable:hover {
+  border-color: var(--accent-2);
+  transform: translateY(-1px);
+}
+
+.acct-history-summary-btn {
+  padding: 5px 10px;
+  font-size: 0.72rem;
+  white-space: nowrap;
+}
+
+.acct-history-summary-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}

@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import type { PokedexCatalog } from "../types";
 import type { AccountHubTab } from "../components/account/AccountDropdown";
 import { SavedTeamDeckCard } from "../components/account/SavedTeamDeckCard";
+import { BattleSummaryPanel } from "../components/battle/BattleSummaryPanel";
 import { TeamPokemonCard } from "../components/team/TeamPokemonCard";
 import { TypeIcon } from "../components/TypeIcon";
 import { useAccount } from "../store/account";
@@ -22,13 +23,17 @@ import "../styles/account-hub.css";
 export function AccountPage({
   catalog,
   initialTab = "overview",
+  initialHistoryId = null,
   onTabChange,
+  onHistoryIdChange,
   onOpenBuilder,
   onBack,
 }: {
   catalog: PokedexCatalog | null;
   initialTab?: AccountHubTab;
+  initialHistoryId?: string | null;
   onTabChange?: (tab: AccountHubTab) => void;
+  onHistoryIdChange?: (id: string | null) => void;
   onOpenBuilder: () => void;
   onBack: () => void;
 }) {
@@ -44,13 +49,22 @@ export function AccountPage({
     deleteTeam,
     deletePokemon,
   } = useAccount();
-  const { replaceTeam, addToTeam, team: currentPlayerTeam, opponentTeam: currentOppTeam } =
-    useTeamBuilder();
+  const {
+    replaceTeam,
+    setLinkedTeam,
+    addToTeam,
+    team: currentPlayerTeam,
+    opponentTeam: currentOppTeam,
+  } = useTeamBuilder();
 
   const [tab, setTab] = useState<AccountHubTab>(initialTab);
+  const [selectedHistoryId, setSelectedHistoryId] = useState<string | null>(initialHistoryId);
   useEffect(() => {
     setTab(initialTab);
   }, [initialTab]);
+  useEffect(() => {
+    setSelectedHistoryId(initialHistoryId);
+  }, [initialHistoryId]);
   const [editing, setEditing] = useState(false);
   const [displayName, setDisplayName] = useState(account?.displayName ?? "");
   const [bio, setBio] = useState(account?.bio ?? "");
@@ -155,6 +169,63 @@ export function AccountPage({
     return true;
   });
 
+  const openHistorySummary = (id: string) => {
+    setSelectedHistoryId(id);
+    setTab("history");
+    onHistoryIdChange?.(id);
+  };
+
+  const closeHistorySummary = () => {
+    setSelectedHistoryId(null);
+    onHistoryIdChange?.(null);
+  };
+
+  const selectedHistory = selectedHistoryId
+    ? account.battleHistory.find((h) => h.id === selectedHistoryId) ?? null
+    : null;
+
+  if (selectedHistory?.summarySnapshot) {
+    return (
+      <main id="account-history-summary" className="arena-shell arena-shell--summary">
+        <div className="arena-strip arena-strip--summary">
+          <div className="arena-strip-left">
+            <span className={`arena-mode-chip${selectedHistory.mode === "local" ? " local" : " online"}`}>
+              <i aria-hidden="true" />
+              <span>{selectedHistory.mode === "local" ? "LOCAL" : "ONLINE"}</span>
+            </span>
+            {selectedHistory.summarySnapshot.aiBadge && (
+              <span className="ai-tier-badge">{selectedHistory.summarySnapshot.aiBadge}</span>
+            )}
+            <span className="arena-turn-chip">
+              <small>{isZh ? "回放结算" : "SAVED"}</small>
+              <b>{selectedHistory.turnCount}T</b>
+            </span>
+          </div>
+          <div className="arena-strip-actions">
+            <small className="muted hide-mobile">
+              {new Date(selectedHistory.endedAt).toLocaleString()}
+            </small>
+            <button type="button" className="arena-icon-btn" onClick={closeHistorySummary}>
+              <ArrowLeftIcon size={14} />
+              <span>{isZh ? "返回对战记录" : "Back to History"}</span>
+            </button>
+          </div>
+        </div>
+
+        <BattleSummaryPanel
+          winner={selectedHistory.winner}
+          turnCount={selectedHistory.turnCount}
+          events={selectedHistory.summarySnapshot.events}
+          playerTeam={selectedHistory.summarySnapshot.playerTeam}
+          opponentTeam={selectedHistory.summarySnapshot.opponentTeam}
+          aiBadge={selectedHistory.summarySnapshot.aiBadge}
+          isLocal={selectedHistory.mode === "local"}
+          onReturn={closeHistorySummary}
+        />
+      </main>
+    );
+  }
+
   const loadTeamTo = (teamId: string, side: "player" | "opponent") => {
     const rec = account.savedTeams.find((x) => x.id === teamId);
     if (!rec) return;
@@ -165,6 +236,7 @@ export function AccountPage({
       })),
       side
     );
+    setLinkedTeam(rec.id, rec.name, side);
     flash(
       isZh
         ? `已将「${rec.name}」载入${side === "opponent" ? "敌方 AI" : "我方"}队伍`
@@ -476,7 +548,11 @@ export function AccountPage({
                     {account.battleHistory.slice(0, 5).map((h) => {
                       const cls = h.winner === "player" ? "win" : h.winner === "opponent" ? "lose" : "draw";
                       return (
-                        <div key={h.id} className="acct-history-card">
+                        <div
+                          key={h.id}
+                          className={`acct-history-card${h.summarySnapshot ? " clickable" : ""}`}
+                          onClick={h.summarySnapshot ? () => openHistorySummary(h.id) : undefined}
+                        >
                           <div className="acct-history-matchup">
                             <div className="acct-history-sprites">
                               {h.playerTeamNames.slice(0, 6).map((n, i) => (
@@ -499,6 +575,23 @@ export function AccountPage({
                             <span className={`acct-history-badge ${cls}`}>
                               {h.winner === "player" ? "WIN" : h.winner === "opponent" ? "LOSS" : "DRAW"}
                             </span>
+                            <button
+                              type="button"
+                              className="nav-btn nav-btn-secondary acct-history-summary-btn"
+                              disabled={!h.summarySnapshot}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                openHistorySummary(h.id);
+                              }}
+                            >
+                              {h.summarySnapshot
+                                ? isZh
+                                  ? "查看结算页"
+                                  : "Summary"
+                                : isZh
+                                  ? "无快照"
+                                  : "No data"}
+                            </button>
                           </div>
                         </div>
                       );
@@ -644,7 +737,11 @@ export function AccountPage({
                   {filteredHistory.map((h) => {
                     const cls = h.winner === "player" ? "win" : h.winner === "opponent" ? "lose" : "draw";
                     return (
-                      <div key={h.id} className="acct-history-card">
+                      <div
+                        key={h.id}
+                        className={`acct-history-card${h.summarySnapshot ? " clickable" : ""}`}
+                        onClick={h.summarySnapshot ? () => openHistorySummary(h.id) : undefined}
+                      >
                         <div className="acct-history-matchup">
                           <div className="acct-history-sprites">
                             {h.playerTeamNames.slice(0, 6).map((n, i) => (
@@ -674,6 +771,23 @@ export function AccountPage({
                           <span className={`acct-history-badge ${cls}`}>
                             {h.winner === "player" ? "WIN" : h.winner === "opponent" ? "LOSS" : "DRAW"}
                           </span>
+                          <button
+                            type="button"
+                            className="nav-btn nav-btn-secondary acct-history-summary-btn"
+                            disabled={!h.summarySnapshot}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              openHistorySummary(h.id);
+                            }}
+                          >
+                            {h.summarySnapshot
+                              ? isZh
+                                ? "查看结算页"
+                                : "View Summary"
+                              : isZh
+                                ? "历史旧记录无快照"
+                                : "Legacy record"}
+                          </button>
                         </div>
                       </div>
                     );

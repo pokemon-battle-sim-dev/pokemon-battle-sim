@@ -7,7 +7,7 @@ import { newId, titleCase, typeColor, typeName } from "../../utils/format";
 import { getPokemonImage } from "../../utils/pokemonAssets";
 import { ratePokemon, rateSquadWithDistribution } from "../../utils/teamRating";
 import { TypeIcon } from "../TypeIcon";
-import { CloseIcon, CopyIcon, PlusIcon, TrashIcon } from "../Icons";
+import { CheckIcon, CloseIcon, CopyIcon, PencilIcon, PlusIcon, TrashIcon } from "../Icons";
 import "../../styles/vault.css";
 
 type VaultTab = "teams" | "pokemon" | "save";
@@ -140,8 +140,12 @@ export function SquadVaultModal({
   side,
   catalog,
   currentTeam,
+  currentTeamName = "",
+  linkedTeamId = null,
   onClose,
   onReplaceTeam,
+  onTeamNameChange,
+  onLinkedTeamChange,
   onNotice,
 }: {
   open: boolean;
@@ -149,24 +153,43 @@ export function SquadVaultModal({
   side: TeamSide;
   catalog: PokedexCatalog;
   currentTeam: TeamEntryInput[];
+  currentTeamName?: string;
+  linkedTeamId?: string | null;
   onClose: () => void;
-  onReplaceTeam: (entries: TeamEntryInput[]) => void;
+  onReplaceTeam: (entries: TeamEntryInput[], name?: string, savedId?: string | null) => void;
+  onTeamNameChange?: (name: string) => void;
+  onLinkedTeamChange?: (id: string | null, name?: string | null) => void;
   onNotice: (msg: string) => void;
 }) {
   const { i18n } = useTranslation();
   const isZh = i18n.language.startsWith("zh");
-  const { account, openModal, saveTeam, duplicateTeam, deleteTeam, savePokemon, deletePokemon } =
-    useAccount();
+  const {
+    account,
+    openModal,
+    saveTeam,
+    updateTeam,
+    renameTeam,
+    duplicateTeam,
+    deleteTeam,
+    savePokemon,
+    deletePokemon,
+  } = useAccount();
 
   const dialogRef = useRef<HTMLDialogElement>(null);
   const [tab, setTab] = useState<VaultTab>(initialTab);
   const [filter, setFilter] = useState<"all" | "player" | "opponent">("all");
-  const [teamName, setTeamName] = useState("");
+  const [teamName, setTeamName] = useState(currentTeamName);
+  const [renamingId, setRenamingId] = useState<string | null>(null);
+  const [renameDraft, setRenameDraft] = useState("");
   const [hovered, setHovered] = useState<HoveredMon | null>(null);
 
   useEffect(() => {
     setTab(initialTab);
   }, [initialTab, open]);
+
+  useEffect(() => {
+    if (open) setTeamName(currentTeamName);
+  }, [open, currentTeamName]);
 
   useEffect(() => {
     const dlg = dialogRef.current;
@@ -185,7 +208,21 @@ export function SquadVaultModal({
   );
   const savedMons = account?.savedPokemon ?? [];
 
-  const handleSaveTeam = async () => {
+  const linkedRecord = linkedTeamId
+    ? account?.savedTeams.find((tm) => tm.id === linkedTeamId) ?? null
+    : null;
+
+  const commitVaultRename = async (id: string, fallbackName: string) => {
+    const trimmed = renameDraft.trim();
+    if (trimmed && trimmed !== fallbackName) {
+      await renameTeam(id, trimmed);
+      if (id === linkedTeamId) onTeamNameChange?.(trimmed);
+      onNotice(isZh ? `队伍已重命名为「${trimmed}」` : `Renamed team to "${trimmed}"`);
+    }
+    setRenamingId(null);
+  };
+
+  const handleSaveTeam = async (overwriteLinked = false) => {
     if (!account) {
       onClose();
       openModal();
@@ -194,10 +231,19 @@ export function SquadVaultModal({
     if (!currentTeam.length) return;
     const label =
       teamName.trim() ||
+      currentTeamName.trim() ||
       `${side === "opponent" ? "AI" : "My"} Squad · ${currentTeam.map((e) => titleCase(e.pokemon.name)).slice(0, 2).join("/")}`;
-    await saveTeam(label, currentTeam, side);
-    setTeamName("");
-    onNotice(isZh ? `已保存队伍「${label}」` : `Saved team "${label}"`);
+    if (overwriteLinked && linkedRecord) {
+      await updateTeam(linkedRecord.id, { name: label, entries: currentTeam, side });
+      onTeamNameChange?.(label);
+      onLinkedTeamChange?.(linkedRecord.id, label);
+      onNotice(isZh ? `已更新队伍「${label}」` : `Updated team "${label}"`);
+    } else {
+      await saveTeam(label, currentTeam, side);
+      onTeamNameChange?.(label);
+      onNotice(isZh ? `已保存队伍「${label}」` : `Saved team "${label}"`);
+    }
+    setTeamName(label);
     setTab("teams");
   };
 
@@ -316,7 +362,44 @@ export function SquadVaultModal({
                     <div key={tm.id} className="vault-team-card">
                       <div className="vault-team-head">
                         <h3>
-                          <span>{tm.name}</span>
+                          {renamingId === tm.id ? (
+                            <span className="team-name-editor">
+                              <input
+                                value={renameDraft}
+                                onChange={(e) => setRenameDraft(e.target.value)}
+                                onKeyDown={(e) => {
+                                  if (e.key === "Enter") void commitVaultRename(tm.id, tm.name);
+                                  if (e.key === "Escape") setRenamingId(null);
+                                }}
+                                onBlur={() => void commitVaultRename(tm.id, tm.name)}
+                                maxLength={48}
+                                autoFocus
+                                aria-label={isZh ? "编辑队伍名称" : "Rename team"}
+                                className="team-name-input"
+                              />
+                              <button
+                                type="button"
+                                className="nav-btn nav-btn-primary"
+                                style={{ padding: "4px 8px", fontSize: "0.72rem" }}
+                                onMouseDown={(e) => e.preventDefault()}
+                                onClick={() => void commitVaultRename(tm.id, tm.name)}
+                                aria-label={isZh ? "保存队伍名称" : "Save team name"}
+                              >
+                                <CheckIcon size={13} />
+                              </button>
+                            </span>
+                          ) : (
+                            <span
+                              style={{ cursor: "pointer" }}
+                              title={isZh ? "点击重命名队伍" : "Click to rename team"}
+                              onClick={() => {
+                                setRenamingId(tm.id);
+                                setRenameDraft(tm.name);
+                              }}
+                            >
+                              {tm.name}
+                            </span>
+                          )}
                           <span className="slot-pill">
                             {tm.side === "opponent" ? "AI" : "PLAYER"} · {rating.overallScore}
                           </span>
@@ -330,13 +413,27 @@ export function SquadVaultModal({
                                 tm.entries.slice(0, MAX_TEAM_SIZE).map((e) => ({
                                   id: newId(),
                                   pokemon: structuredClone(e.pokemon),
-                                }))
+                                })),
+                                tm.name,
+                                tm.id
                               );
                               onNotice(isZh ? `已载入队伍「${tm.name}」` : `Loaded "${tm.name}"`);
                               onClose();
                             }}
                           >
                             {isZh ? "载入当前队伍" : "Load Squad"}
+                          </button>
+                          <button
+                            type="button"
+                            className="nav-btn nav-btn-secondary"
+                            title={isZh ? "重命名" : "Rename"}
+                            aria-label={isZh ? `重命名 ${tm.name}` : `Rename ${tm.name}`}
+                            onClick={() => {
+                              setRenamingId(tm.id);
+                              setRenameDraft(tm.name);
+                            }}
+                          >
+                            <PencilIcon size={13} />
                           </button>
                           <button
                             type="button"
@@ -427,16 +524,36 @@ export function SquadVaultModal({
               <div className="vault-save-row">
                 <input
                   value={teamName}
-                  onChange={(e) => setTeamName(e.target.value)}
+                  maxLength={48}
+                  onChange={(e) => {
+                    setTeamName(e.target.value);
+                    onTeamNameChange?.(e.target.value);
+                  }}
                   placeholder={isZh ? "输入队伍名称（如：关都雨天队）…" : "Name this squad (e.g. Kanto Rain)…"}
                 />
+                {linkedRecord && (
+                  <button
+                    type="button"
+                    className="nav-btn nav-btn-primary"
+                    disabled={!currentTeam.length}
+                    onClick={() => void handleSaveTeam(true)}
+                  >
+                    {isZh ? "保存覆盖原队伍" : "Update Saved"}
+                  </button>
+                )}
                 <button
                   type="button"
-                  className="nav-btn nav-btn-primary"
+                  className={`nav-btn ${linkedRecord ? "nav-btn-secondary" : "nav-btn-primary"}`}
                   disabled={!currentTeam.length}
-                  onClick={() => void handleSaveTeam()}
+                  onClick={() => void handleSaveTeam(false)}
                 >
-                  {isZh ? "保存整支队伍" : "Save Full Squad"}
+                  {linkedRecord
+                    ? isZh
+                      ? "另存为新队伍"
+                      : "Save as New"
+                    : isZh
+                      ? "保存整支队伍"
+                      : "Save Full Squad"}
                 </button>
               </div>
 

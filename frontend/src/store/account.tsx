@@ -29,6 +29,10 @@ interface AccountContextValue {
   savePokemon: (label: string, pokemon: BuiltPokemon, side?: "player" | "opponent" | "any") => Promise<void>;
   deletePokemon: (id: string) => Promise<void>;
   saveTeam: (name: string, entries: TeamEntryInput[], side: "player" | "opponent") => Promise<void>;
+  updateTeam: (
+    id: string,
+    patch: { name?: string; entries?: TeamEntryInput[]; side?: "player" | "opponent" }
+  ) => Promise<void>;
   duplicateTeam: (id: string) => Promise<void>;
   renameTeam: (id: string, name: string) => Promise<void>;
   deleteTeam: (id: string) => Promise<void>;
@@ -88,6 +92,16 @@ export function AccountProvider({ children }: { children: ReactNode }) {
     [store]
   );
 
+  const updateTeam = useCallback(
+    async (
+      id: string,
+      patch: { name?: string; entries?: TeamEntryInput[]; side?: "player" | "opponent" }
+    ) => {
+      setAccount(await store.updateTeam(id, patch));
+    },
+    [store]
+  );
+
   const deleteTeam = useCallback(
     async (id: string) => {
       setAccount(await store.deleteTeam(id));
@@ -140,12 +154,13 @@ export function AccountProvider({ children }: { children: ReactNode }) {
       savePokemon,
       deletePokemon,
       saveTeam,
+      updateTeam,
       duplicateTeam,
       renameTeam,
       deleteTeam,
       recordBattle,
     }),
-    [account, trainerStats, modalOpen, register, login, logout, updateProfile, savePokemon, deletePokemon, saveTeam, duplicateTeam, renameTeam, deleteTeam, recordBattle]
+    [account, trainerStats, modalOpen, register, login, logout, updateProfile, savePokemon, deletePokemon, saveTeam, updateTeam, duplicateTeam, renameTeam, deleteTeam, recordBattle]
   );
 
   return <AccountContext.Provider value={value}>{children}</AccountContext.Provider>;

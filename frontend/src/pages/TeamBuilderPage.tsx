@@ -57,8 +57,14 @@ export function TeamBuilderPage({
   const {
     team,
     opponentTeam,
+    teamName,
+    opponentTeamName,
+    linkedTeamId,
+    linkedOpponentTeamId,
     aiDifficulty,
     setAiDifficulty,
+    setTeamName,
+    setLinkedTeam,
     builder,
     addToTeam,
     updateTeamEntry,
@@ -271,18 +277,28 @@ export function TeamBuilderPage({
 
   const renderSquadEditor = (side: TeamSide) => {
     const list = side === "opponent" ? opponentTeam : team;
+    const currentName = side === "opponent" ? opponentTeamName : teamName;
+    const currentLinkedId = side === "opponent" ? linkedOpponentTeamId : linkedTeamId;
     return (
       <SquadBuilderStepPage
         side={side}
         catalog={catalog}
         team={list}
+        teamName={currentName}
+        linkedTeamId={currentLinkedId}
         starterBusy={starterBusy}
         onBuildNew={() => openNewBuilder(null, side)}
         onEdit={(entry) => openEditor({ entryId: entry.id, side, pokemon: entry.pokemon })}
         onCopy={(entryId) => handleCopy(entryId, side)}
         onRemove={(entryId) => removeTeamEntry(entryId, side)}
         onReorder={(from, to) => reorderTeam(from, to, side)}
-        onReplace={(entries) => replaceTeam(entries, side)}
+        onReplace={(entries, nextName, savedId) => {
+          replaceTeam(entries, side);
+          if (savedId !== undefined) setLinkedTeam(savedId, nextName ?? null, side);
+          else if (nextName !== undefined) setTeamName(nextName, side);
+        }}
+        onTeamNameChange={(name) => setTeamName(name, side)}
+        onLinkedTeamChange={(id, name) => setLinkedTeam(id, name, side)}
         onClear={() => clearTeam(side)}
         onQuickStarter={() => void generateStarterSquad(side)}
         onQuickAddRecommended={(species) => quickAddRecommended(species, side)}
