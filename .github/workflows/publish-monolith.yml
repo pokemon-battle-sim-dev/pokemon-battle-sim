@@ -85,6 +85,14 @@ jobs:
           fi
           echo "tag $TAG is an ancestor of main"
 
+      - name: Measure effective code volume & SLOC
+        run: |
+          METRICS_MD="code-metrics-${TAG}.md"
+          METRICS_JSON="code-metrics-${TAG}.json"
+          python3 scripts/code_metrics.py --tag "$TAG" --md-out "$METRICS_MD" --json-out "$METRICS_JSON"
+          echo "METRICS_MD=$METRICS_MD" >> "$GITHUB_ENV"
+          echo "METRICS_JSON=$METRICS_JSON" >> "$GITHUB_ENV"
+
       - name: Log in to GHCR
         run: |
           echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
@@ -280,6 +288,8 @@ jobs:
 
           upload_if_needed "$TAR_FILE"
           upload_if_needed "$TAR_SHA"
+          if [ -n "${METRICS_MD:-}" ] && [ -f "$METRICS_MD" ]; then upload_if_needed "$METRICS_MD"; fi
+          if [ -n "${METRICS_JSON:-}" ] && [ -f "$METRICS_JSON" ]; then upload_if_needed "$METRICS_JSON"; fi
 
       - name: Verify assets and publish release
         if: env.DRY_RUN != 'true'
@@ -291,6 +301,11 @@ jobs:
             printf '%s' "$NAMES" | grep -qxF "$f" || { echo "::error:: asset $f missing after upload"; exit 1; }
           done
           gh release edit "$TAG" --draft=false
+          if [ -n "${METRICS_MD:-}" ] && [ -f "$METRICS_MD" ]; then
+            BODY="$(gh release view "$TAG" --json body --jq '.body')"
+            printf '%s\n\n%s\n' "$BODY" "$(cat "$METRICS_MD")" > /tmp/release_notes.md
+            gh release edit "$TAG" --notes-file /tmp/release_notes.md
+          fi
           echo "release $TAG published"
 
       - name: Update latest tag (stable only, fail-closed)

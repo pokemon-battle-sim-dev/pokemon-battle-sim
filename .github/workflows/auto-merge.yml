@@ -12,6 +12,7 @@ permissions:
   contents: write
   pull-requests: write
   checks: read
+  actions: write
 
 concurrency:
   group: auto-merge-${{ github.event.workflow_run.head_sha }}
@@ -102,5 +103,11 @@ jobs:
               subprocess.check_call(
                   ["gh", "pr", "merge", str(num), "--repo", repo, "--squash", "--delete-branch"]
               )
-              print(f"Merged PR #{num}.")
+              print(f"Merged PR #{num}. Triggering post-merge verification on main...")
+              # GitHub intentionally skips on:push workflows for commits merged with
+              # GITHUB_TOKEN; explicitly dispatching guarantees every merge to main
+              # receives a fresh CI + Docker/CD verify pass.
+              for wf in ("ci.yml", "docker.yml"):
+                  subprocess.check_call(["gh", "workflow", "run", wf, "--repo", repo, "--ref", "main"])
+              print(f"Dispatched post-merge CI & Docker verify workflows for main.")
           PY
