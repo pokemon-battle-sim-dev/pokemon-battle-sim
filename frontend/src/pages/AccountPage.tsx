@@ -492,7 +492,7 @@ export function AccountPage({
                               {isZh ? "佩戴" : "Equip"}
                             </button>
                           )}
-                          {equipped && <small style={{ color: "#6ee7b7", fontWeight: 700 }}>{isZh ? "佩戴中" : "Active"}</small>}
+                          {equipped && <small style={{ color: "var(--color-success)", fontWeight: 700 }}>{isZh ? "佩戴中" : "Active"}</small>}
                         </div>
                         <small>{isZh ? tInfo.descZh : tInfo.descEn}</small>
                       </div>

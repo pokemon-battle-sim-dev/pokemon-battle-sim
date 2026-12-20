@@ -472,7 +472,7 @@ export function LocalBattlePage({
         coachMode
           ? {
               background: "linear-gradient(135deg, var(--accent), var(--accent-2))",
-              color: "#fff",
+              color: "var(--color-on-primary)",
               borderColor: "transparent",
             }
           : undefined

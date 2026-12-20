@@ -33,7 +33,7 @@ export function PokemonBattleCard({
 
   const accent = typeColor(member.types[0] ?? "normal");
   const fillBg = fainted
-    ? "#64748b"
+    ? "var(--color-muted)"
     : hpColor(curHp, maxHp);
 
   const footerTone = fainted || low ? "danger" : warn ? "warn" : "";

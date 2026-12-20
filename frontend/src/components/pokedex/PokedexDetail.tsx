@@ -88,7 +88,7 @@ function StatRadar({ stats, accent }: { stats: Record<string, number>; accent: s
         const raw = Number(stats[ax.key] ?? stats[ax.alt] ?? 0);
         const ratio = Math.max(0.08, Math.min(1, raw / maxStat));
         const [px, py] = point(i, radius * ratio);
-        return <circle key={ax.key} cx={px} cy={py} r="3.4" fill={accent} stroke="#fff" strokeWidth="1" />;
+        return <circle key={ax.key} cx={px} cy={py} r="3.4" fill={accent} stroke="var(--color-bg)" strokeWidth="1" />;
       })}
     </svg>
   );

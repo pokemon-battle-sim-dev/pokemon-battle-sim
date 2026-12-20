@@ -109,7 +109,7 @@ export function LoadingVisualizer({
               cy="29"
               r={r}
               fill="none"
-              stroke={allReady ? "#52c987" : "#5b9ef5"}
+              stroke={allReady ? "var(--color-success)" : "var(--color-info)"}
               strokeWidth="5"
               strokeLinecap="round"
               strokeDasharray={c}

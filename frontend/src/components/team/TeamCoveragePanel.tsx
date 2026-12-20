@@ -11,19 +11,19 @@ import { SparklesIcon } from "../Icons";
 type Chart = Record<string, Record<string, number>>;
 
 const GRADE_BG: Record<Grade, string> = {
-  excellent: "linear-gradient(145deg,#3e9c6d,#1f7148)",
-  solid: "linear-gradient(145deg,#3b8cc9,#23598a)",
-  fair: "linear-gradient(145deg,#d9a63f,#a9771f)",
-  weak: "linear-gradient(145deg,#e16b62,#bc424e)",
-  building: "linear-gradient(145deg,#5a6470,#3a424e)",
+  excellent: "linear-gradient(145deg, var(--color-success), color-mix(in srgb, var(--color-success) 62%, var(--color-bg)))",
+  solid: "linear-gradient(145deg, var(--color-info), color-mix(in srgb, var(--color-info) 62%, var(--color-bg)))",
+  fair: "linear-gradient(145deg, var(--color-accent), color-mix(in srgb, var(--color-accent) 62%, var(--color-bg)))",
+  weak: "linear-gradient(145deg, var(--color-danger), color-mix(in srgb, var(--color-danger) 62%, var(--color-bg)))",
+  building: "linear-gradient(145deg, var(--color-muted), color-mix(in srgb, var(--color-muted) 55%, var(--color-bg)))",
 };
 
 const GRADE_RING_COLOR: Record<Grade, string> = {
-  excellent: "#52c987",
-  solid: "#5b9ef5",
-  fair: "#f4c75b",
-  weak: "#ef4444",
-  building: "#678097",
+  excellent: "var(--color-success)",
+  solid: "var(--color-info)",
+  fair: "var(--color-accent)",
+  weak: "var(--color-danger)",
+  building: "var(--color-muted)",
 };
 
 function ScoreRing({ score, grade }: { score: number; grade: Grade }) {

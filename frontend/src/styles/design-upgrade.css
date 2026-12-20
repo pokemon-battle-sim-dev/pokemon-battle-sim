@@ -23,9 +23,9 @@ body {
 
 :root:not([data-theme="light"]):not([data-theme="meadow"]) body {
   background-image:
-    radial-gradient(ellipse 900px 480px at 14% -8%, rgba(56, 189, 248, 0.13), transparent 62%),
-    radial-gradient(ellipse 760px 440px at 88% 4%, rgba(244, 63, 94, 0.11), transparent 60%),
-    radial-gradient(rgba(148, 163, 184, 0.08) 1px, transparent 1px);
+    radial-gradient(ellipse 900px 480px at 14% -8%, color-mix(in srgb, var(--color-primary) 16%, transparent), transparent 62%),
+    radial-gradient(ellipse 760px 440px at 88% 4%, color-mix(in srgb, var(--color-accent) 9%, transparent), transparent 60%),
+    radial-gradient(color-mix(in srgb, var(--color-muted) 10%, transparent) 1px, transparent 1px);
   background-size: auto, auto, 28px 28px;
 }
 
@@ -33,7 +33,7 @@ body {
 .naval-topbar {
   backdrop-filter: blur(18px) saturate(140%);
   -webkit-backdrop-filter: blur(18px) saturate(140%);
-  border-bottom: 1px solid rgba(148, 163, 184, 0.16);
+  border-bottom: 1px solid var(--color-border-strong);
 }
 
 .naval-topbar .nav button {
@@ -87,13 +87,13 @@ body {
 .species-cell:hover {
   transform: translateY(-4px);
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.1),
-    0 16px 34px color-mix(in srgb, var(--type-accent, #3b82f6) 24%, rgba(0, 0, 0, 0.38));
+    inset 0 1px 0 color-mix(in srgb, var(--color-fg) 10%, transparent),
+    0 16px 34px color-mix(in srgb, var(--type-accent, var(--color-primary)) 24%, color-mix(in srgb, var(--color-bg) 45%, transparent));
 }
 
 .pb-slot:not(.empty):hover {
   transform: translateY(-2px);
-  border-color: color-mix(in srgb, var(--slot-accent, #3b82f6) 65%, rgba(255, 255, 255, 0.3));
+  border-color: color-mix(in srgb, var(--slot-accent, var(--color-primary)) 65%, color-mix(in srgb, var(--color-fg) 30%, transparent));
 }
 
 /* Clean accessible focus rings across all interactive elements */
@@ -102,22 +102,22 @@ a:focus-visible,
 input:focus-visible,
 select:focus-visible,
 textarea:focus-visible {
-  outline: 2px solid var(--accent-2, #60a5fa);
+  outline: 2px solid var(--accent-2, var(--color-info));
   outline-offset: 2px;
 }
 
 /* Smooth primary CTA sheen */
 .nav-btn-primary {
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.25),
-    0 8px 22px color-mix(in srgb, var(--accent, #ef4444) 36%, transparent);
+    inset 0 1px 0 color-mix(in srgb, var(--color-on-primary) 25%, transparent),
+    0 8px 22px color-mix(in srgb, var(--accent, var(--color-primary)) 36%, transparent);
 }
 
 .nav-btn-primary:hover:not(:disabled) {
   transform: translateY(-1px);
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.3),
-    0 12px 26px color-mix(in srgb, var(--accent, #ef4444) 44%, transparent);
+    inset 0 1px 0 color-mix(in srgb, var(--color-on-primary) 30%, transparent),
+    0 12px 26px color-mix(in srgb, var(--accent, var(--color-primary)) 44%, transparent);
 }
 
 /* Gentle entrance animation on main page containers (never inside zero-scroll arena) */
@@ -164,7 +164,7 @@ textarea:focus-visible {
   padding: 14px 16px;
   border-radius: 16px;
   border: 1px solid var(--border-strong);
-  background: var(--surface, rgba(15, 28, 46, 0.86));
+  background: var(--surface, var(--color-surface));
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
   display: flex;
   flex-direction: column;

@@ -112,7 +112,7 @@ function TeamStatsList({
                   <span
                     style={{
                       width: `${hpPct}%`,
-                      background: s.fainted ? "#64748b" : hpColor(s.currentHp, s.maxHp),
+                      background: s.fainted ? "var(--color-muted)" : hpColor(s.currentHp, s.maxHp),
                     }}
                   />
                 </div>
