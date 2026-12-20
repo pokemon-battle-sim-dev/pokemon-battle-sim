@@ -10,7 +10,7 @@
 | --- | --- |
 | 端点可达 | ✅ `https://aichat.dukekunshan.edu.cn` 可访问，`/api/version` 返回 Open WebUI `0.14.0` |
 | 平台调用格式 | ✅ `/openapi.json` 明确声明 `POST /api/embeddings`（以及 `/api/v1/embeddings`）为 OpenAI 兼容格式：Bearer 认证，请求 `{model, input}`，响应 `data[].embedding` |
-| 真实 API key | ❌ 注册表 `HKCU\Environment\DKU_API_Key` 存在（51 字符、`sk-` 前缀），但用它调用 `/api/embeddings`、`/api/v1/embeddings`、`/api/models`、`/api/v1/models` 均返回 **HTTP 401**：`Your session has expired or the token is invalid. Please sign in again.` |
+| 真实 API key | ❌ 注册表 `HKCU\Environment\DKU_API_Key` 存在（51 字符、`sk-` 前缀），但 Bearer / 裸 Authorization / X-API-Key 三种认证方式调用 `/api/embeddings`、`/api/v1/embeddings`、`/api/models`、`/api/v1/models` 均返回 **HTTP 401**。该 key 的 48 位十六进制主体也不符合 DKU 当前 Open WebUI `0.14.0` 生成的 `sk-`+32 位十六进制格式（详见下文「认证变体排查」） |
 | 真实 embedding | ❌ 因 401 未能验证 `Qwen3-Embedding-8B`（4096 维）在账号下是否可用 |
 | 真实 rerank | ❌ DKU OpenAPI 中没有重排/打分路径；`/v1/rerank`、`/api/rerank`、`/api/v1/rerank`、`/rerank` 均返回 HTTP 405。Open WebUI 本身不公开重排路由，需要独立的重排服务（见下文） |
 | 离线 mock 验证 | ✅ `test_rag.py` 8 个用例全部通过（本地 HTTP 测试服务按同样的 HTTP 契约模拟 4096 维 embedding 与 rerank，**不代表真实模型验证**） |
@@ -18,7 +18,7 @@
 
 ### 卡点与恢复办法
 
-1. **凭据**：请向 DKU 平台重新获取有效 API key，写入用户环境变量 `DKU_API_Key`（或更新注册表 `HKCU\Environment\DKU_API_Key`）后重开进程，再执行下方「真实索引」。如果组织要求轮换已暴露的 key，请先轮换。
+1. **凭据**：请登录 DKU aichat（`https://aichat.dukekunshan.edu.cn`）网页端，在 `Settings > Profile > API keys` 重新创建/复制当前实例签发的 key（Open WebUI 0.14.0 应为 **35 字符**：`sk-` + 32 位十六进制），替换用户环境变量 `DKU_API_Key`（或注册表 `HKCU\Environment\DKU_API_Key`），重开终端/DSH 后再执行下方「真实索引」。如果组织要求轮换已暴露的 key，请先轮换。当前注册表里的 51 字符 key 被服务端判定无效（见下文）。
 2. **重排服务**：DKU aichat 当前没有重排 API。可选方案：
    - 不配置重排：`query` 默认退化为纯 embedding 稠密检索，并在 stderr 给出警告（`reranked: false`）。
    - 自备兼容契约的重排服务后设置 `DKU_RERANK_URL`（见「接入重排器」）。embedding 和 rerank 两个模型名分别写死为 `Qwen3-Embedding-8B` / `Qwen3-Reranker-8B`；如果外部重排服务使用别的模型名，需要改 `rag.py` 中的 `RERANK_MODEL`。
@@ -116,6 +116,26 @@ POST .../v1/rerank          -> HTTP 405（/api/rerank、/api/v1/rerank、/rerank
 ```
 
 结论：HTTP 契约与工具实现一致，**真实索引/真实检索因 key 401 未验证**；修复 key 后重新运行 `index` 和 `query` 并记录结果即可完成线上验收。若模型在有效 key 下不可用，错误信息会直接显示服务端 HTTP 状态与响应摘要。
+
+### 认证变体排查（2026-12-21）
+
+**key 来源精确比对（只展示脱敏信息）：**
+
+- 当前 DSH/PowerShell 进程环境 `os.environ` 中**没有** `DKU_API_Key`；`rag.py` 因而回退读取注册表。
+- `HKCU\Environment\DKU_API_Key`：`REG_SZ`，长度 **51**，`sk-7f…bd51`，`sha256` 前 12 位 `711ad564de9f`；`sk-` 后为 **48 位小写十六进制字符**；纯 ASCII；无首尾空白、无换行、无引号、无内部空白。`HKCU\Environment` 中没有其他 DKU key。
+- 服务端为 Open WebUI `0.14.0`。其 `v0.14.0` 源码 [`create_api_key()`](https://raw.githubusercontent.com/open-webui/open-webui/v0.14.0/backend/open_webui/utils/auth.py) 为 `key = str(uuid.uuid4()).replace('-', ''); return f'sk-{key}'`，即 **`sk-` + 32 位十六进制 = 35 字符**；[Open WebUI API Keys 文档](https://docs.openwebui.com/features/authentication-access/api-keys/)也写明密钥格式为 `sk-` 后跟 32 个十六进制字符。注册表中的 51 字符值**不是该版本实例新生成密钥的格式**（可能是旧版本/其他服务/其他平台的 key，或复制错值）。
+
+**6 个认证头 × 路径组合（body 均为 `{"model":"Qwen3-Embedding-8B","input":"test"}`，直连不复用代理、不跟随重定向；`<key>` 为上述注册表值，已脱敏）：**
+
+| 请求头 | `POST /api/v1/embeddings` | `POST /api/embeddings` |
+| --- | --- | --- |
+| `Authorization: Bearer <key>` | **401** `{"detail":"Your session has expired or the token is invalid. Please sign in again."}` | **401** `{"detail":"Your session has expired or the token is invalid. Please sign in again."}` |
+| `Authorization: <key>`（无 Bearer） | **401** `{"detail":"Not authenticated"}` | **401** `{"detail":"Not authenticated"}` |
+| `X-API-Key: <key>` | **401** `{"detail":"Your session has expired or the token is invalid. Please sign in again."}` | **401** `{"detail":"Your session has expired or the token is invalid. Please sign in again."}` |
+
+补充：`GET /api/models`、`/api/v1/models` 在三种认证头下也分别返回同样的 `invalid token` / `Not authenticated` / `invalid token` 401；加浏览器 UA、Origin、Referer 后 Bearer 仍 401；`GET /health` 与 `GET /api/config` 无认证均 200（Open WebUI 0.14.0，OIDC `Duke NetID`）。响应无 `WWW-Authenticate` / `Location`，均为 JSON 401。
+
+**结论：** Bearer 与 `X-API-Key` 都被 Open WebUI 当作 API key 处理，但服务端查不到该 key、直接 401（`invalid token`）；不是“需要网页 JWT”的提示，也不是 header 大小写/拼写问题。按 Open WebUI 0.14.0 的认证逻辑，若 key 本身有效但 API Keys 总开关关闭或权限不足，应返回 **403** 而不是 401；当前所有 key 端点都在凭据查找阶段被拒。因此最可能原因是**注册表里的这个 `sk-…` 值不是 DKU aichat 当前实例签发的有效 API key**（长度与当前版本签发格式不符），而不是 embedding 权限/模型配置问题（后者需先通过认证才会暴露）。需用户在 DKU 网页端重新生成 key（应为 `sk-`+32 hex，35 字符）并替换注册表/环境变量后重试。
 
 ## 文件
 
