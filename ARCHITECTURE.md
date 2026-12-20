@@ -353,3 +353,17 @@ variable change — no engine code changes.
 | Change team-building UX | `frontend/src/pages/TeamBuilderPage.tsx`, `frontend/src/store/teamBuilder.tsx` |
 | Change the data source / add caching | `src/api.py`, `src/server/routes/pokedex.py` |
 | Add an image or change image handling | `frontend/src/utils/pokemonAssets.ts`, `deploy/nginx.conf` |
+
+---
+
+## 10. v1.0.1 Platform Additions
+
+| Subsystem | Key Modules | Design Notes |
+|---|---|---|
+| **Browser-first local engine** | `frontend/src/battle/engine/{battleEngine,engineTypes,engineField,damage,typeChart}.ts` | Mirrors Python engine rules offline with seeded PRNG and zero network calls |
+| **Cross-engine parity contract** | `frontend/src/battle/engine/parity_vectors.json`, `parityVectors.test.ts`, `tests/test_engine_parity_vectors.py` | Single JSON fixture executed by both pytest and Vitest; co-located in `frontend/` so Docker builds stay lean |
+| **PUCT Move + Switch MCTS Coach** | `frontend/src/battle/engine/mcts.ts`, `BattleArenaShell.tsx`, `ActionSelector.tsx`, `MoveSelector.tsx`, `SwitchSelector.tsx` | Calibrated sigmoid win-probability curve (`k=4.8`), `maxDepth=4`, root evaluation of both usable moves and reserve switches (including forced switches) |
+| **Offline-first Trainer Hub & Vault** | `data/accountStore.ts`, `utils/trainerProfile.ts`, `AccountDropdown.tsx`, `AccountPage.tsx`, `SavedTeamDeckCard.tsx`, `SquadVaultModal.tsx` | IndexedDB salted SHA-256 accounts, RPG points & unlockable titles, GitHub-style dropdown, 6-slot team deck cards, and hover stat/moveset popovers |
+| **4-Step Setup Wizard & Pipeline Viz** | `pages/TeamBuilderPage.tsx`, `components/team/wizard/*.tsx`, `components/landing/LoadingVisualizer.tsx` | Focused Mode → AI → Player Team → AI Squad flow; weighted 5-stage offline loading visualizer |
+| **Post-Battle Summary Side MVPs** | `utils/battleStats.ts`, `components/battle/BattleSummaryPanel.tsx` | Computes independent `YOUR MVP` and `ENEMY MVP` badges strictly from the ordered `BattleEvent` stream |
+| **Automated Release Factory** | `.github/workflows/{auto-merge,ci,docker,publish-monolith}.yml`, `scripts/{code_metrics.py,release.ps1}` | Auto-merges green PRs, explicitly dispatches post-merge `main` CI/Docker verification, records effective SLOC before every `v*` monolith release |

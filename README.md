@@ -22,10 +22,10 @@ The project **began as a two-week course project** and has been continuously eng
 | Dimension | Highlights |
 |---|---|
 | **Core Engine** | 7 decoupled acyclic Python modules (`battle_constants`, `battle_transform`, `battle_helpers`, `battle_switching`, `battle_status_moves`, `battle_end_of_turn`, `battle`); 937 cataloged moves; non-item single-battle mechanics covered |
-| **Browser-First Runtime** | Pure TS local battle engine inspired by `@pkmn/sim`, seeded PRNG, bundled 676 KB offline catalog + IndexedDB cache, 604 preloaded visual assets, and Service Worker offline shell |
-| **Tactical AI & Coach** | 5 difficulty tiers (`easy` / `normal` / `hard` / `expert` / `mcts`) selected **before battle**, plus a Decoupled-UCB1 MCTS Coach Mode displaying real-time win rates and per-move deltas |
-| **UX & Engineering** | Drag-and-drop Player & Opponent team builders, greedy max-score Quick Starter, unified **Desktop + Mobile zero-scroll Battle Arena**, slide-over log drawer, and scrollable post-battle Summary screen |
-| **Quality & DevOps** | Automated pytest (`635+` passing) + Vitest (`117` passing) + Playwright/Puppeteer zero-overflow geometry checks + `cd-verify` runtime proxy smoke test + release-only `cd-deploy.yml` + K3s/Helm reference charts |
+| **Browser-First Runtime** | Pure TS local battle engine locked to Python via shared parity vectors (`parity_vectors.json`), seeded PRNG, bundled 676 KB offline catalog + IndexedDB cache, 604 preloaded visual assets (throttled `4/4/4/3` concurrency), and Service Worker |
+| **Tactical AI & Coach** | 5 pre-battle AI tiers (`easy` / `normal` / `hard` / `expert` / `mcts`); upgraded **PUCT Simultaneous-Move MCTS** with calibrated sigmoid win-rate deltas ranking **both Moves and Reserve Switches** (including forced switches) |
+| **UX & Trainer Hub** | 4-Step Setup Wizard, **dedicated Squad Vault** with hover stat/moveset cards, **GitHub-style Trainer Hub** (customizable avatar/banner/bio, RPG points & unlockable titles, `pokemonbuilder.app`-inspired 6-slot team decks), unified zero-scroll Desktop + Mobile Arena, **Your MVP + Enemy MVP** summary screen |
+| **Quality & Release Factory** | pytest (`635+`) + Vitest (`153`) + automated 27-check responsive & image-decode audits + `cd-verify` smoke tests + **green-PR auto-merge** + **post-merge `main` CI dispatch** + **pre-release effective SLOC tracking** (`scripts/code_metrics.py`) + release-only `publish-monolith.yml` & K3s/Helm charts |
 
 ### Origin & Evolution
 
@@ -35,6 +35,7 @@ The project **began as a two-week course project** and has been continuously eng
 | **Full-Stack Refactor** | Extracted pure engine + session layer → FastAPI OpenAPI backend → React + TypeScript SPA with `BattleEvent` playback |
 | **Engine & Local Runtime** | Decoupled 3,153-line `battle.py` into 7 acyclic modules; completed non-item single-battle move mechanics; built offline-ready browser runtime with IndexedDB + Service Worker |
 | **AI, UX & Cloud-Native** | Added 5-tier AI + MCTS Coach Mode, customizable opponent squads, zero-scroll arena, automated `cd-verify` CI/CD, GitHub Pages showcase, and K3s/Helm demo manifests |
+| **v1.0.1 Platform Release** | Added offline-first Trainer Hub & Squad Vault hover cards, 4-step Setup Wizard, sigmoid Move+Switch MCTS Coach, Enemy MVP summary, shared parity vectors, green-PR auto-merge + post-merge `main` CI, and automated pre-release SLOC reporting (`61,566` effective SLOC) |
 
 ---
 
@@ -385,7 +386,7 @@ python scripts/verify_status_effects.py  # every ailment move applies its status
 | `src/ui/` | Legacy Streamlit UI |
 | `frontend/` | React + TypeScript SPA (pages, components, hooks, store, api client, utils) |
 | `tests/` | pytest suite (mechanics, correctness, API, serialization) |
-| `scripts/` | Verification sweeps (all-moves, status-effects) |
+| `scripts/` | Verification sweeps (`verify_all_moves.py`, `verify_status_effects.py`), `release.ps1`, `test_release_smoke.ps1`, and `code_metrics.py` |
 | `move_categories/` | Per-category move manifests (JSON) |
 | `deploy/` | nginx config + single-image monolith build |
 

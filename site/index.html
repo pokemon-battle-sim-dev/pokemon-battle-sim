@@ -14,8 +14,9 @@
       <h1>Pokémon Battle Simulator</h1>
       <p class="lead">
         A production-styled full-stack turn-based battle engine built for engineering rigor:
-        modular Python core, FastAPI contract layer, deterministic React + TypeScript browser runtime,
-        4-tier tactical AI, automated CI/CD smoke verification, and K3s/Helm reference manifests.
+        modular Python core, FastAPI contract layer, cross-engine-verified TypeScript browser runtime,
+        PUCT Move+Switch MCTS Coach, GitHub-style Trainer Hub, Squad Vault hover cards,
+        and an automated auto-merge + post-merge CI + SLOC-tracked monolith release factory.
       </p>
       <div class="cta-row">
         <a class="btn btn-primary" href="https://github.com/pokemon-battle-sim-dev/pokemon-battle-sim">View Source on GitHub</a>
@@ -24,11 +25,11 @@
       </div>
 
       <div class="metrics">
+        <div class="metric"><strong>61.5k</strong><span>Effective SLOC</span></div>
         <div class="metric"><strong>937</strong><span>Cataloged Moves</span></div>
         <div class="metric"><strong>635+</strong><span>Pytest Passing</span></div>
-        <div class="metric"><strong>117</strong><span>Vitest Passing</span></div>
+        <div class="metric"><strong>153</strong><span>Vitest Passing</span></div>
         <div class="metric"><strong>604</strong><span>Cached Assets</span></div>
-        <div class="metric"><strong>7</strong><span>Engine Modules</span></div>
         <div class="metric"><strong>5</strong><span>AI Tiers (+MCTS)</span></div>
       </div>
     </div>
@@ -71,19 +72,19 @@
           </p>
         </article>
         <article class="card">
-          <h3>Full CI/CD + Smoke Verify</h3>
+          <h3>Trainer Hub &amp; Squad Vault</h3>
           <p>
-            GitHub Actions runs pytest, TypeScript build, Vitest, Docker image builds, and end-to-end
-            <code>cd-verify</code> probing FastAPI <code>/health</code>, <code>/openapi.json</code>,
-            and nginx reverse proxy — plus release-only <code>cd-deploy.yml</code>.
+            Offline-first IndexedDB accounts with a GitHub-style dropdown, customizable banners/avatars,
+            RPG points &amp; unlockable titles, <code>pokemonbuilder.app</code>-inspired 6-slot team decks,
+            and a dedicated Squad Vault with hover stat &amp; moveset cards.
           </p>
         </article>
         <article class="card">
-          <h3>Docker, Monolith &amp; K3s/Helm</h3>
+          <h3>Automated Release Factory</h3>
           <p>
-            Daily dev runs on Docker Compose; sharable builds ship as a single-image monolith;
-            standalone <code>deploy/k8s/</code> manifests and a Helm Chart demonstrate K3s readiness
-            and stateful replica trade-offs.
+            GitHub Actions runs pytest, Vitest, Docker builds, and <code>cd-verify</code> smoke checks,
+            auto-merges green PRs, re-verifies <code>main</code> post-merge, and records effective SLOC
+            metrics before publishing each <code>v*</code> monolith release.
           </p>
         </article>
       </div>
@@ -176,7 +177,7 @@
             <tr><td><code>normal</code></td><td>Weighted Heuristics</td><td>STAB × effectiveness × accuracy, low-HP healing, basic status</td></tr>
             <tr><td><code>hard</code></td><td>Tactical Preview</td><td>Deterministic damage preview, lethal KO + priority finishers, hazard timing</td></tr>
             <tr><td><code>expert</code></td><td>Competitive Play</td><td>Protect stall vs burn/poison/Leech Seed, sound Substitute bypass, smart switching</td></tr>
-            <tr><td><code>mcts</code></td><td>Decoupled-UCB1 MCTS</td><td>Monte Carlo Tree Search rollouts powering both the top AI opponent and real-time Coach win-rate deltas</td></tr>
+            <tr><td><code>mcts</code></td><td>PUCT Move+Switch MCTS</td><td>Calibrated sigmoid win-rate deltas ranking both moves and reserve switches (incl. forced switches)</td></tr>
           </tbody>
         </table>
       </div>
