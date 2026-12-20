@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { TYPE_CHART, type TypeName } from "../battle/engine/typeChart";
 import { typeColor } from "../utils/typeColors";
 import { markTypeChartSeen } from "../utils/journeys";
+import { TypeIcon } from "../components/TypeIcon";
 import type { CSSProperties } from "react";
 
 // Canonical order (National Pokédex order of the 18 types).
@@ -26,6 +27,30 @@ const TYPES: TypeName[] = [
   "steel",
   "fairy",
 ];
+
+// Compact labels used by the mobile reflow. The full type name stays in the
+// DOM (and is revealed to assistive tech); the short code is CSS-generated so
+// the matrix keeps its canonical row labels.
+const TYPE_ABBR: Record<TypeName, string> = {
+  normal: "NOR",
+  fire: "FIR",
+  water: "WAT",
+  electric: "ELE",
+  grass: "GRA",
+  ice: "ICE",
+  fighting: "FIG",
+  poison: "POI",
+  ground: "GRO",
+  flying: "FLY",
+  psychic: "PSY",
+  bug: "BUG",
+  rock: "ROC",
+  ghost: "GHO",
+  dragon: "DRA",
+  dark: "DAR",
+  steel: "STE",
+  fairy: "FAI",
+};
 
 function effectivenessLabel(mult: number): string {
   if (mult === 0) return "0";
@@ -118,7 +143,8 @@ export function TypeChartPage({ onBack }: { onBack: () => void }) {
               title={d}
               style={{ "--cell": typeColor(d) } as CSSProperties}
             >
-              {d}
+              <TypeIcon type={d} size={14} className="tc-colhead-icon" />
+              <span className="tc-colhead-label">{d}</span>
             </div>
           ))}
 
@@ -130,6 +156,7 @@ export function TypeChartPage({ onBack }: { onBack: () => void }) {
                 className="tc-rowhead"
                 onClick={() => setSelected(selected === a ? null : a)}
                 aria-pressed={selected === a}
+                data-abbr={TYPE_ABBR[a]}
                 style={{ "--cell": typeColor(a) } as CSSProperties}
               >
                 <span
@@ -137,7 +164,8 @@ export function TypeChartPage({ onBack }: { onBack: () => void }) {
                   style={{ background: typeColor(a) }}
                   aria-hidden="true"
                 />
-                {a}
+                <TypeIcon type={a} size={14} className="tc-rowhead-icon" />
+                <span className="tc-rowhead-label">{a}</span>
               </button>
 
               {TYPES.map((d) => {

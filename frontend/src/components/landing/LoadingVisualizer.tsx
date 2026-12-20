@@ -22,14 +22,14 @@ export function LoadingVisualizer({
   error: BootstrapError | null;
   imagePreload: ImagePreloadState;
 }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
 
   const speciesCount = catalog?.names.length ?? 0;
   const moveCount = catalog ? Object.keys(catalog.moves).length : 0;
   const catalogReady = Boolean(catalog && speciesCount > 0);
   const catalogPct = catalogReady ? 100 : clamp(status.progress || 0, 0, 95);
 
-  const totalAssets = imagePreload.total > 0 ? imagePreload.total : 604;
+  const totalAssets = imagePreload.total > 0 ? imagePreload.total : 4100;
   const loadedAssets = imagePreload.total > 0 ? imagePreload.loaded : 0;
   const assetPct = totalAssets > 0 ? Math.round(clamp((loadedAssets / totalAssets) * 100, 0, 100)) : 0;
 
@@ -138,7 +138,9 @@ export function LoadingVisualizer({
           <p>
             {allReady
               ? t("loadingViz.descReady", { count: totalAssets })
-              : status.message || t("loadingViz.descSyncing")}
+              : i18n.language.startsWith("zh") && status.message
+                ? status.message
+                : t("loadingViz.descSyncing")}
           </p>
         </div>
       </div>

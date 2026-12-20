@@ -8,6 +8,7 @@ import { TeamBuilderPage } from "./pages/TeamBuilderPage";
 import { TypeChartPage } from "./pages/TypeChartPage";
 import { AccountPage } from "./pages/AccountPage";
 import { useBootstrap } from "./hooks/useBootstrap";
+import { useImagePreload } from "./hooks/useImagePreload";
 import { useDeviceMode } from "./hooks/useDeviceMode";
 import { TeamBuilderProvider, useTeamBuilder } from "./store/teamBuilder";
 import { AccountProvider } from "./store/account";
@@ -73,6 +74,7 @@ function AppInner() {
   const { t } = useTranslation();
   useDeviceMode();
   const { catalog, backendOnline, status, error, retry } = useBootstrap();
+  const imagePreload = useImagePreload(catalog);
   const { openNewBuilder } = useTeamBuilder();
   const [page, setPage] = useState<Page>(() =>
     battleIdFromHash()
@@ -264,8 +266,10 @@ function AppInner() {
     content = (
       <LandingPage
         catalog={catalog}
+        backendOnline={backendOnline}
         status={status}
         error={error}
+        imagePreload={imagePreload}
         onRetry={retry}
         onStart={() => setPage("team")}
         onOpenPokedex={() => setPage("pokedex")}
