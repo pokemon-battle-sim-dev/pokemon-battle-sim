@@ -29,6 +29,7 @@ if [ ! -s "$PGDATA/PG_VERSION" ]; then
     gunzip -c "$DUMP" | psql -h 127.0.0.1 -U ash -d pokeapi -v ON_ERROR_STOP=1
 
     echo "[entrypoint] Running PokéAPI schema migrations (sync pinned snapshot to image)..."
+    /usr/bin/redis-server --save "" --appendonly no --daemonize yes
     (
         cd /code && \
         POSTGRES_HOST="127.0.0.1" \
@@ -39,6 +40,7 @@ if [ ! -s "$PGDATA/PG_VERSION" ]; then
         REDIS_CONNECTION_STRING="redis://127.0.0.1:6379/1" \
         /code/.venv/bin/python manage.py migrate --noinput
     )
+    /usr/bin/redis-cli shutdown nosave || true
 
     echo "[entrypoint] Stopping temporary PostgreSQL..."
     su-exec postgres pg_ctl -D "$PGDATA" -w stop
