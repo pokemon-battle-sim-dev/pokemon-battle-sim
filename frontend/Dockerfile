@@ -9,15 +9,17 @@
 FROM node:20-alpine AS build
 WORKDIR /build
 
-# Project-root src/ (holds src/assets/pokemon images). copy-assets.mjs resolves
-# "<repo>/src/assets", i.e. /build/src/assets, so src/ must land at /build/src.
-COPY src/ ./src/
-
+# dependency manifests only: npm ci is not invalidated by src/ or frontend/ changes
 COPY frontend/package.json frontend/package-lock.json /build/frontend/
 WORKDIR /build/frontend
-RUN npm ci
+RUN --mount=type=cache,target=/root/.npm npm ci
 
+# Project-root src/ (holds src/assets/pokemon images). copy-assets.mjs resolves
+# "<repo>/src/assets", i.e. /build/src/assets, so src/ must land at /build/src.
+WORKDIR /build
+COPY src/ ./src/
 COPY frontend/ /build/frontend/
+WORKDIR /build/frontend
 RUN npm run build
 
 # --- serve stage ---
