@@ -6,7 +6,7 @@ import type { ImagePreloadState } from "../hooks/useImagePreload";
 import { getPokemonSprite } from "../utils/pokemonAssets";
 import { titleCase, typeColor, typeName } from "../utils/format";
 import { TypeIcon } from "../components/TypeIcon";
-import { Mascot, MascotTip } from "../components/Mascot";
+import { MascotTip } from "../components/Mascot";
 import { JourneysCard } from "../components/JourneysCard";
 import { LoadingVisualizer } from "../components/landing/LoadingVisualizer";
 import {
