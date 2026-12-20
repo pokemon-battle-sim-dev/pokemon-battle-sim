@@ -14,7 +14,7 @@ import { SortableTeamCard } from "../SortableTeamCard";
 import { SquadVaultModal } from "../SquadVaultModal";
 import { TeamDropZone } from "../TeamDropZone";
 import { TeamCoveragePanel } from "../TeamCoveragePanel";
-import { LayersIcon, PlusIcon, SparklesIcon, SwordsIcon, TrashIcon } from "../../Icons";
+import { CheckIcon, LayersIcon, PencilIcon, PlusIcon, SparklesIcon, SwordsIcon, TrashIcon } from "../../Icons";
 
 interface ActiveDrag {
   id: string;
@@ -25,6 +25,8 @@ export function SquadBuilderStepPage({
   side,
   catalog,
   team,
+  teamName = "",
+  linkedTeamId = null,
   starterBusy,
   onBuildNew,
   onEdit,
@@ -32,6 +34,8 @@ export function SquadBuilderStepPage({
   onRemove,
   onReorder,
   onReplace,
+  onTeamNameChange,
+  onLinkedTeamChange,
   onClear,
   onQuickStarter,
   onQuickAddRecommended,
@@ -40,13 +44,17 @@ export function SquadBuilderStepPage({
   side: TeamSide;
   catalog: PokedexCatalog;
   team: TeamEntryInput[];
+  teamName?: string;
+  linkedTeamId?: string | null;
   starterBusy: boolean;
   onBuildNew: () => void;
   onEdit: (entry: TeamEntryInput) => void;
   onCopy: (entryId: string) => void;
   onRemove: (entryId: string) => void;
   onReorder: (from: number, to: number) => void;
-  onReplace: (entries: TeamEntryInput[]) => void;
+  onReplace: (entries: TeamEntryInput[], name?: string, savedId?: string | null) => void;
+  onTeamNameChange?: (name: string) => void;
+  onLinkedTeamChange?: (id: string | null, name?: string | null) => void;
   onClear: () => void;
   onQuickStarter: () => void;
   onQuickAddRecommended: (species: string) => void;
@@ -54,12 +62,30 @@ export function SquadBuilderStepPage({
 }) {
   const { t, i18n } = useTranslation();
   const isZh = i18n.language.startsWith("zh");
-  const { account, openModal, savePokemon } = useAccount();
+  const { account, openModal, savePokemon, updateTeam } = useAccount();
   const [vaultOpen, setVaultOpen] = useState(false);
   const [vaultTab, setVaultTab] = useState<"teams" | "pokemon" | "save">("teams");
+  const [editingName, setEditingName] = useState(false);
+  const [nameDraft, setNameDraft] = useState(teamName);
   const [activeDrag, setActiveDrag] = useState<ActiveDrag | null>(null);
   const [hoverTeam, setHoverTeam] = useState(false);
   const sensors = useTeamDragSensors();
+
+  const linkedSaved = linkedTeamId
+    ? account?.savedTeams.find((tm) => tm.id === linkedTeamId) ?? null
+    : null;
+
+  const commitName = async () => {
+    const trimmed = nameDraft.trim().slice(0, 48);
+    onTeamNameChange?.(trimmed);
+    setEditingName(false);
+    if (linkedSaved && trimmed && trimmed !== linkedSaved.name) {
+      await updateTeam(linkedSaved.id, { name: trimmed, entries: team, side });
+      onNotice(isZh ? `已保存队伍名称「${trimmed}」` : `Saved team name "${trimmed}"`);
+    } else if (trimmed) {
+      onNotice(isZh ? `当前队伍已命名为「${trimmed}」` : `Named current squad "${trimmed}"`);
+    }
+  };
 
   const teamIds = team.map((e) => `team:${e.id}`);
   const emptySlotsCount = team.length > 0 ? Math.max(0, MAX_TEAM_SIZE - team.length) : 0;
@@ -185,6 +211,68 @@ export function SquadBuilderStepPage({
                       : t("team.opponentTeamTitle", { count: team.length, max: MAX_TEAM_SIZE })}
                   </span>
                 </h2>
+                <div style={{ display: "flex", alignItems: "center", gap: 8, marginTop: 6, flexWrap: "wrap" }}>
+                  {editingName ? (
+                    <span className="team-name-editor">
+                      <input
+                        className="team-name-input"
+                        value={nameDraft}
+                        maxLength={48}
+                        autoFocus
+                        placeholder={isZh ? "输入队伍名称…" : "Enter team name…"}
+                        aria-label={isZh ? "队伍名称" : "Team name"}
+                        onChange={(e) => setNameDraft(e.target.value)}
+                        onBlur={() => void commitName()}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter") void commitName();
+                          if (e.key === "Escape") {
+                            setNameDraft(teamName);
+                            setEditingName(false);
+                          }
+                        }}
+                      />
+                      <button
+                        type="button"
+                        className="nav-btn nav-btn-primary"
+                        style={{ padding: "4px 9px", fontSize: "0.72rem" }}
+                        onMouseDown={(e) => e.preventDefault()}
+                        onClick={() => void commitName()}
+                        aria-label={isZh ? "保存队伍名称" : "Save team name"}
+                      >
+                        <CheckIcon size={13} />
+                        <span>{isZh ? "保存" : "Save"}</span>
+                      </button>
+                    </span>
+                  ) : (
+                    <button
+                      type="button"
+                      className="team-name-badge"
+                      onClick={() => {
+                        setNameDraft(teamName || linkedSaved?.name || "");
+                        setEditingName(true);
+                      }}
+                      title={isZh ? "点击编辑并保存队伍名称" : "Click to edit team name"}
+                    >
+                      <PencilIcon size={12} />
+                      <span>
+                        {teamName ||
+                          linkedSaved?.name ||
+                          (side === "opponent"
+                            ? isZh
+                              ? "未命名敌方队伍（点击命名）"
+                              : "Unnamed AI Squad (click to name)"
+                            : isZh
+                              ? "未命名队伍（点击命名）"
+                              : "Unnamed Squad (click to name)")}
+                      </span>
+                    </button>
+                  )}
+                  {linkedSaved && (
+                    <small className="muted" style={{ fontSize: "0.72rem" }}>
+                      {isZh ? "已关联仓库队伍" : "Linked to saved squad"}
+                    </small>
+                  )}
+                </div>
                 <p>{side === "player" ? t("team.teamHint") : t("team.opponentTeamHint")}</p>
               </div>
               <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
@@ -328,8 +416,12 @@ export function SquadBuilderStepPage({
         side={side}
         catalog={catalog}
         currentTeam={team}
+        currentTeamName={teamName || linkedSaved?.name || ""}
+        linkedTeamId={linkedTeamId}
         onClose={() => setVaultOpen(false)}
         onReplaceTeam={onReplace}
+        onTeamNameChange={onTeamNameChange}
+        onLinkedTeamChange={onLinkedTeamChange}
         onNotice={onNotice}
       />
     </div>

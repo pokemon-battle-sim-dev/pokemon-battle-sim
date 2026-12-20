@@ -42,7 +42,7 @@ export function BattlePage({
   const recordedBattleIds = useRef<Set<string>>(new Set());
 
   useEffect(() => {
-    if (!state || !state.winner) return;
+    if (!state || !state.winner || playing) return;
     if (recordedBattleIds.current.has(state.battle_id)) return;
     recordedBattleIds.current.add(state.battle_id);
     const winner =
@@ -56,8 +56,14 @@ export function BattlePage({
       turnCount: state.turn_count,
       playerTeamNames: state.player_team.map((m) => m.name),
       opponentTeamNames: state.opponent_team.map((m) => m.name),
+      summarySnapshot: {
+        events,
+        playerTeam: state.player_team,
+        opponentTeam: state.opponent_team,
+        aiBadge: "Online PvE",
+      },
     });
-  }, [state, recordBattle]);
+  }, [state, playing, events, recordBattle]);
 
   const opponentMember =
     presentation && state

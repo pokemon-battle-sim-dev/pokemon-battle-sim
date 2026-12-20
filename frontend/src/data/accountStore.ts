@@ -5,7 +5,7 @@
 // offline and online behind a clean repository interface ready for future
 // backend sync.
 
-import type { BuiltPokemon, TeamEntryInput } from "../types";
+import type { BattleEvent, BuiltPokemon, TeamEntryInput, TeamMemberInfo } from "../types";
 
 const DB_NAME = "pokemon-battle-accounts-v1";
 const DB_VERSION = 1;
@@ -28,6 +28,13 @@ export interface SavedTeamRecord {
   savedAt: number;
 }
 
+export interface BattleSummarySnapshot {
+  events: BattleEvent[];
+  playerTeam: TeamMemberInfo[];
+  opponentTeam: TeamMemberInfo[];
+  aiBadge?: string | null;
+}
+
 export interface BattleHistoryRecord {
   id: string;
   endedAt: number;
@@ -37,6 +44,30 @@ export interface BattleHistoryRecord {
   aiDifficulty?: string;
   playerTeamNames: string[];
   opponentTeamNames: string[];
+  summarySnapshot?: BattleSummarySnapshot;
+}
+
+function compactMember(member: TeamMemberInfo): TeamMemberInfo {
+  return {
+    ...member,
+    types: [...member.types],
+    stat_stages: { ...member.stat_stages },
+    volatile_statuses: { ...member.volatile_statuses },
+    moves: (member.moves ?? []).map((m) => ({
+      ...m,
+      effect_entries: [],
+    })),
+  };
+}
+
+function compactSummarySnapshot(snapshot?: BattleSummarySnapshot): BattleSummarySnapshot | undefined {
+  if (!snapshot) return undefined;
+  return {
+    events: snapshot.events.map((ev) => ({ ...ev })),
+    playerTeam: snapshot.playerTeam.map(compactMember),
+    opponentTeam: snapshot.opponentTeam.map(compactMember),
+    aiBadge: snapshot.aiBadge ?? null,
+  };
 }
 
 export interface AccountCustomization {
@@ -137,6 +168,10 @@ export interface AccountStore {
     name: string,
     entries: TeamEntryInput[],
     side: "player" | "opponent"
+  ): Promise<PublicAccountProfile>;
+  updateTeam(
+    id: string,
+    patch: { name?: string; entries?: TeamEntryInput[]; side?: "player" | "opponent" }
   ): Promise<PublicAccountProfile>;
   duplicateTeam(id: string): Promise<PublicAccountProfile>;
   renameTeam(id: string, name: string): Promise<PublicAccountProfile>;
@@ -294,12 +329,38 @@ export function createAccountStore(): AccountStore {
       const acc = await requireActive();
       const record: SavedTeamRecord = {
         id: makeId("team"),
-        name: name.trim() || `${side} team (${entries.length})`,
+        name: name.trim().slice(0, 48) || `${side} team (${entries.length})`,
         side,
         entries: entries.slice(0, 6).map((e) => ({ id: e.id, pokemon: structuredClone(e.pokemon) })),
         savedAt: Date.now(),
       };
       acc.savedTeams = [record, ...acc.savedTeams].slice(0, 50);
+      await write(acc);
+      return toPublic(acc);
+    },
+
+    async updateTeam(id, patch) {
+      const acc = await requireActive();
+      const exists = acc.savedTeams.some((t) => t.id === id);
+      if (!exists) return toPublic(acc);
+      acc.savedTeams = acc.savedTeams.map((t) => {
+        if (t.id !== id) return t;
+        const nextName =
+          patch.name !== undefined && patch.name.trim()
+            ? patch.name.trim().slice(0, 48)
+            : t.name;
+        const nextEntries =
+          patch.entries !== undefined
+            ? patch.entries.slice(0, 6).map((e) => ({ id: e.id, pokemon: structuredClone(e.pokemon) }))
+            : t.entries;
+        return {
+          ...t,
+          name: nextName,
+          side: patch.side ?? t.side,
+          entries: nextEntries,
+          savedAt: Date.now(),
+        };
+      });
       await write(acc);
       return toPublic(acc);
     },
@@ -341,8 +402,12 @@ export function createAccountStore(): AccountStore {
       if (!key) return null;
       const acc = await read(key);
       if (!acc) return null;
-      const rec: BattleHistoryRecord = { id: makeId("hist"), ...entry };
-      acc.battleHistory = [rec, ...acc.battleHistory].slice(0, 100);
+      const rec: BattleHistoryRecord = {
+        id: makeId("hist"),
+        ...entry,
+        summarySnapshot: compactSummarySnapshot(entry.summarySnapshot),
+      };
+      acc.battleHistory = [rec, ...acc.battleHistory].slice(0, 50);
       await write(acc);
       return toPublic(acc);
     },

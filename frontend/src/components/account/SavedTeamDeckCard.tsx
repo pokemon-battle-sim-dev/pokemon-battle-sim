@@ -6,7 +6,7 @@ import { getPokemonImage } from "../../utils/pokemonAssets";
 import { ratePokemon, rateSquadWithDistribution } from "../../utils/teamRating";
 import { formatTeamShowdown } from "../../utils/trainerProfile";
 import { TypeIcon } from "../TypeIcon";
-import { CopyIcon, PencilIcon, PlusIcon, SwordsIcon, TrashIcon } from "../Icons";
+import { CheckIcon, CopyIcon, PencilIcon, PlusIcon, SwordsIcon, TrashIcon } from "../Icons";
 
 export function SavedTeamDeckCard({
   record,
@@ -61,30 +61,45 @@ export function SavedTeamDeckCard({
       <div className="pb-deck-head">
         <div className="pb-deck-title-group">
           {editing ? (
-            <input
-              value={draft}
-              onChange={(e) => setDraft(e.target.value)}
-              onBlur={commitRename}
-              onKeyDown={(e) => {
-                if (e.key === "Enter") commitRename();
-                if (e.key === "Escape") {
-                  setDraft(record.name);
-                  setEditing(false);
-                }
-              }}
-              autoFocus
-              aria-label={isZh ? "重命名队伍" : "Rename team"}
-              style={{
-                padding: "4px 10px",
-                borderRadius: 8,
-                border: "1px solid var(--accent-2)",
-                background: "var(--surface-2)",
-                color: "var(--text)",
-                fontSize: "0.95rem",
-              }}
-            />
+            <span className="team-name-editor">
+              <input
+                value={draft}
+                onChange={(e) => setDraft(e.target.value)}
+                onBlur={commitRename}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") commitRename();
+                  if (e.key === "Escape") {
+                    setDraft(record.name);
+                    setEditing(false);
+                  }
+                }}
+                maxLength={48}
+                autoFocus
+                aria-label={isZh ? "重命名队伍" : "Rename team"}
+                className="team-name-input"
+              />
+              <button
+                type="button"
+                className="nav-btn nav-btn-primary"
+                style={{ padding: "4px 8px", fontSize: "0.72rem" }}
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={commitRename}
+                aria-label={isZh ? "保存队伍名称" : "Save team name"}
+              >
+                <CheckIcon size={13} />
+              </button>
+            </span>
           ) : (
-            <h3>{record.name}</h3>
+            <h3
+              style={{ cursor: "pointer" }}
+              title={isZh ? "点击编辑队伍名称" : "Click to rename team"}
+              onClick={() => {
+                setDraft(record.name);
+                setEditing(true);
+              }}
+            >
+              {record.name}
+            </h3>
           )}
           <span className={`pb-side-pill ${record.side}`}>
             {record.side === "opponent" ? (isZh ? "敌方 AI" : "AI Squad") : isZh ? "我方队伍" : "Player"}

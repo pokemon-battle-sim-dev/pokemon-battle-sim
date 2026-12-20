@@ -7,6 +7,7 @@ import { PokedexPage } from "./pages/PokedexPage";
 import { TeamBuilderPage } from "./pages/TeamBuilderPage";
 import { AccountPage } from "./pages/AccountPage";
 import { useBootstrap } from "./hooks/useBootstrap";
+import { useDeviceMode } from "./hooks/useDeviceMode";
 import { useImagePreload } from "./hooks/useImagePreload";
 import { TeamBuilderProvider, useTeamBuilder } from "./store/teamBuilder";
 import { AccountProvider } from "./store/account";
@@ -25,10 +26,14 @@ function toHeaderPage(page: Page): HeaderPage {
   return "team";
 }
 
-function accountTabFromHash(): AccountHubTab | null {
-  const m = window.location.hash.match(/^#\/account(?:\/(overview|teams|pokemon|history))?$/);
+function accountRouteFromHash(): { tab: AccountHubTab; historyId: string | null } | null {
+  const m = window.location.hash.match(
+    /^#\/account(?:\/(overview|teams|pokemon|history)(?:\/([^/?#]+))?)?$/
+  );
   if (!m) return null;
-  return (m[1] as AccountHubTab) || "overview";
+  const tab = (m[1] as AccountHubTab) || "overview";
+  const historyId = tab === "history" && m[2] ? decodeURIComponent(m[2]) : null;
+  return { tab, historyId };
 }
 
 function battleIdFromHash(): string | null {
@@ -52,6 +57,7 @@ export default function App() {
 
 function AppInner() {
   const { t } = useTranslation();
+  useDeviceMode();
   const { catalog, backendOnline, status, error, retry } = useBootstrap();
   const imagePreload = useImagePreload(catalog);
   const { openNewBuilder } = useTeamBuilder();
@@ -60,12 +66,15 @@ function AppInner() {
       ? "battle"
       : isLocalBattleHash()
         ? "local"
-        : accountTabFromHash()
+        : accountRouteFromHash()
           ? "account"
           : "landing"
   );
   const [accountTab, setAccountTab] = useState<AccountHubTab>(
-    () => accountTabFromHash() ?? "overview"
+    () => accountRouteFromHash()?.tab ?? "overview"
+  );
+  const [accountHistoryId, setAccountHistoryId] = useState<string | null>(
+    () => accountRouteFromHash()?.historyId ?? null
   );
   const [battleId, setBattleId] = useState<string | null>(battleIdFromHash);
 
@@ -75,9 +84,10 @@ function AppInner() {
         setPage("local");
         return;
       }
-      const acctTab = accountTabFromHash();
-      if (acctTab) {
-        setAccountTab(acctTab);
+      const acctRoute = accountRouteFromHash();
+      if (acctRoute) {
+        setAccountTab(acctRoute.tab);
+        setAccountHistoryId(acctRoute.historyId);
         setPage("account");
         return;
       }
@@ -96,6 +106,7 @@ function AppInner() {
 
   const openAccountHub = (tab: AccountHubTab) => {
     setAccountTab(tab);
+    setAccountHistoryId(null);
     setPage("account");
     window.location.hash = `#/account/${tab}`;
   };
@@ -181,9 +192,20 @@ function AppInner() {
       <AccountPage
         catalog={catalog}
         initialTab={accountTab}
+        initialHistoryId={accountHistoryId}
         onTabChange={(tName) => {
           setAccountTab(tName);
+          setAccountHistoryId(null);
           window.location.hash = `#/account/${tName}`;
+        }}
+        onHistoryIdChange={(id) => {
+          setAccountHistoryId(id);
+          if (id) {
+            setAccountTab("history");
+            window.location.hash = `#/account/history/${encodeURIComponent(id)}`;
+          } else {
+            window.location.hash = "#/account/history";
+          }
         }}
         onOpenBuilder={() => {
           setPage("team");

@@ -55,6 +55,10 @@ interface PersistedState {
   schemaVersion: number;
   team: TeamEntryInput[];
   opponentTeam: TeamEntryInput[];
+  teamName: string;
+  opponentTeamName: string;
+  linkedTeamId: string | null;
+  linkedOpponentTeamId: string | null;
   aiDifficulty: AiDifficulty;
 }
 
@@ -62,6 +66,8 @@ interface TeamBuilderStore extends PersistedState {
   hydrated: boolean;
   builder: BuilderState;
   setAiDifficulty: (difficulty: AiDifficulty) => void;
+  setTeamName: (name: string, side?: TeamSide) => void;
+  setLinkedTeam: (id: string | null, name?: string | null, side?: TeamSide) => void;
   addToTeam: (pokemon: BuiltPokemon, side?: TeamSide) => boolean;
   updateTeamEntry: (entryId: string, pokemon: BuiltPokemon, side?: TeamSide) => void;
   duplicateTeamEntry: (entryId: string, side?: TeamSide) => boolean;
@@ -85,6 +91,10 @@ function loadPersisted(): PersistedState {
     schemaVersion: SCHEMA_VERSION,
     team: [],
     opponentTeam: [],
+    teamName: "",
+    opponentTeamName: "",
+    linkedTeamId: null,
+    linkedOpponentTeamId: null,
     aiDifficulty: "normal",
   };
   try {
@@ -100,7 +110,18 @@ function loadPersisted(): PersistedState {
         ? parsed.aiDifficulty
         : "normal";
     if (![1, 2, SCHEMA_VERSION].includes(parsed.schemaVersion ?? -1)) return empty;
-    return { schemaVersion: SCHEMA_VERSION, team, opponentTeam, aiDifficulty };
+    return {
+      schemaVersion: SCHEMA_VERSION,
+      team,
+      opponentTeam,
+      teamName: typeof parsed.teamName === "string" ? parsed.teamName.slice(0, 48) : "",
+      opponentTeamName:
+        typeof parsed.opponentTeamName === "string" ? parsed.opponentTeamName.slice(0, 48) : "",
+      linkedTeamId: typeof parsed.linkedTeamId === "string" ? parsed.linkedTeamId : null,
+      linkedOpponentTeamId:
+        typeof parsed.linkedOpponentTeamId === "string" ? parsed.linkedOpponentTeamId : null,
+      aiDifficulty,
+    };
   } catch {
     return empty;
   }
@@ -130,6 +151,34 @@ export function TeamBuilderProvider({ children }: { children: ReactNode }) {
   const setAiDifficulty = useCallback((difficulty: AiDifficulty) => {
     setPersisted((p) => ({ ...p, aiDifficulty: difficulty }));
   }, []);
+
+  const setTeamName = useCallback((name: string, side: TeamSide = "player") => {
+    const trimmed = name.slice(0, 48);
+    setPersisted((p) =>
+      side === "opponent" ? { ...p, opponentTeamName: trimmed } : { ...p, teamName: trimmed }
+    );
+  }, []);
+
+  const setLinkedTeam = useCallback(
+    (id: string | null, name?: string | null, side: TeamSide = "player") => {
+      setPersisted((p) => {
+        if (side === "opponent") {
+          return {
+            ...p,
+            linkedOpponentTeamId: id,
+            opponentTeamName:
+              name !== undefined && name !== null ? name.slice(0, 48) : p.opponentTeamName,
+          };
+        }
+        return {
+          ...p,
+          linkedTeamId: id,
+          teamName: name !== undefined && name !== null ? name.slice(0, 48) : p.teamName,
+        };
+      });
+    },
+    []
+  );
 
   const addToTeam = useCallback((pokemon: BuiltPokemon, side: TeamSide = "player"): boolean => {
     let added = false;
@@ -202,7 +251,11 @@ export function TeamBuilderProvider({ children }: { children: ReactNode }) {
 
   const clearTeam = useCallback((side: TeamSide = "player") => {
     const k = keyFor(side);
-    setPersisted((p) => ({ ...p, [k]: [] }));
+    setPersisted((p) =>
+      side === "opponent"
+        ? { ...p, [k]: [], opponentTeamName: "", linkedOpponentTeamId: null }
+        : { ...p, [k]: [], teamName: "", linkedTeamId: null }
+    );
   }, []);
 
   const openNewBuilder = useCallback((species?: string | null, side: TeamSide = "player") => {
@@ -229,6 +282,8 @@ export function TeamBuilderProvider({ children }: { children: ReactNode }) {
       hydrated,
       builder,
       setAiDifficulty,
+      setTeamName,
+      setLinkedTeam,
       addToTeam,
       updateTeamEntry,
       duplicateTeamEntry,
@@ -245,6 +300,8 @@ export function TeamBuilderProvider({ children }: { children: ReactNode }) {
       hydrated,
       builder,
       setAiDifficulty,
+      setTeamName,
+      setLinkedTeam,
       addToTeam,
       updateTeamEntry,
       duplicateTeamEntry,
