@@ -23,7 +23,25 @@ export interface BattleSummaryStats {
   player: PokemonBattleStats[];
   opponent: PokemonBattleStats[];
   mvpKey: string | null;
+  playerMvpKey: string | null;
+  opponentMvpKey: string | null;
   totalTurns: number;
+}
+
+function pickMvp(list: PokemonBattleStats[]): PokemonBattleStats | null {
+  let best: PokemonBattleStats | null = null;
+  for (const s of list) {
+    if (s.damageDealt <= 0 && s.kos <= 0) continue;
+    if (
+      !best ||
+      s.damageDealt > best.damageDealt ||
+      (s.damageDealt === best.damageDealt && s.kos > best.kos) ||
+      (s.damageDealt === best.damageDealt && s.kos === best.kos && s.maxHit > best.maxHit)
+    ) {
+      best = s;
+    }
+  }
+  return best;
 }
 
 function makeStats(side: "player" | "opponent", m: TeamMemberInfo, idx: number): PokemonBattleStats {
@@ -113,15 +131,16 @@ export function computeBattleSummary(
     }
   }
 
-  let mvp: PokemonBattleStats | null = null;
-  for (const s of [...player, ...opponent]) {
-    if (!mvp || s.damageDealt > mvp.damageDealt) mvp = s;
-  }
+  const mvp = pickMvp([...player, ...opponent]);
+  const playerMvp = pickMvp(player);
+  const opponentMvp = pickMvp(opponent);
 
   return {
     player,
     opponent,
-    mvpKey: mvp && mvp.damageDealt > 0 ? mvp.key : null,
+    mvpKey: mvp?.key ?? null,
+    playerMvpKey: playerMvp?.key ?? null,
+    opponentMvpKey: opponentMvp?.key ?? null,
     totalTurns: maxTurn,
   };
 }

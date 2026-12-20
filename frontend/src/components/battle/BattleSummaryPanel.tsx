@@ -51,12 +51,14 @@ function TeamStatsList({
   side,
   stats,
   mvpKey,
+  overallMvpKey,
   maxDamage,
 }: {
   title: string;
   side: "player" | "opponent";
   stats: PokemonBattleStats[];
   mvpKey: string | null;
+  overallMvpKey: string | null;
   maxDamage: number;
 }) {
   const { t } = useTranslation();
@@ -72,13 +74,21 @@ function TeamStatsList({
         {stats.map((s) => {
           const hpPct = Math.max(0, Math.min(100, (s.currentHp / Math.max(1, s.maxHp)) * 100));
           const dmgPct = Math.max(0, Math.min(100, (s.damageDealt / Math.max(1, maxDamage)) * 100));
+          const isSideMvp = mvpKey === s.key;
+          const isOverallMvp = overallMvpKey === s.key;
           return (
             <article key={s.key} className={`summary-mon-row${s.fainted ? " fainted" : ""}`}>
               <img src={getPokemonImage(s.species, "thumb")} alt={s.name} />
               <div className="summary-mon-body">
                 <div className="summary-mon-title">
                   <strong>{titleCase(s.name)}</strong>
-                  {mvpKey === s.key && <span className="summary-mvp-badge">MVP</span>}
+                  {isSideMvp && (
+                    <span
+                      className={`summary-mvp-badge${side === "opponent" ? " opponent" : ""}${isOverallMvp ? " overall" : ""}`}
+                    >
+                      {side === "opponent" ? "ENEMY MVP" : "YOUR MVP"}
+                    </span>
+                  )}
                   {s.fainted && <span className="summary-ko-badge">KO</span>}
                 </div>
                 <div className="summary-mini-bar" aria-hidden="true">
@@ -148,7 +158,12 @@ export function BattleSummaryPanel({
   const maxDamage = Math.max(1, ...allStats.map((s) => s.damageDealt));
   const totalPlayerDealt = summary.player.reduce((acc, s) => acc + s.damageDealt, 0);
   const totalOppDealt = summary.opponent.reduce((acc, s) => acc + s.damageDealt, 0);
-  const mvp = summary.mvpKey ? allStats.find((s) => s.key === summary.mvpKey) : null;
+  const playerMvp = summary.playerMvpKey
+    ? summary.player.find((s) => s.key === summary.playerMvpKey)
+    : null;
+  const opponentMvp = summary.opponentMvpKey
+    ? summary.opponent.find((s) => s.key === summary.opponentMvpKey)
+    : null;
 
   const filteredEvents = useMemo(
     () => events.filter((ev) => matchesFilter(ev, filter)),
@@ -188,7 +203,8 @@ export function BattleSummaryPanel({
             <h2>{heading}</h2>
             <p className="summary-subline">
               {turnCount || summary.totalTurns} turns · {events.length} events
-              {mvp ? ` · MVP: ${titleCase(mvp.name)} (${mvp.damageDealt} dmg)` : ""}
+              {playerMvp ? ` · Your MVP: ${titleCase(playerMvp.name)} (${playerMvp.damageDealt} dmg)` : ""}
+              {opponentMvp ? ` · Enemy MVP: ${titleCase(opponentMvp.name)} (${opponentMvp.damageDealt} dmg)` : ""}
             </p>
           </div>
         </div>
@@ -215,12 +231,26 @@ export function BattleSummaryPanel({
           <strong className="tabular">{totalOppDealt}</strong>
         </div>
         <div className="summary-kpi">
-          <small>Total Turns</small>
-          <strong className="tabular">{turnCount || summary.totalTurns}</strong>
+          <small>Your MVP</small>
+          <strong className="summary-kpi-name">
+            {playerMvp ? titleCase(playerMvp.name) : "—"}
+          </strong>
+          {playerMvp && (
+            <span className="summary-kpi-sub tabular">
+              {playerMvp.damageDealt} dmg · Max {playerMvp.maxHit}
+            </span>
+          )}
         </div>
         <div className="summary-kpi">
-          <small>MVP Highest Hit</small>
-          <strong className="tabular">{mvp ? mvp.maxHit : 0}</strong>
+          <small>Enemy MVP</small>
+          <strong className="summary-kpi-name summary-kpi-name--opp">
+            {opponentMvp ? titleCase(opponentMvp.name) : "—"}
+          </strong>
+          {opponentMvp && (
+            <span className="summary-kpi-sub tabular">
+              {opponentMvp.damageDealt} dmg · Max {opponentMvp.maxHit}
+            </span>
+          )}
         </div>
       </div>
 
@@ -229,14 +259,16 @@ export function BattleSummaryPanel({
           title="Your Team"
           side="player"
           stats={summary.player}
-          mvpKey={summary.mvpKey}
+          mvpKey={summary.playerMvpKey}
+          overallMvpKey={summary.mvpKey}
           maxDamage={maxDamage}
         />
         <TeamStatsList
           title="Opponent Team"
           side="opponent"
           stats={summary.opponent}
-          mvpKey={summary.mvpKey}
+          mvpKey={summary.opponentMvpKey}
+          overallMvpKey={summary.mvpKey}
           maxDamage={maxDamage}
         />
       </div>
