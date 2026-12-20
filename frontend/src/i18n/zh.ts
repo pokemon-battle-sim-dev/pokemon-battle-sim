@@ -185,6 +185,7 @@ const zh: Translation = {
     start: "进入队伍构筑",
     localBattleCta: "体验浏览器本地对战",
     openPokedexCta: "浏览图鉴",
+    mascotTip: "百变怪来啦——变身成队伍需要的角色：先补齐队伍的弱点，再出手进攻。",
     statsPokemon: "第一代图鉴",
     statsMoves: "PokéAPI 招式",
     statsImages: "已缓存精灵图",

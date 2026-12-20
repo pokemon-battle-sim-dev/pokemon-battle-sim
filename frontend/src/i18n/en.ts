@@ -183,6 +183,7 @@ const en = {
     start: "Open Team Builder",
     localBattleCta: "Play Local Browser Demo",
     openPokedexCta: "Explore Pokédex",
+    mascotTip: "Ditto here — transform into the role your team needs: cover your squad's weaknesses, then strike.",
     statsPokemon: "Gen-1 Species",
     statsMoves: "PokéAPI Moves",
     statsImages: "Preloaded Assets",

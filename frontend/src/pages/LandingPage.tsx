@@ -6,6 +6,7 @@ import type { ImagePreloadState } from "../hooks/useImagePreload";
 import { getPokemonSprite } from "../utils/pokemonAssets";
 import { titleCase, typeColor, typeName } from "../utils/format";
 import { TypeIcon } from "../components/TypeIcon";
+import { Mascot, MascotTip } from "../components/Mascot";
 import { LoadingVisualizer } from "../components/landing/LoadingVisualizer";
 import {
   AlertIcon,
@@ -195,6 +196,8 @@ export function LandingPage({
               {t("landing.featurePokedex")}
             </span>
           </div>
+
+          <MascotTip mood="happy">{t("landing.mascotTip")}</MascotTip>
         </div>
 
         {/* Right-side interactive battle showcase */}
@@ -371,7 +374,7 @@ export function LandingPage({
       {loading && (
         <div className="status-banner-card">
           <div className="status-banner-copy" style={{ alignItems: "center" }}>
-            <div className="spinner" aria-hidden="true" />
+            <Mascot size={44} mood="think" />
             <div style={{ flex: 1 }}>
               <strong>{t("landing.loadingTitle", { step: status.step, total: status.total_steps })}</strong>
               <p>{status.message || t("landing.initializing")}</p>

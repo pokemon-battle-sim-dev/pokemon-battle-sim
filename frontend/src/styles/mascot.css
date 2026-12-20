@@ -1,0 +1,60 @@
+/* The Ditto mascot — a simple, friendly shape that reads instantly.
+   All motion is CSS transform/opacity only (compositor-friendly) and is
+   disabled under prefers-reduced-motion. */
+
+.mascot {
+    display: inline-flex;
+    vertical-align: middle;
+    flex: none;
+    animation: mascot-breathe 3.6s var(--ease-smooth) infinite;
+    transform-origin: center bottom;
+}
+
+.mascot .mascot-eyes {
+    animation: mascot-blink 5.2s infinite;
+    transform-origin: center;
+}
+
+.mascot--celebrate {
+    animation: mascot-bounce 0.9s var(--ease-bounce) infinite;
+}
+
+.mascot-tip {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-3);
+    padding: var(--space-3) var(--space-4);
+    background: var(--color-surface-raised);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-xl);
+    color: var(--color-fg);
+    font-size: var(--text-sm);
+    max-width: 42ch;
+}
+
+.mascot-tip .mascot {
+    align-self: flex-end;
+}
+
+@keyframes mascot-breathe {
+    0%, 100% { transform: scale(1); }
+    50% { transform: scale(1.03); }
+}
+
+@keyframes mascot-blink {
+    0%, 92%, 100% { transform: scaleY(1); }
+    96% { transform: scaleY(0.08); }
+}
+
+@keyframes mascot-bounce {
+    0%, 100% { transform: translateY(0) scale(1); }
+    40% { transform: translateY(-12%) scale(1.05); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .mascot,
+    .mascot .mascot-eyes,
+    .mascot--celebrate {
+        animation: none;
+    }
+}
