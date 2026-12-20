@@ -1,0 +1,49 @@
+name: Branch Hygiene
+
+# Deletes remote branches whose pull request is already merged or closed,
+# catching the stragglers that `gh pr merge --delete-branch` can miss (e.g. a
+# branch re-pushed after its PR merged). `main` and `archive/*` are never
+# touched. Branches with no PR are only reported here (never auto-deleted):
+# the "Open PR on Branch Push" workflow should have created a PR for them, and
+# a NO_PR branch may still be a member's work-in-progress.
+on:
+  schedule:
+    - cron: '0 */6 * * *'   # every 6 hours
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: read
+
+concurrency:
+  group: branch-hygiene
+  cancel-in-progress: false
+
+jobs:
+  prune:
+    name: Delete merged/closed-PR branches
+    runs-on: ubuntu-latest
+    steps:
+      - name: Prune stale remote branches
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          for branch in $(gh api "repos/${REPO}/branches?per_page=100" -q '.[].name'); do
+            [ "$branch" = "main" ] && continue
+            case "$branch" in archive/*) echo "Keeping '$branch' (archive)"; continue ;; esac
+            state=$(gh pr list --repo "$REPO" --head "$branch" --state all --limit 1 --json state -q '.[0].state // "NO_PR"')
+            case "$state" in
+              MERGED|CLOSED)
+                echo "Deleting '$branch' (PR $state)"
+                gh api -X DELETE "repos/${REPO}/git/refs/heads/${branch}" >/dev/null && echo "  deleted" || echo "  delete failed (ignored)"
+                ;;
+              NO_PR)
+                echo "ORPHAN: '$branch' has no PR (left in place; open a PR or delete it)"
+                ;;
+              *)
+                echo "Keeping '$branch' (PR $state)"
+                ;;
+            esac
+          done

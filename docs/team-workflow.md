@@ -31,6 +31,7 @@
 - **一功能一分支一 PR**：从 `origin/main` 切短生命周期分支，改动聚焦，PR 描述写清「改了什么、为什么、如何验证、是否还有待办」。
 - **小改动合并**：同一主题的零散小修/文档调整合并到少量 PR，减少重复触发 CI 的次数。
 - **全绿 auto-merge**：`auto-merge.yml` 监听 `pull_request` 的 CI 完成事件，`conclusion == success` 时按 `head_sha` 自动合并到 `main`；无需人工等绿灯。合并后的 `main` 触发 CI 与 Docker/CD 验证流程。
+- **分支卫生**：新分支一推送，`auto-pr.yml` 就自动开一个 draft PR（避免「有分支无 PR」）；成员完成后把它标记 **ready for review**，`ci.yml`/`docker.yml` 的 `ready_for_review` 触发器会让 CI 跑起来，`auto-merge.yml` 全绿后 squash 合并并 `--delete-branch` 删除分支。`branch-hygiene.yml` 每 6 小时兜底清理「PR 已合并/关闭但仍残留」的远程分支（保留 `main` 与 `archive/*`）；无 PR 的分支只上报、不自动删，避免误删成员正在推进的工作。
 - **有问题继续改**：同一分支上补提交直到 CI 全绿，不另起重复 PR；合并后再动别的分支前先同步 `main`，减少冲突（多人同改 README 等文件时由后合并者 rebase 解决）。
 - **本地优先验证**：能本地跑的验证先跑（`npm run build`、`npm test`、定向 `pytest`），再交给 CI 兜底；CI 负责最终把关。
 
