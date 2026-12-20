@@ -270,18 +270,19 @@ jobs:
           echo "TAR_SHA=${TAR_FILE}.sha256" >> "$GITHUB_ENV"
           echo "archive ready: $TAR_FILE"
 
-      - name: Delete stale release on force re-publish
-        if: env.DRY_RUN != 'true' && env.FORCE == 'true'
+      - name: Delete stale release before rebuild
+        if: env.DRY_RUN != 'true' && (steps.version_check.outputs.EXISTS == 'false' || env.FORCE == 'true')
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          # A force re-publish rebuilds the image from a new commit, but the
-          # existing GitHub Release (and its assets + git tag) still points at
-          # the old commit. Delete it so "Prepare release" recreates the tag at
+          # Whenever the image is rebuilt — either the version image does not
+          # exist (e.g. the user deleted it) or FORCE=true — the existing GitHub
+          # Release (and its assets + git tag) may still point at an older
+          # commit. Delete it so "Prepare release" recreates the tag at
           # $GITHUB_SHA and the idempotent asset upload starts from a clean
           # slate (avoids the digest-mismatch fail-closed guard).
           if gh release view "$TAG" >/dev/null 2>&1; then
-            echo "force re-publish: deleting existing release $TAG and its tag to recreate at $GITHUB_SHA"
+            echo "rebuild detected: deleting existing release $TAG and its tag to recreate at $GITHUB_SHA"
             gh release delete "$TAG" --yes --cleanup-tag
           else
             echo "no existing release for $TAG; nothing to delete"
