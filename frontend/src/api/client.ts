@@ -12,6 +12,7 @@ import type {
 } from "../types";
 import type { PublicAccountProfile } from "../data/accountStore";
 import { getLanguage } from "../i18n";
+import type { PvpLobby, RawPvpBattleState } from "./pvpAdapter";
 
 const BASE = "/api/v1";
 
@@ -35,6 +36,36 @@ export class ApiError extends Error {
   }
 }
 
+/** Normalize FastAPI error shapes (object, string, or 422 validation list). */
+export function normalizeApiErrorBody(
+  body: unknown,
+  status: number,
+  statusText: string
+): { code: string; message: string } {
+  const fallback = statusText || `Request failed (${status})`;
+  const detail = (body as { detail?: unknown } | null)?.detail;
+  if (typeof detail === "string" && detail) return { code: "ERROR", message: detail };
+  if (Array.isArray(detail)) {
+    const first = detail[0] as { loc?: unknown; msg?: unknown } | undefined;
+    const loc = Array.isArray(first?.loc)
+      ? first.loc
+          .slice(1)
+          .map((part) => String(part))
+          .join(".")
+      : "";
+    const msg = typeof first?.msg === "string" ? first.msg : "Invalid request";
+    return { code: "INVALID_REQUEST", message: loc ? `${loc}: ${msg}` : msg };
+  }
+  if (detail && typeof detail === "object") {
+    const detailObj = detail as { code?: unknown; message?: unknown };
+    return {
+      code: typeof detailObj.code === "string" ? detailObj.code : "ERROR",
+      message: typeof detailObj.message === "string" ? detailObj.message : fallback,
+    };
+  }
+  return { code: "ERROR", message: fallback };
+}
+
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const headers: Record<string, string> = { "Content-Type": "application/json" };
   if (authToken) headers.Authorization = `Bearer ${authToken}`;
@@ -43,10 +74,13 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     headers,
   });
   if (!res.ok) {
-    let detail: { code: string; message: string } = { code: "ERROR", message: res.statusText };
+    let detail: { code: string; message: string } = {
+      code: "ERROR",
+      message: res.statusText || `Request failed (${res.status})`,
+    };
     try {
       const body = await res.json();
-      if (body?.detail?.code) detail = body.detail;
+      detail = normalizeApiErrorBody(body, res.status, res.statusText);
     } catch {
       // keep default detail
     }
@@ -152,6 +186,44 @@ export const api = {
 
   deleteBattle: (battleId: string) =>
     request<void>(`/battles/${battleId}`, { method: "DELETE" }),
+
+  // ---- PvP lobbies (private invite-code battles) ----
+  createPvpLobby: (team: TeamEntryInput[]) =>
+    request<PvpLobby>("/pvp/lobbies", {
+      method: "POST",
+      body: JSON.stringify({ team }),
+    }),
+
+  getPvpLobby: (code: string) =>
+    request<PvpLobby>(`/pvp/lobbies/${encodeURIComponent(code)}`),
+
+  joinPvpLobby: (code: string, team: TeamEntryInput[]) =>
+    request<PvpLobby>(`/pvp/lobbies/${encodeURIComponent(code)}/join`, {
+      method: "POST",
+      body: JSON.stringify({ team }),
+    }),
+
+  getPvpBattle: (battleId: string) =>
+    request<RawPvpBattleState>(`/battles/${encodeURIComponent(battleId)}`),
+
+  getPvpEvents: (battleId: string, afterSequence?: number) =>
+    request<{ events: BattleEvent[]; latest_sequence: number }>(
+      `/battles/${encodeURIComponent(battleId)}/events${
+        afterSequence != null ? `?after_sequence=${afterSequence}` : ""
+      }`
+    ),
+
+  submitPvpMove: (battleId: string, moveIndex: number) =>
+    request<unknown>(`/battles/${encodeURIComponent(battleId)}/moves`, {
+      method: "POST",
+      body: JSON.stringify({ move_index: moveIndex }),
+    }),
+
+  submitPvpSwitch: (battleId: string, targetIndex: number) =>
+    request<unknown>(`/battles/${encodeURIComponent(battleId)}/switch`, {
+      method: "POST",
+      body: JSON.stringify({ target_index: targetIndex }),
+    }),
 
   // ---- Trainer accounts (server-side register/login/JWT + cross-device sync) ----
   register: (body: { username: string; password: string; displayName?: string }) =>

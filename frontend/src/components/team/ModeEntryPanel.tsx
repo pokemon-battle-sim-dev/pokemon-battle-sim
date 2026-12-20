@@ -31,6 +31,7 @@ export function ModeEntryPanel({
   onChangeOpponentTier,
   onGenerateOpponent,
   generatingOpponent,
+  onOpenPvp,
 }: {
   playMode: PlayMode;
   backendOnline: boolean;
@@ -41,6 +42,7 @@ export function ModeEntryPanel({
   onChangeOpponentTier: (t: OpponentTeamTier) => void;
   onGenerateOpponent: (tier: Exclude<OpponentTeamTier, "custom">) => void;
   generatingOpponent: boolean;
+  onOpenPvp?: () => void;
 }) {
   const { t } = useTranslation();
 
@@ -81,17 +83,20 @@ export function ModeEntryPanel({
 
             <button
               type="button"
-              className="mode-pill-card disabled"
-              disabled
-              aria-disabled="true"
+              className={`mode-pill-card${onOpenPvp ? " mode-pill-card--pvp" : " disabled"}`}
+              disabled={!onOpenPvp}
+              aria-disabled={!onOpenPvp}
+              onClick={() => onOpenPvp?.()}
             >
               <ShieldIcon size={15} />
               <span>
                 <strong>
                   {t("mode.pvp")}
-                  <em className="mode-tag-soon">{t("mode.comingSoon")}</em>
+                  <em className={onOpenPvp ? "mode-tag-live" : "mode-tag-soon"}>
+                    {onOpenPvp ? t("pvp.entryTag") : t("mode.comingSoon")}
+                  </em>
                 </strong>
-                <small>{t("mode.pvpDesc")}</small>
+                <small>{onOpenPvp ? t("pvp.entryDesc") : t("mode.pvpDesc")}</small>
               </span>
             </button>
           </div>

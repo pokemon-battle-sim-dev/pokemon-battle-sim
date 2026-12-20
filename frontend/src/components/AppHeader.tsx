@@ -2,9 +2,9 @@ import { useTranslation } from "react-i18next";
 import { ThemeToggle } from "../theme/ThemeToggle";
 import { LanguageToggle } from "../i18n/LanguageToggle";
 import { AccountDropdown, type AccountHubTab } from "./account/AccountDropdown";
-import { BookIcon, HomeIcon, LayersIcon, SwordsIcon, TypeIcon } from "./Icons";
+import { BookIcon, HomeIcon, LayersIcon, ShieldIcon, SwordsIcon, TypeIcon } from "./Icons";
 
-export type HeaderPage = "landing" | "team" | "pokedex" | "types" | "battle" | "account";
+export type HeaderPage = "landing" | "team" | "pokedex" | "types" | "battle" | "pvp" | "account";
 
 /**
  * Persistent frosted-glass top navigation bar with brand mark, primary
@@ -30,6 +30,7 @@ export function AppHeader({
     { id: "pokedex", label: t("nav.pokedex"), icon: <BookIcon size={15} /> },
     { id: "types", label: t("nav.types"), icon: <TypeIcon size={15} /> },
     { id: "battle", label: t("nav.battle"), icon: <SwordsIcon size={15} />, badge: hasActiveBattle },
+    { id: "pvp", label: t("nav.pvp"), icon: <ShieldIcon size={15} /> },
   ];
 
   return (

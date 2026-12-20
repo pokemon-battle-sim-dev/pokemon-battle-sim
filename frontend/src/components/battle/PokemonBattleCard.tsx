@@ -15,11 +15,13 @@ export function PokemonBattleCard({
   side,
   team,
   activeName,
+  opponentTag,
 }: {
   member: TeamMemberInfo;
   side: "player" | "opponent";
   team?: TeamMemberInfo[];
   activeName?: string;
+  opponentTag?: string;
 }) {
   const { t } = useTranslation();
   const isOpponent = side === "opponent";
@@ -53,7 +55,7 @@ export function PokemonBattleCard({
       <div className="hud-top">
         <div className="hud-name">
           <span className={`trainer-mark ${isOpponent ? "trainer-enemy" : "trainer-player"}`}>
-            {isOpponent ? "NPC" : "YOU"}
+            {isOpponent ? (opponentTag ?? "NPC") : "YOU"}
           </span>
           <div>
             <strong>{titleCase(member.name)}</strong>

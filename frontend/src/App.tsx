@@ -8,6 +8,9 @@ import { PokedexPage } from "./pages/PokedexPage";
 import { TeamBuilderPage } from "./pages/TeamBuilderPage";
 import { TypeChartPage } from "./pages/TypeChartPage";
 import { AccountPage } from "./pages/AccountPage";
+import { PvpPage } from "./pages/PvpPage";
+import { PvpBattlePage } from "./pages/PvpBattlePage";
+import { parsePvpHash, pvpBattleHash, type PvpRoute } from "./api/pvpAdapter";
 import { useBootstrap } from "./hooks/useBootstrap";
 import { useImagePreload } from "./hooks/useImagePreload";
 import { useDeviceMode } from "./hooks/useDeviceMode";
@@ -26,7 +29,16 @@ import {
 import { BrandIntro } from "./components/BrandIntro";
 import { RefreshIcon, SwordsIcon } from "./components/Icons";
 
-type Page = "landing" | "team" | "pokedex" | "types" | "battle" | "local" | "daily" | "account";
+type Page =
+  | "landing"
+  | "team"
+  | "pokedex"
+  | "types"
+  | "battle"
+  | "local"
+  | "daily"
+  | "account"
+  | "pvp";
 
 interface PendingLeave {
   action: () => void;
@@ -34,6 +46,7 @@ interface PendingLeave {
 }
 
 function toHeaderPage(page: Page): HeaderPage {
+  if (page === "pvp") return "pvp";
   if (page === "battle" || page === "local" || page === "daily") return "battle";
   if (page === "pokedex") return "pokedex";
   if (page === "types") return "types";
@@ -82,15 +95,17 @@ function AppInner() {
   const imagePreload = useImagePreload(catalog);
   const { openNewBuilder } = useTeamBuilder();
   const [page, setPage] = useState<Page>(() =>
-    battleIdFromHash()
-      ? "battle"
-      : isLocalBattleHash()
-        ? "local"
-        : isDailyChallengeHash()
-          ? "daily"
-          : accountRouteFromHash()
-            ? "account"
-            : "landing"
+    parsePvpHash(window.location.hash)
+      ? "pvp"
+      : battleIdFromHash()
+        ? "battle"
+        : isLocalBattleHash()
+          ? "local"
+          : isDailyChallengeHash()
+            ? "daily"
+            : accountRouteFromHash()
+              ? "account"
+              : "landing"
   );
   const [accountTab, setAccountTab] = useState<AccountHubTab>(
     () => accountRouteFromHash()?.tab ?? "overview"
@@ -99,6 +114,9 @@ function AppInner() {
     () => accountRouteFromHash()?.historyId ?? null
   );
   const [battleId, setBattleId] = useState<string | null>(battleIdFromHash);
+  const [pvpRoute, setPvpRoute] = useState<PvpRoute | null>(() =>
+    parsePvpHash(window.location.hash)
+  );
   const [showOnboarding, setShowOnboarding] = useState(shouldShowOnboarding);
 
   const battleInProgressRef = useRef(false);
@@ -155,6 +173,13 @@ function AppInner() {
   useEffect(() => {
     const onHashChange = () => {
       const applyRoute = () => {
+        const pvp = parsePvpHash(window.location.hash);
+        if (pvp) {
+          setPvpRoute(pvp);
+          setBattleId(null);
+          setPage("pvp");
+          return;
+        }
         if (isDailyChallengeHash()) {
           setPage("daily");
           return;
@@ -174,6 +199,10 @@ function AppInner() {
         if (id) {
           setBattleId(id);
           setPage("battle");
+        } else if (page === "pvp") {
+          setPvpRoute(null);
+          setBattleId(null);
+          setPage("landing");
         } else if (page === "daily") {
           setBattleId(null);
           setPage("landing");
@@ -215,6 +244,30 @@ function AppInner() {
     window.location.hash = "#/daily-challenge";
   };
 
+  const openPvpLobby = () => {
+    setPvpRoute({ kind: "lobby" });
+    setPage("pvp");
+    window.location.hash = "#/pvp";
+  };
+
+  const enterPvpBattle = (id: string) => {
+    setPvpRoute({ kind: "battle", battleId: id });
+    setPage("pvp");
+    window.location.hash = pvpBattleHash(id);
+  };
+
+  const goTeamFromPvp = () => {
+    setPvpRoute(null);
+    setPage("team");
+    window.location.hash = "";
+  };
+
+  const exitPvp = () => {
+    setPvpRoute(null);
+    setPage("landing");
+    window.location.hash = "";
+  };
+
   const exitDailyChallenge = () => {
     setDailyInProgress(false);
     setBattleId(null);
@@ -229,6 +282,10 @@ function AppInner() {
   };
 
   const performNavigate = (target: HeaderPage) => {
+    if (target === "pvp") {
+      openPvpLobby();
+      return;
+    }
     if (target === "battle") {
       if (battleId) {
         setPage("battle");
@@ -258,6 +315,10 @@ function AppInner() {
   };
 
   const navigate = (target: HeaderPage) => {
+    if (page === "pvp") {
+      performNavigate(target);
+      return;
+    }
     if (target === "battle" && page !== "daily") {
       performNavigate(target);
       return;
@@ -287,7 +348,28 @@ function AppInner() {
   };
 
   let content: JSX.Element;
-  if (page === "daily") {
+  if (page === "pvp") {
+    content =
+      pvpRoute?.kind === "battle" ? (
+        <PvpBattlePage
+          battleId={pvpRoute.battleId}
+          typeChart={catalog?.type_chart}
+          onExit={openPvpLobby}
+        />
+      ) : (
+        <PvpPage
+          route={
+            pvpRoute?.kind === "join"
+              ? { view: "join", code: pvpRoute.code }
+              : { view: "lobby" }
+          }
+          onEnterBattle={enterPvpBattle}
+          onGoTeam={goTeamFromPvp}
+          onBack={exitPvp}
+          onOpenLobby={openPvpLobby}
+        />
+      );
+  } else if (page === "daily") {
     content = (
       <DailyChallengePage
         catalog={catalog}
@@ -397,6 +479,7 @@ function AppInner() {
         onOpenPokedex={() => setPage("pokedex")}
         onStartBattle={startBattle}
         onLocalBattle={launchLocalBattle}
+        onOpenPvp={openPvpLobby}
       />
     );
   }

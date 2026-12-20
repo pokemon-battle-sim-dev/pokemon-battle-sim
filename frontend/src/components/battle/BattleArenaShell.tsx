@@ -96,6 +96,10 @@ export interface BattleArenaShellProps {
   onSwitch: (idx: number) => void;
   onPlayAgain?: () => void;
   newBattleBadge?: boolean;
+  returnLabel?: string;
+  showRewards?: boolean;
+  /** Short tag on the opponent HUD card; defaults to "NPC". */
+  opponentTag?: string;
 }
 
 export function BattleArenaShell({
@@ -132,6 +136,9 @@ export function BattleArenaShell({
   onSwitch,
   onPlayAgain,
   newBattleBadge = false,
+  returnLabel,
+  showRewards = true,
+  opponentTag,
 }: BattleArenaShellProps) {
   const { t } = useTranslation();
   const [logOpen, setLogOpen] = useState(false);
@@ -208,6 +215,8 @@ export function BattleArenaShell({
           onPlayAgain={onPlayAgain}
           onReturn={onExit}
           newBattleBadge={newBattleBadge}
+          returnLabel={returnLabel}
+          showRewards={showRewards}
         />
       </main>
     );
@@ -331,6 +340,7 @@ export function BattleArenaShell({
               side="opponent"
               team={state.opponent_team}
               activeName={opponentMember.name}
+              opponentTag={opponentTag}
             />
           </div>
 
@@ -366,6 +376,7 @@ export function BattleArenaShell({
               side="player"
               team={state.player_team}
               activeName={playerMember.name}
+              opponentTag={opponentTag}
             />
           </div>
         </div>
