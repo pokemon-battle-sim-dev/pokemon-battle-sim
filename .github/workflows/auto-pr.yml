@@ -1,0 +1,43 @@
+name: Open PR on Branch Push
+
+# Guarantees every pushed branch (except main and archive/*) has a pull request,
+# so the remote never accumulates orphan branches. Opens a DRAFT PR; a member
+# marks it "ready for review" when the work is complete, at which point CI runs
+# (see the `ready_for_review` trigger on ci.yml / docker.yml) and the
+# Auto-Merge Green PRs workflow squashes it once all checks pass.
+on:
+  push:
+    branches:
+      - '**'
+      - '!main'
+      - '!archive/**'
+
+permissions:
+  contents: read
+  pull-requests: write
+
+concurrency:
+  group: auto-pr-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  ensure-pr:
+    name: Ensure a PR exists
+    runs-on: ubuntu-latest
+    steps:
+      - name: Open draft PR if none exists
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          BRANCH: ${{ github.ref_name }}
+        run: |
+          existing=$(gh pr list --repo "$REPO" --head "$BRANCH" --state open --limit 1 --json number -q '.[0].number // ""')
+          if [ -n "$existing" ]; then
+            echo "PR #$existing already open for '$BRANCH'; skipping."
+            exit 0
+          fi
+          title=$(echo "$BRANCH" | sed 's/-/ /g; s#/#: #g')
+          gh pr create --repo "$REPO" --base main --head "$BRANCH" --draft \
+            --title "WIP: $title" \
+            --body "Auto-opened draft PR for branch \`$BRANCH\` (no PR existed). Mark **ready for review** when the work is complete; CI will run and auto-merge will squash it once all checks pass."
+          echo "Opened draft PR for '$BRANCH'."
