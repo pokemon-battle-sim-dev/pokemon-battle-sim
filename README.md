@@ -375,8 +375,12 @@ RUN_LOCAL_POKEAPI_TESTS=1 python -m pytest tests/ -q
 # Offline unit tests only
 python -m pytest tests/test_battle_mechanics.py tests/test_correctness.py -q
 
-# Frontend unit tests + type-checked production build
-cd frontend && npm test
+# Backend unit tests with coverage
+python -m pytest tests/ -q --cov=src --cov-branch --cov-report=term-missing
+
+# Frontend lint, unit tests with coverage, and type-checked production build
+cd frontend && npm run lint
+cd frontend && npm run test:coverage
 cd frontend && npm run build
 ```
 

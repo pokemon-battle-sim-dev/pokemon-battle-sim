@@ -74,7 +74,7 @@ function makeFakeElement() {
   return element as unknown as HTMLElement & { animate: ReturnType<typeof vi.fn> };
 }
 
-function makeContext(element: HTMLElement | null, effect: SpriteEffect): AnimationContext {
+function makeContext(element: HTMLElement | null): AnimationContext {
   return {
     actorSide: "opponent",
     targetSide: "player",
@@ -98,13 +98,13 @@ describe("AnimationExecutor", () => {
   it("resolves immediately for a null element (missing sprite does not block)", async () => {
     const executor = createAnimationExecutor();
     const task = createTask(ev(1, "damage"), "hit", 700);
-    await expect(executor.run(task, makeContext(null, "hit"))).resolves.toBeUndefined();
+    await expect(executor.run(task, makeContext(null))).resolves.toBeUndefined();
   });
 
   it("resolves immediately for an effect with no motion (none)", async () => {
     const executor = createAnimationExecutor();
     const task = createTask(ev(1, "heal"), "none", 600);
-    await expect(executor.run(task, makeContext(makeFakeElement(), "none"))).resolves.toBeUndefined();
+    await expect(executor.run(task, makeContext(makeFakeElement()))).resolves.toBeUndefined();
   });
 
   it("skips motion under prefers-reduced-motion", async () => {
@@ -114,7 +114,7 @@ describe("AnimationExecutor", () => {
     const element = makeFakeElement();
     const executor = createAnimationExecutor();
     const task = createTask(ev(1, "damage"), "hit", 700);
-    await executor.run(task, makeContext(element, "hit"));
+    await executor.run(task, makeContext(element));
     expect(element.animate).not.toHaveBeenCalled();
   });
 
@@ -123,7 +123,7 @@ describe("AnimationExecutor", () => {
     const executor = createAnimationExecutor();
     const task = createTask(ev(1, "damage"), "hit", 700);
     let resolved = false;
-    const p = executor.run(task, makeContext(element, "hit")).then(() => {
+    const p = executor.run(task, makeContext(element)).then(() => {
       resolved = true;
     });
     // Trigger the finish listener synchronously via the fake.
@@ -136,7 +136,7 @@ describe("AnimationExecutor", () => {
     const element = makeFakeElement();
     const executor = createAnimationExecutor();
     const task = createTask(ev(1, "damage"), "hit", 700);
-    const p = executor.run(task, makeContext(element, "hit"));
+    const p = executor.run(task, makeContext(element));
     element.animate.mock.results[0]?.value?.cancel?.();
     await expect(p).resolves.toBeUndefined();
   });
@@ -153,7 +153,7 @@ describe("AnimationExecutor", () => {
       },
       cancel: () => {},
     };
-    await expect(executor.run(badTask, makeContext(null, "hit"))).resolves.toBeUndefined();
+    await expect(executor.run(badTask, makeContext(null))).resolves.toBeUndefined();
   });
 
   it("cancelTask cancels running animations on an element", () => {
@@ -170,11 +170,11 @@ describe("AnimationExecutor", () => {
     const t2 = createTask(ev(2, "damage"), "hit", 700);
 
     // Start the first run, let its finish fire, then start the second.
-    const p1 = executor.run(t1, makeContext(element, "hit"));
+    const p1 = executor.run(t1, makeContext(element));
     element.animate.mock.results[0]?.value?.finish?.();
     await p1;
 
-    const p2 = executor.run(t2, makeContext(element, "hit"));
+    const p2 = executor.run(t2, makeContext(element));
     element.animate.mock.results[1]?.value?.finish?.();
     await p2;
 

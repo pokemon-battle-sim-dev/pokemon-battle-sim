@@ -37,7 +37,7 @@ const EXPECTED_TYPES = [
   "fairy",
 ];
 
-const html = renderToStaticMarkup(createElement(TypeChartPage, { onBack: () => {} }));
+const html = renderToStaticMarkup(createElement(TypeChartPage));
 
 interface Cell {
   className: string;

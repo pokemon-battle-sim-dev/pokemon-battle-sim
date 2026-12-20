@@ -2,7 +2,6 @@
 import puppeteer from "puppeteer-core";
 
 const CHROME = "C:/Program Files/Google/Chrome/Application/chrome.exe";
-const API = "http://127.0.0.1:8001/api/v1";
 const BASE = "http://localhost:5173/";
 const OUT = "C:/Users/216/Desktop/f26_DKU590_yw863/pokemon-battle-sim/screenshots";
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));

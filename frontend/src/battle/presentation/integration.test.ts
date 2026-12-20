@@ -10,7 +10,6 @@ import { resolveEffect } from "./AnimationRegistry";
 import { createAnimationExecutor, createTask } from "./AnimationExecutor";
 import { eventDuration } from "../eventDurations";
 import type { BattleEvent } from "../../types";
-import type { SpriteEffect } from "../animations/spriteAnimations";
 
 function ev(sequence: number, fields: Partial<BattleEvent>): BattleEvent {
   return {

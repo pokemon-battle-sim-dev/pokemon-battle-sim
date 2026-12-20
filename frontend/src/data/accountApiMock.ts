@@ -4,8 +4,9 @@
 // `{"detail":{"code","message"}}` error envelope, and the same collection caps.
 
 import { vi } from "vitest";
+import type { AccountProfile } from "./accountStore";
 
-type Profile = Record<string, any>;
+type Profile = AccountProfile;
 
 export interface MockAccountApi {
   reset(): void;
@@ -70,7 +71,7 @@ export function installMockAccountApi(): MockAccountApi {
     if (method === "PATCH" && path === "/account") {
       if (body.displayName?.trim()) user.profile.displayName = body.displayName.trim().slice(0, 32);
       if (body.bio !== undefined) user.profile.bio = body.bio;
-      for (const field of ["avatarSpecies", "bannerColor", "favoriteType", "equippedTitle"]) {
+      for (const field of ["avatarSpecies", "bannerColor", "favoriteType", "equippedTitle"] as const) {
         if (body[field] !== undefined && body[field] !== null) user.profile[field] = body[field];
       }
       return ok(200, getProfile(username));
@@ -86,7 +87,7 @@ export function installMockAccountApi(): MockAccountApi {
 
     const pokeDel = path.match(/^\/account\/pokemon\/(.+)$/);
     if (method === "DELETE" && pokeDel) {
-      user.profile.savedPokemon = user.profile.savedPokemon.filter((m: any) => m.id !== pokeDel[1]);
+      user.profile.savedPokemon = user.profile.savedPokemon.filter((m) => m.id !== pokeDel[1]);
       return ok(200, getProfile(username));
     }
 
@@ -100,7 +101,7 @@ export function installMockAccountApi(): MockAccountApi {
 
     const dup = path.match(/^\/account\/teams\/(.+)\/duplicate$/);
     if (method === "POST" && dup) {
-      const found = user.profile.savedTeams.find((t: any) => t.id === dup[1]);
+      const found = user.profile.savedTeams.find((t) => t.id === dup[1]);
       if (found) {
         user.profile.savedTeams = [
           { id: id("team"), name: `${found.name} (Copy)`, side: found.side, entries: clone(found.entries), savedAt: Date.now() },
@@ -113,7 +114,7 @@ export function installMockAccountApi(): MockAccountApi {
     const teamPatch = path.match(/^\/account\/teams\/(.+)$/);
     if (method === "PATCH" && teamPatch) {
       const tid = teamPatch[1];
-      user.profile.savedTeams = user.profile.savedTeams.map((t: any) => {
+      user.profile.savedTeams = user.profile.savedTeams.map((t) => {
         if (t.id !== tid) return t;
         return {
           ...t,
@@ -128,7 +129,7 @@ export function installMockAccountApi(): MockAccountApi {
 
     const teamDel = path.match(/^\/account\/teams\/(.+)$/);
     if (method === "DELETE" && teamDel) {
-      user.profile.savedTeams = user.profile.savedTeams.filter((t: any) => t.id !== teamDel[1]);
+      user.profile.savedTeams = user.profile.savedTeams.filter((t) => t.id !== teamDel[1]);
       return ok(200, getProfile(username));
     }
 
@@ -143,8 +144,8 @@ export function installMockAccountApi(): MockAccountApi {
     return error(404, "NOT_FOUND", "Not found.");
   };
 
-  const fetchMock = vi.fn(async (input: any, init?: RequestInit) => {
-    const url = typeof input === "string" ? input : input.url;
+  const fetchMock = vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
+    const url = input instanceof Request ? input.url : String(input);
     return handle(url.replace("/api/v1", ""), init);
   });
   vi.stubGlobal("fetch", fetchMock);

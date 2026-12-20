@@ -101,7 +101,7 @@ export interface LocalStore {
 
 export function createLocalStore(): LocalStore {
   let dbPromise: Promise<IDBDatabase | null> | null = null;
-  let memory = createMemoryFallback();
+  const memory = createMemoryFallback();
 
   const backend = {
     async read(): Promise<GameDoc | null> {

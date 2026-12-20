@@ -16,7 +16,7 @@ import type {
   PlayerCommand,
   RuntimePhase,
 } from "./contracts";
-import type { BattleEvent, BattleStateResponse, TeamEntryInput } from "../../types";
+import type { BattleEvent, BattleStateResponse } from "../../types";
 
 // --- minimal reference implementations -------------------------------------
 
@@ -76,7 +76,7 @@ class ReferenceEngine implements BattleEngine {
     this.snapshotState = structuredClone(snapshot);
     this.nextSeq = snapshot.last_sequence + 1;
   }
-  execute(command: PlayerCommand): BattleEvent[] {
+  execute(_command: PlayerCommand): BattleEvent[] {
     const ev = makeEvent(this.nextSeq);
     ev.turn = this.snapshotState.turn_count + 1;
     this.nextSeq += 1;

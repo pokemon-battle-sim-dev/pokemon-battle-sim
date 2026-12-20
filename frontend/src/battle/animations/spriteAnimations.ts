@@ -31,11 +31,6 @@ export interface SpriteAnimation {
 const EASE = "ease";
 const IN_OUT = "ease-in-out";
 
-interface SpriteTargets {
-  enemy: HTMLElement | null;
-  player: HTMLElement | null;
-}
-
 /** Keyframes for each effect, built relative to the current position. */
 export function keyframesFor(
   effect: SpriteEffect,
@@ -140,4 +135,3 @@ export function keyframesFor(
  * which owns completion signals, cancellation and reduced-motion handling. See
  * `keyframesFor` for the effect definitions shared by that executor.
  */
-
