@@ -1,24 +1,23 @@
 # Architecture Coupling & Complexity Audit
 
-Measured snapshot of module sizes and coupling boundaries across `pokemon-battle-sim` (`main` at `c2fd927`), guiding ongoing decoupling refactors.
+Measured snapshot of module sizes and coupling boundaries across `pokemon-battle-sim` (updated for **`v1.0.1`**), guiding ongoing decoupling refactors.
 
 ## Dependency Direction (Verified Acyclic)
 
 - **Python Backend**: `src/` (pure engine) -> `src/session/` (lifecycle & AI) -> `src/server/` (FastAPI routes/DTO/schemas) -> `src/ui/` (legacy Streamlit)
 - **React/TS Frontend**: `types.ts` -> `battle/engine/*` (pure rules) -> `battle/runtime/*` -> `hooks/` & `store/` -> `components/` -> `pages/`
 
-## Top Complexity Hotspots
+## Completed v1.0.1 Decoupling Milestones
 
-| Layer | Module | Lines | Primary Responsibility | Coupling / Refactor Status |
-|---|---|---:|---|---|
-| Frontend Engine | `battle/engine/battleEngine.ts` | 1,209 | Turn loop, state serialization, transform, hazards, EoT | **Decomposed in this PR**: extracted `engineTypes.ts` + `engineField.ts`, removed dead `chooseAiMove`/`chooseAiSwitch` duplicates (~300 lines reduced) |
-| Frontend Builder | `components/team/PokemonBuilder.tsx` | 790 | Species browser + move editor + stat tuning + submit | Recommended next split: `SpeciesPicker`, `MoveEditor`, `StatsTuner` |
-| Frontend Pages | `pages/TeamBuilderPage.tsx` | 518 | Mode select, AI difficulty, player/opponent squad builder | Split into focused wizard steps in the wizard refactor PR |
-| Frontend AI | `battle/engine/mcts.ts` | 482 | PUCT simultaneous-move search & evaluation | Cleanly decoupled; reuses `scoreAiMove` from `ai.ts` |
-| Frontend Pages | `pages/LocalBattlePage.tsx` | 459 | Local runtime adapter + presets | Shares `<BattleArenaShell />` with online `BattlePage.tsx` |
-| Frontend Arena | `components/battle/BattleArenaShell.tsx` | 414 | Shared desktop/mobile arena & summary shell | Pure presentation; zero rule calculation |
-| Backend Engine | `src/battle.py` | 1,572 | Turn resolution & move dispatcher | Already decomposed into 7 acyclic modules (`battle_constants`, `battle_transform`, `battle_helpers`, `battle_switching`, `battle_status_moves`, `battle_end_of_turn`, `battle`) |
-| Legacy UI | `src/ui/screens/init_screen.py` | 1,455 | Legacy Streamlit setup screen | Frozen (maintenance-only; React SPA is primary client) |
+| Layer | Module | Status |
+|---|---|---|
+| Frontend Engine | `battle/engine/battleEngine.ts` | Extracted `engineTypes.ts` + `engineField.ts`, removed dead AI duplicates (~300 LOC reduced) |
+| Frontend AI | `battle/engine/mcts.ts` | Upgraded to calibrated sigmoid PUCT + Move & Reserve Switch search (reuses `scoreAiMove` from `ai.ts`) |
+| Frontend Setup | `pages/TeamBuilderPage.tsx` | Split into 4 wizard pages (`ModeStepPage`, `AiDifficultyStepPage`, `SquadBuilderStepPage`, `OpponentDifficultyStepPage`) + dedicated `SquadVaultModal.tsx` |
+| Frontend Accounts | `data/accountStore.ts` + `utils/trainerProfile.ts` | Offline-first IndexedDB accounts decoupled from `AccountDropdown.tsx`, `AccountPage.tsx`, and `SavedTeamDeckCard.tsx` |
+| Frontend Summary | `utils/battleStats.ts` | Pure event-stream aggregator with independent `playerMvpKey` and `opponentMvpKey` |
+| Backend Engine | `src/battle.py` | Split into 7 acyclic modules (`battle_constants`, `battle_transform`, `battle_helpers`, `battle_switching`, `battle_status_moves`, `battle_end_of_turn`, `battle`) |
+| Release Factory | `.github/workflows/auto-merge.yml` + `scripts/code_metrics.py` | Green-PR auto-merge, post-merge `main` CI dispatch, and pre-release SLOC reporting |
 
 ## Cross-Engine Parity Contract
 

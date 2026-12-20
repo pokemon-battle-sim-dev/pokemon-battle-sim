@@ -1,6 +1,21 @@
 # Code Metrics Report
 
 **Project:** Pokemon Battle Simulator
+**Latest Release Snapshot:** **v1.0.1** (2026-12-20) — automated via `scripts/code_metrics.py` (see [`docs/releases/metrics-v1.0.1.md`](./docs/releases/metrics-v1.0.1.md))
+**Previous Baseline:** **v1.0** (2026-12-02) — SCC v4.1.0
+
+## Release Growth Comparison
+
+| Release | Files | Total Lines | Effective SLOC | App SLOC | Test SLOC | Notes |
+|---|---:|---:|---:|---:|---:|---|
+| **v1.0** (2026-12-02) | 184 | 33,665 | 25,991 | — | 8,814 | Initial Python + React v1.0 baseline (SCC) |
+| **v1.0.1** (2026-12-20) | **357** | **72,618** | **61,566** | **39,274** | **13,509** | Dual-engine parity, PUCT MCTS+Switch, Trainer Hub, Squad Vault, Wizard, Release Factory |
+
+> Every `v*` tag release automatically executes `scripts/code_metrics.py`, attaches `code-metrics-<tag>.md` / `.json` to the GitHub Release assets, and appends the live table to the release notes.
+
+---
+
+**Project:** Pokemon Battle Simulator
 **Version:** v1.0
 **Generated:** 2026-12-02
 **Tool:** [SCC (Sloc Cloc and Code)](https://github.com/boyter/scc) v4.1.0
