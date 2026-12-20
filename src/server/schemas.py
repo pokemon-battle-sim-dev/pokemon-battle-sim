@@ -50,8 +50,34 @@ class ModeUpdateRequest(BaseModel):
 # ---------------------------------------------------------------------------
 # Responses
 # ---------------------------------------------------------------------------
+class DatabaseHealth(BaseModel):
+    """Result of the SQLite ping performed by ``GET /health``."""
+
+    status: Literal["ok", "error"] = Field(
+        description='``"ok"`` when a ``SELECT 1`` against the accounts DB succeeded.'
+    )
+    latency_ms: Optional[float] = Field(
+        default=None, description="Round-trip time of the ping in milliseconds (null on error)."
+    )
+
+
 class HealthResponse(BaseModel):
-    status: str
+    """Deep health payload: liveness plus cheap runtime/dependency facts."""
+
+    status: str = Field(
+        description='``"ok"`` when every dependency is healthy, ``"degraded"`` when the SQLite ping fails.'
+    )
+    version: str = Field(description="API version reported by the FastAPI app.")
+    uptime_seconds: float = Field(description="Seconds since the app instance was created.")
+    request_count: int = Field(
+        description="HTTP requests received since app start, including this health check."
+    )
+    database: DatabaseHealth = Field(
+        description="SQLite (accounts DB) ping status and latency."
+    )
+    battle_sessions: int = Field(
+        description="Number of in-memory battle sessions currently registered."
+    )
 
 
 class CreateBattleResponse(BaseModel):
