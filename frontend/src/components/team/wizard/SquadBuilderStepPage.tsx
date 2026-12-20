@@ -4,16 +4,17 @@ import { DndContext, DragOverlay, pointerWithin } from "@dnd-kit/core";
 import type { DragEndEvent, DragOverEvent, DragStartEvent } from "@dnd-kit/core";
 import { SortableContext, rectSortingStrategy } from "@dnd-kit/sortable";
 import type { BuiltPokemon, PokedexCatalog, TeamEntryInput } from "../../../types";
-import { newId, titleCase } from "../../../utils/format";
+import { titleCase } from "../../../utils/format";
 import { getPokemonImage } from "../../../utils/pokemonAssets";
 import { ratePokemon } from "../../../utils/teamRating";
 import { useTeamDragSensors } from "../../../hooks/useTeamDrag";
 import { useAccount } from "../../../store/account";
 import { MAX_TEAM_SIZE, type TeamSide } from "../../../store/teamBuilder";
 import { SortableTeamCard } from "../SortableTeamCard";
+import { SquadVaultModal } from "../SquadVaultModal";
 import { TeamDropZone } from "../TeamDropZone";
 import { TeamCoveragePanel } from "../TeamCoveragePanel";
-import { PlusIcon, SparklesIcon, SwordsIcon, TrashIcon } from "../../Icons";
+import { LayersIcon, PlusIcon, SparklesIcon, SwordsIcon, TrashIcon } from "../../Icons";
 
 interface ActiveDrag {
   id: string;
@@ -51,55 +52,17 @@ export function SquadBuilderStepPage({
   onQuickAddRecommended: (species: string) => void;
   onNotice: (msg: string) => void;
 }) {
-  const { t } = useTranslation();
-  const { account, openModal, savePokemon, saveTeam } = useAccount();
-  const [teamNameDraft, setTeamNameDraft] = useState("");
-  const [selectedTeamId, setSelectedTeamId] = useState("");
-  const [selectedMonId, setSelectedMonId] = useState("");
+  const { t, i18n } = useTranslation();
+  const isZh = i18n.language.startsWith("zh");
+  const { account, openModal, savePokemon } = useAccount();
+  const [vaultOpen, setVaultOpen] = useState(false);
+  const [vaultTab, setVaultTab] = useState<"teams" | "pokemon" | "save">("teams");
   const [activeDrag, setActiveDrag] = useState<ActiveDrag | null>(null);
   const [hoverTeam, setHoverTeam] = useState(false);
   const sensors = useTeamDragSensors();
 
   const teamIds = team.map((e) => `team:${e.id}`);
   const emptySlotsCount = team.length > 0 ? Math.max(0, MAX_TEAM_SIZE - team.length) : 0;
-
-  const savedTeamsForSide = account
-    ? [...account.savedTeams.filter((x) => x.side === side), ...account.savedTeams.filter((x) => x.side !== side)]
-    : [];
-  const savedMons = account?.savedPokemon ?? [];
-
-  const handleSaveTeam = async () => {
-    if (!account) {
-      openModal();
-      return;
-    }
-    if (!team.length) return;
-    const label =
-      teamNameDraft.trim() ||
-      `${side === "opponent" ? "AI" : "My"} Team · ${team.map((e) => titleCase(e.pokemon.name)).slice(0, 2).join("/")}`;
-    try {
-      await saveTeam(label, team, side);
-      setTeamNameDraft("");
-      onNotice(t("wizard.savedTeamMsg", { name: label }));
-    } catch (e) {
-      onNotice(e instanceof Error ? e.message : String(e));
-    }
-  };
-
-  const handleLoadTeam = () => {
-    if (!account) {
-      openModal();
-      return;
-    }
-    const found = savedTeamsForSide.find((x) => x.id === selectedTeamId);
-    if (!found) return;
-    const freshEntries = found.entries.slice(0, MAX_TEAM_SIZE).map((e) => ({
-      id: newId(),
-      pokemon: structuredClone(e.pokemon),
-    }));
-    onReplace(freshEntries);
-    onNotice(t("wizard.loadedTeamMsg", { name: found.name }));
-  };
 
   const handleSaveSingle = async (entry: TeamEntryInput) => {
     if (!account) {
@@ -114,21 +77,6 @@ export function SquadBuilderStepPage({
     } catch (e) {
       onNotice(e instanceof Error ? e.message : String(e));
     }
-  };
-
-  const handleLoadSingle = () => {
-    if (!account) {
-      openModal();
-      return;
-    }
-    if (team.length >= MAX_TEAM_SIZE) {
-      onNotice(t("team.teamFull", { max: MAX_TEAM_SIZE }));
-      return;
-    }
-    const found = savedMons.find((x) => x.id === selectedMonId);
-    if (!found) return;
-    onReplace([...team, { id: newId(), pokemon: structuredClone(found.pokemon) }]);
-    onNotice(t("wizard.loadedMonMsg", { name: found.label }));
   };
 
   const onDragStart = (event: DragStartEvent) => {
@@ -163,78 +111,56 @@ export function SquadBuilderStepPage({
   return (
     <div className="builder-layout">
       <div>
-        <div className="acct-squad-bar" aria-label={t("wizard.accountBarLabel")}>
-          <span className="acct-squad-label">
-            {account ? `@${account.username}` : t("wizard.guestLabel")}
-          </span>
+        <div className="vault-bar" aria-label={t("wizard.accountBarLabel")}>
+          <div className="vault-bar-left">
+            <span className="vault-bar-icon">
+              <LayersIcon size={17} />
+            </span>
+            <div className="vault-bar-copy">
+              <strong>
+                {account
+                  ? `${isZh ? "队伍仓库" : "Squad Vault"} · @${account.username}`
+                  : isZh
+                    ? "队伍仓库（游客模式）"
+                    : "Squad Vault (Guest)"}
+              </strong>
+              <small>
+                {account
+                  ? isZh
+                    ? `已存 ${account.savedTeams.length} 支队伍 · ${account.savedPokemon.length} 只宝可梦（支持悬停预览详情）`
+                    : `${account.savedTeams.length} saved teams · ${account.savedPokemon.length} Pokémon (hover icons for details)`
+                  : isZh
+                    ? "登录后即可可视化保存与一键载入队伍及单只宝可梦"
+                    : "Sign in to open visual save/load vault with hover stat cards"}
+              </small>
+            </div>
+          </div>
 
-          <input
-            value={teamNameDraft}
-            onChange={(e) => setTeamNameDraft(e.target.value)}
-            placeholder={t("wizard.teamNamePlaceholder")}
-            aria-label={t("wizard.teamNamePlaceholder")}
-          />
-          <button
-            type="button"
-            className="nav-btn nav-btn-secondary"
-            style={{ padding: "5px 10px", fontSize: "0.75rem" }}
-            disabled={!team.length && Boolean(account)}
-            onClick={() => void handleSaveTeam()}
-          >
-            {account ? t("wizard.saveTeam") : t("wizard.signInToSave")}
-          </button>
-
-          {account && savedTeamsForSide.length > 0 && (
-            <>
-              <select
-                value={selectedTeamId}
-                onChange={(e) => setSelectedTeamId(e.target.value)}
-                aria-label={t("wizard.loadTeam")}
-              >
-                <option value="">{t("wizard.selectSavedTeam")}</option>
-                {savedTeamsForSide.map((s) => (
-                  <option key={s.id} value={s.id}>
-                    [{s.side === "opponent" ? "AI" : "P"}] {s.name} ({s.entries.length})
-                  </option>
-                ))}
-              </select>
-              <button
-                type="button"
-                className="nav-btn nav-btn-secondary"
-                style={{ padding: "5px 10px", fontSize: "0.75rem" }}
-                disabled={!selectedTeamId}
-                onClick={handleLoadTeam}
-              >
-                {t("wizard.loadTeam")}
-              </button>
-            </>
-          )}
-
-          {account && savedMons.length > 0 && (
-            <>
-              <select
-                value={selectedMonId}
-                onChange={(e) => setSelectedMonId(e.target.value)}
-                aria-label={t("wizard.loadMon")}
-              >
-                <option value="">{t("wizard.selectSavedMon")}</option>
-                {savedMons.map((m) => (
-                  <option key={m.id} value={m.id}>
-                    {m.label}
-                  </option>
-                ))}
-              </select>
-              <button
-                type="button"
-                className="nav-btn nav-btn-secondary"
-                style={{ padding: "5px 10px", fontSize: "0.75rem" }}
-                disabled={!selectedMonId || team.length >= MAX_TEAM_SIZE}
-                onClick={handleLoadSingle}
-              >
-                {t("wizard.loadMon")}
-              </button>
-            </>
-          )}
+          <div className="vault-bar-actions">
+            <button
+              type="button"
+              className="nav-btn nav-btn-secondary"
+              style={{ padding: "7px 12px", fontSize: "0.78rem" }}
+              onClick={() => {
+                setVaultTab("teams");
+                setVaultOpen(true);
+              }}
+            >
+              <LayersIcon size={14} />
+              <span>{isZh ? "打开仓库 / 载入" : "Open Vault"}</span>
+            </button>
+            <button
+              type="button"
+              className="nav-btn nav-btn-primary"
+              style={{ padding: "7px 12px", fontSize: "0.78rem" }}
+              onClick={() => {
+                setVaultTab("save");
+                setVaultOpen(true);
+              }}
+            >
+              <span>{account ? (isZh ? "保存当前队伍" : "Save Squad") : t("wizard.signInToSave")}</span>
+            </button>
+          </div>
         </div>
 
         <DndContext
@@ -394,6 +320,17 @@ export function SquadBuilderStepPage({
         catalog={catalog}
         canQuickAdd={team.length < MAX_TEAM_SIZE}
         onPickSpecies={onQuickAddRecommended}
+      />
+
+      <SquadVaultModal
+        open={vaultOpen}
+        initialTab={vaultTab}
+        side={side}
+        catalog={catalog}
+        currentTeam={team}
+        onClose={() => setVaultOpen(false)}
+        onReplaceTeam={onReplace}
+        onNotice={onNotice}
       />
     </div>
   );
