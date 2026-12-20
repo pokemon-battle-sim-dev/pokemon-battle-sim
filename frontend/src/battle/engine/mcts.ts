@@ -1,19 +1,18 @@
-// Upgraded Simultaneous-Move Monte Carlo Tree Search (PUCT + Decoupled Payoff Matrix)
-// for battle analysis, Teaching/Coach Mode win-rate deltas, and the `mcts` AI tier.
+// Upgraded Simultaneous-Move Monte Carlo Tree Search (PUCT + Switch Search)
+// for battle analysis, Teaching/Coach Mode win-rate deltas (moves + switches),
+// and the `mcts` AI tier.
 //
-// Key improvements over baseline Decoupled-UCB1:
-//   1. Tactical PUCT prior (`scoreAiMove` softmax): immediately focuses search
-//      budget on promising moves (lethal KO, priority finishers, STAB coverage,
-//      healing, useful status/setup) instead of wasting rollouts on 0x immunities.
-//   2. True 2-player root payoff matrix: tracks independent visits/values per
-//      player move AND per (playerMove, oppMove) counter pair, blending expected
-//      value with worst-case counter-play (0.72 * mean + 0.28 * worstCounter).
-//   3. Expert-vs-Expert horizon rollouts: fixes the prior bug where simulated
-//      player turns at depth 2+ picked uniform random moves.
-//   4. Richer domain evaluation (`evaluateSnapshot`): accounts for team HP,
-//      alive count, active stat stages (setup), status severity (burn hurts
-//      physical attackers more), Substitute, Leech Seed, and active matchup edge.
-//   5. Matchup-aware forced switch selection inside simulations.
+// Key upgrades:
+//   1. Calibrated logistic win-probability curve (`evaluateSnapshot`): replaces
+//      muted linear scoring with sharp sigmoid mapping so meaningful HP, KO,
+//      stat-stage, status, and matchup swings produce clear 15-40% probability
+//      spreads instead of flat ~48-52% readouts.
+//   2. Full Move + Switch root search: evaluates BOTH every usable move AND
+//      every alive reserve switch (including forced-switch turns!) in the same
+//      decoupled PUCT payoff matrix.
+//   3. Tactical switch & move priors: strongly favors super-effective attacks,
+//      priority KO finishers, and safe pivot switches out of bad matchups.
+//   4. Deeper expert-vs-expert horizon playouts (`maxDepth = 4`).
 
 import type { BattleSnapshot } from "../runtime/contracts";
 import { scoreAiMove, type AiCombatantView } from "./ai";
@@ -35,13 +34,36 @@ export interface MoveWinRateEvaluation {
   prior?: number;
 }
 
+export interface SwitchWinRateEvaluation {
+  targetIndex: number;
+  pokemonName: string;
+  /** Estimated win probability in [0, 1] when switching to this teammate. */
+  winRate: number;
+  /** Delta relative to the current baseline win rate (winRate - currentWinRate). */
+  delta: number;
+  visits: number;
+  /** Normalized heuristic prior weight in [0, 1]. */
+  prior?: number;
+}
+
+export type CoachAction =
+  | { kind: "move"; moveIndex: number; label: string; winRate: number }
+  | { kind: "switch"; targetIndex: number; label: string; winRate: number };
+
 export interface MctsAnalysis {
   /** Baseline win probability for `perspective` side in [0, 1]. */
   currentWinRate: number;
-  /** Highest win-rate move index for `perspective`. */
+  /** Highest win-rate move index for `perspective` (kept for AI/move callers). */
   bestMoveIndex: number;
+  /** Highest win-rate reserve switch index, if any alive teammate exists. */
+  bestSwitchIndex: number | null;
+  /** Win rate of the best reserve switch, if any. */
+  bestSwitchWinRate: number | null;
+  /** Overall recommended action (may be a move OR a switch!). */
+  bestAction: CoachAction | null;
   iterations: number;
   evaluations: MoveWinRateEvaluation[];
+  switchEvaluations: SwitchWinRateEvaluation[];
 }
 
 interface ActionStats {
@@ -50,8 +72,13 @@ interface ActionStats {
   prior: number;
 }
 
-const PUCT_C = 1.15;
-const WORST_COUNTER_BLEND = 0.28;
+type RootAction =
+  | { kind: "move"; index: number; name: string }
+  | { kind: "switch"; index: number; name: string };
+
+const PUCT_C = 1.05;
+const WORST_COUNTER_BLEND = 0.24;
+const EVAL_SIGMOID_K = 4.8;
 
 function toEngineView(entry: BattleSnapshot["player_team"][number]): AiCombatantView {
   const raw = entry.pokemon as unknown as Record<string, unknown>;
@@ -147,26 +174,26 @@ function teamEvalStats(team: BattleSnapshot["player_team"], activeIdx: number) {
       const status = raw.status as string | null | undefined;
       if (status === "burn") {
         const isPhys = (stats.attack ?? 100) >= (stats.sp_attack ?? 100);
-        statusPenalty += isPhys ? 0.065 : 0.03;
+        statusPenalty += isPhys ? 0.08 : 0.035;
       } else if (status === "poison") {
-        statusPenalty += 0.045;
+        statusPenalty += 0.055;
       } else if (status === "paralysis") {
-        statusPenalty += 0.05;
+        statusPenalty += 0.06;
       } else if (status === "sleep" || status === "freeze") {
-        statusPenalty += 0.085;
+        statusPenalty += 0.1;
       }
       if (i === activeIdx) {
         const stages = (raw.stat_stages as Record<string, number> | undefined) ?? {};
         let netStage = 0;
         for (const v of Object.values(stages)) netStage += v;
-        stageBonus += Math.max(-0.1, Math.min(0.1, netStage * 0.018));
+        stageBonus += Math.max(-0.14, Math.min(0.14, netStage * 0.028));
 
         const subHp = (raw.substitute_hp as number | undefined) ?? 0;
-        if (subHp > 0) volatileBonus += 0.045;
+        if (subHp > 0) volatileBonus += 0.06;
         const vol = (raw.volatile_statuses as Record<string, number> | undefined) ?? {};
-        if ((vol["leech-seed"] ?? 0) > 0) volatileBonus -= 0.04;
-        if ((vol["confusion"] ?? 0) > 0) volatileBonus -= 0.025;
-        if (status) statusPenalty += 0.012;
+        if ((vol["leech-seed"] ?? 0) > 0) volatileBonus -= 0.05;
+        if ((vol["confusion"] ?? 0) > 0) volatileBonus -= 0.035;
+        if (status) statusPenalty += 0.015;
       }
     }
   });
@@ -180,27 +207,28 @@ function teamEvalStats(team: BattleSnapshot["player_team"], activeIdx: number) {
   };
 }
 
-function activeMatchupEdge(
-  pView: AiCombatantView | undefined,
-  oView: AiCombatantView | undefined
+function matchupAdvantage(
+  atk: AiCombatantView | undefined,
+  def: AiCombatantView | undefined
 ): number {
-  if (!pView || !oView || pView.currentHp <= 0 || oView.currentHp <= 0) return 0;
-  const bestEff = (atk: AiCombatantView, def: AiCombatantView) => {
+  if (!atk || !def || atk.currentHp <= 0 || def.currentHp <= 0) return 0;
+  const bestEff = (a: AiCombatantView, d: AiCombatantView) => {
     let best = 0;
-    for (const m of atk.moves) {
+    for (const m of a.moves) {
       if (m.damageClass === "status" || (m.currentPp ?? m.pp ?? 1) <= 0) continue;
-      const eff = typeEffectiveness(m.moveType, def.pokemon.types, def.pokemon.ability);
+      const eff = typeEffectiveness(m.moveType, d.pokemon.types, d.pokemon.ability);
       if (eff > best) best = eff;
     }
     return best;
   };
-  const pBest = bestEff(pView, oView);
-  const oBest = bestEff(oView, pView);
-  return Math.max(-0.06, Math.min(0.06, (pBest - oBest) * 0.018));
+  const aBest = bestEff(atk, def);
+  const dBest = bestEff(def, atk);
+  const speedEdge = atk.pokemon.stats.speed > def.pokemon.stats.speed ? 0.018 : -0.018;
+  return Math.max(-0.14, Math.min(0.14, (aBest - dBest) * 0.042 + speedEdge));
 }
 
 /**
- * Score a snapshot from `perspective`'s viewpoint in [0, 1].
+ * Logistic win-probability evaluator in [0, 1] with high tactical sensitivity.
  * Terminal states return exact 1.0 (win) or 0.0 (loss).
  */
 export function evaluateSnapshot(
@@ -213,21 +241,21 @@ export function evaluateSnapshot(
 
   const p = teamEvalStats(snapshot.player_team, snapshot.player_idx);
   const o = teamEvalStats(snapshot.opponent_team, snapshot.opponent_idx);
-
   const pActive = snapshot.player_team[snapshot.player_idx];
   const oActive = snapshot.opponent_team[snapshot.opponent_idx];
   const matchup =
-    pActive && oActive ? activeMatchupEdge(toEngineView(pActive), toEngineView(oActive)) : 0;
+    pActive && oActive ? matchupAdvantage(toEngineView(pActive), toEngineView(oActive)) : 0;
 
-  const playerScore =
-    0.5 +
-    0.34 * (p.hpFrac - o.hpFrac) +
-    0.20 * (p.aliveFrac - o.aliveFrac) +
-    (o.statusPenalty - p.statusPenalty) +
-    (p.stageBonus - o.stageBonus) +
-    (p.volatileBonus - o.volatileBonus) +
+  const rawAdv =
+    0.55 * (p.hpFrac - o.hpFrac) +
+    0.34 * (p.aliveFrac - o.aliveFrac) +
+    1.15 * (o.statusPenalty - p.statusPenalty) +
+    1.1 * (p.stageBonus - o.stageBonus) +
+    1.05 * (p.volatileBonus - o.volatileBonus) +
     matchup;
-  const clamped = Math.max(0.02, Math.min(0.98, playerScore));
+
+  const prob = 1 / (1 + Math.exp(-rawAdv * EVAL_SIGMOID_K));
+  const clamped = Math.max(0.02, Math.min(0.98, prob));
   return perspective === "player" ? clamped : 1 - clamped;
 }
 
@@ -246,6 +274,67 @@ function usableMovesOf(snapshot: BattleSnapshot, side: "player" | "opponent"): A
     .filter((m) => m.pp > 0)
     .map(({ index, name }) => ({ index, name }));
   return usable.length > 0 ? usable : [{ index: 0, name: moves[0]?.name ?? "struggle" }];
+}
+
+function aliveReservesOf(snapshot: BattleSnapshot, side: "player" | "opponent"): Array<{ index: number; name: string }> {
+  const team = side === "player" ? snapshot.player_team : snapshot.opponent_team;
+  const activeIdx = side === "player" ? snapshot.player_idx : snapshot.opponent_idx;
+  const out: Array<{ index: number; name: string }> = [];
+  team.forEach((entry, idx) => {
+    if (idx === activeIdx) return;
+    const raw = entry.pokemon as unknown as Record<string, unknown>;
+    const hp = typeof raw.current_hp === "number" ? raw.current_hp : entry.pokemon.max_hp;
+    if (hp > 0) out.push({ index: idx, name: entry.pokemon.name });
+  });
+  return out;
+}
+
+function scoreSwitchHeuristic(
+  ownEntry: BattleSnapshot["player_team"][number],
+  foeEntry: BattleSnapshot["player_team"][number],
+  activeEdge: number
+): number {
+  const view = toEngineView(ownEntry);
+  const foeView = toEngineView(foeEntry);
+  const hpRatio = view.currentHp / view.pokemon.maxHp;
+  const switchEdge = matchupAdvantage(view, foeView);
+  // Reward switching heavily when the candidate dramatically improves matchup over staying in.
+  const improvement = (switchEdge - activeEdge) * 650;
+  return hpRatio * 35 + improvement;
+}
+
+function computeRootPriors(
+  snapshot: BattleSnapshot,
+  actions: RootAction[]
+): number[] {
+  if (actions.length <= 1) return actions.map(() => 1);
+  const ownEntry = snapshot.player_team[snapshot.player_idx] ?? snapshot.player_team[0];
+  const foeEntry = snapshot.opponent_team[snapshot.opponent_idx] ?? snapshot.opponent_team[0];
+  if (!ownEntry || !foeEntry) return actions.map(() => 1 / actions.length);
+
+  const ownView = toEngineView(ownEntry);
+  const foeView = toEngineView(foeEntry);
+  const field = fieldFromSnapshot(snapshot);
+  const activeEdge = matchupAdvantage(ownView, foeView);
+
+  const scores = actions.map((a) => {
+    if (a.kind === "move") {
+      const move = ownView.moves[a.index];
+      if (!move) return -80;
+      return scoreAiMove(ownView, foeView, move, field, {}, "expert");
+    }
+    const reserve = snapshot.player_team[a.index];
+    if (!reserve) return -120;
+    return scoreSwitchHeuristic(reserve, foeEntry, activeEdge);
+  });
+
+  const maxScore = Math.max(...scores);
+  // Sharper softmax temperature (24) concentrates search on real contenders
+  // while keeping non-trivial alternatives explored.
+  const temp = 24;
+  const exps = scores.map((s) => Math.exp(Math.max(-14, (s - maxScore) / temp)));
+  const sum = exps.reduce((a, b) => a + b, 0) || 1;
+  return exps.map((e) => e / sum);
 }
 
 function computeMovePriors(
@@ -269,10 +358,8 @@ function computeMovePriors(
     return scoreAiMove(ownView, foeView, move, field, {}, "expert");
   });
   const maxScore = Math.max(...scores);
-  // Softmax with moderate temperature preserves exploration while strongly
-  // suppressing 0x immune moves and low-value splashes.
-  const temp = 42;
-  const exps = scores.map((s) => Math.exp(Math.max(-12, (s - maxScore) / temp)));
+  const temp = 24;
+  const exps = scores.map((s) => Math.exp(Math.max(-14, (s - maxScore) / temp)));
   const sum = exps.reduce((a, b) => a + b, 0) || 1;
   return exps.map((e) => e / sum);
 }
@@ -316,16 +403,7 @@ function pickBestReserveSwitch(snapshot: BattleSnapshot): number {
     if (view.currentHp <= 0) return;
     let score = (view.currentHp / view.pokemon.maxHp) * 50;
     if (foeView) {
-      for (const m of view.moves) {
-        if (m.damageClass !== "status") {
-          score += typeEffectiveness(m.moveType, foeView.pokemon.types, foeView.pokemon.ability) * 18;
-        }
-      }
-      for (const m of foeView.moves) {
-        if (m.damageClass !== "status") {
-          score -= typeEffectiveness(m.moveType, view.pokemon.types, view.pokemon.ability) * 10;
-        }
-      }
+      score += matchupAdvantage(view, foeView) * 400;
     }
     if (score > bestScore) {
       bestScore = score;
@@ -359,7 +437,6 @@ function selectPuct(stats: ActionStats[], totalVisits: number): number {
   for (let i = 0; i < stats.length; i += 1) {
     const s = stats[i];
     const q = s.visits > 0 ? s.totalValue / s.visits : 0.5;
-    // PUCT formula (AlphaZero/PokeZero-style): balances empirical Q with tactical prior.
     const score = q + PUCT_C * s.prior * (sqrtTotal / (1 + s.visits));
     if (score > bestScore) {
       bestScore = score;
@@ -370,8 +447,8 @@ function selectPuct(stats: ActionStats[], totalVisits: number): number {
 }
 
 /**
- * Run PUCT Simultaneous-Move MCTS from `snapshot` to evaluate every usable move.
- * Safe to invoke synchronously in the browser for Coach Mode overlays and `mcts` AI.
+ * Run PUCT Simultaneous-Move MCTS from `snapshot` to evaluate BOTH every usable
+ * move AND every alive reserve switch (including forced-switch prompts).
  */
 export function analyzePositionMcts(
   snapshot: BattleSnapshot,
@@ -383,7 +460,7 @@ export function analyzePositionMcts(
   } = {}
 ): MctsAnalysis {
   const perspective = options.perspective ?? "player";
-  const maxDepth = options.maxDepth ?? 3;
+  const maxDepth = options.maxDepth ?? 4;
   const rng = createRng(options.seed ?? 2026);
   const workingSnap =
     perspective === "player"
@@ -396,30 +473,39 @@ export function analyzePositionMcts(
           opponent_idx: snapshot.player_idx,
         };
 
-  const actions = usableMovesOf(workingSnap, "player");
+  const forcedSwitch = workingSnap.status === "waiting_for_switch";
+  const moveActions = forcedSwitch ? [] : usableMovesOf(workingSnap, "player");
+  const switchActions = aliveReservesOf(workingSnap, "player");
+  const rootActions: RootAction[] = [
+    ...moveActions.map((m) => ({ kind: "move" as const, index: m.index, name: m.name })),
+    ...switchActions.map((s) => ({ kind: "switch" as const, index: s.index, name: s.name })),
+  ];
   const oppActions = usableMovesOf(workingSnap, "opponent");
-  const iterations = Math.max(actions.length * 6, options.iterations ?? 72);
+  const iterations = Math.max(rootActions.length * 10, options.iterations ?? 96);
 
-  if (workingSnap.winner || workingSnap.status === "finished" || actions.length === 0) {
+  if (workingSnap.winner || workingSnap.status === "finished" || rootActions.length === 0) {
     const base = evaluateSnapshot(workingSnap, "player");
     return {
       currentWinRate: base,
       bestMoveIndex: 0,
+      bestSwitchIndex: null,
+      bestSwitchWinRate: null,
+      bestAction: null,
       iterations: 0,
       evaluations: [],
+      switchEvaluations: [],
     };
   }
 
-  const priors = computeMovePriors(workingSnap, "player", actions);
+  const priors = computeRootPriors(workingSnap, rootActions);
   const oppPriors = computeMovePriors(workingSnap, "opponent", oppActions);
-  const stats: ActionStats[] = actions.map((_, i) => ({
+  const stats: ActionStats[] = rootActions.map((_, i) => ({
     visits: 0,
     totalValue: 0,
     prior: priors[i],
   }));
-  // Decoupled root payoff matrix per (playerAction, oppAction) pair.
-  const pairVisits = actions.map(() => oppActions.map(() => 0));
-  const pairValues = actions.map(() => oppActions.map(() => 0));
+  const pairVisits = rootActions.map(() => oppActions.map(() => 0));
+  const pairValues = rootActions.map(() => oppActions.map(() => 0));
   const oppStats: ActionStats[] = oppActions.map((_, j) => ({
     visits: 0,
     totalValue: 0,
@@ -429,21 +515,24 @@ export function analyzePositionMcts(
   for (let iter = 0; iter < iterations; iter += 1) {
     const pSlot = selectPuct(stats, iter + 1);
     const oSlot = selectPuct(oppStats, iter + 1);
-    const chosenMove = actions[pSlot];
+    const chosen = rootActions[pSlot];
     const chosenOppMove = oppActions[oSlot];
 
     const sim = createBattleEngine(rng.nextInt(1, 0x7fffffff), "expert");
     sim.setOpponentMovePicker((snap) => {
-      // Force the sampled root opponent move on turn 1; use expert policy after.
       if (snap.turn_count === workingSnap.turn_count + 1) {
         return chosenOppMove.index;
       }
       return null;
     });
     sim.load(cloneSnapshotForSim(workingSnap));
-    sim.execute({ kind: "move", moveIndex: chosenMove.index });
 
-    // Horizon playout: BOTH sides play expert tactical policy (no random self-sabotage).
+    if (chosen.kind === "move") {
+      sim.execute({ kind: "move", moveIndex: chosen.index });
+    } else {
+      sim.execute({ kind: "switch", targetIndex: chosen.index });
+    }
+
     for (let depth = 1; depth < maxDepth; depth += 1) {
       let snap = sim.snapshot();
       if (snap.winner || snap.status === "finished") break;
@@ -469,11 +558,9 @@ export function analyzePositionMcts(
     pairValues[pSlot][oSlot] += playerVal;
   }
 
-  const evaluations: MoveWinRateEvaluation[] = actions.map((a, i) => {
+  const scored = rootActions.map((a, i) => {
     const s = stats[i];
     const meanVal = s.visits > 0 ? s.totalValue / s.visits : 0.5;
-    // Blend expected value with worst-case explored opponent reply to avoid
-    // brittle greedy picks into lethal counters.
     let worstCounter = meanVal;
     let foundReply = false;
     for (let j = 0; j < oppActions.length; j += 1) {
@@ -489,31 +576,74 @@ export function analyzePositionMcts(
       ? (1 - WORST_COUNTER_BLEND) * meanVal + WORST_COUNTER_BLEND * worstCounter
       : meanVal;
     return {
-      moveIndex: a.index,
-      moveName: a.name,
+      action: a,
       winRate: Math.max(0, Math.min(1, robustWinRate)),
-      delta: 0,
       visits: s.visits,
       prior: priors[i],
     };
   });
 
-  const totalVisits = evaluations.reduce((sum, e) => sum + e.visits, 0);
+  const totalVisits = scored.reduce((sum, e) => sum + e.visits, 0);
   const currentWinRate =
     totalVisits > 0
-      ? evaluations.reduce((sum, e) => sum + e.winRate * e.visits, 0) / totalVisits
+      ? scored.reduce((sum, e) => sum + e.winRate * e.visits, 0) / totalVisits
       : evaluateSnapshot(workingSnap, "player");
 
-  let best = evaluations[0];
-  for (const ev of evaluations) {
-    ev.delta = ev.winRate - currentWinRate;
-    if (ev.winRate > best.winRate) best = ev;
+  const evaluations: MoveWinRateEvaluation[] = [];
+  const switchEvaluations: SwitchWinRateEvaluation[] = [];
+  let bestOverall = scored[0];
+  let bestMove = scored.find((x) => x.action.kind === "move") ?? null;
+  let bestSwitch = scored.find((x) => x.action.kind === "switch") ?? null;
+
+  for (const item of scored) {
+    const delta = item.winRate - currentWinRate;
+    if (item.winRate > bestOverall.winRate) bestOverall = item;
+    if (item.action.kind === "move") {
+      evaluations.push({
+        moveIndex: item.action.index,
+        moveName: item.action.name,
+        winRate: item.winRate,
+        delta,
+        visits: item.visits,
+        prior: item.prior,
+      });
+      if (!bestMove || item.winRate > bestMove.winRate) bestMove = item;
+    } else {
+      switchEvaluations.push({
+        targetIndex: item.action.index,
+        pokemonName: item.action.name,
+        winRate: item.winRate,
+        delta,
+        visits: item.visits,
+        prior: item.prior,
+      });
+      if (!bestSwitch || item.winRate > bestSwitch.winRate) bestSwitch = item;
+    }
   }
+
+  const bestAction: CoachAction =
+    bestOverall.action.kind === "move"
+      ? {
+          kind: "move",
+          moveIndex: bestOverall.action.index,
+          label: bestOverall.action.name,
+          winRate: bestOverall.winRate,
+        }
+      : {
+          kind: "switch",
+          targetIndex: bestOverall.action.index,
+          label: bestOverall.action.name,
+          winRate: bestOverall.winRate,
+        };
 
   return {
     currentWinRate,
-    bestMoveIndex: best.moveIndex,
+    bestMoveIndex: bestMove?.action.index ?? 0,
+    bestSwitchIndex: bestSwitch?.action.index ?? null,
+    bestSwitchWinRate: bestSwitch?.winRate ?? null,
+    bestAction,
     iterations,
     evaluations,
+    switchEvaluations,
   };
 }

@@ -1,7 +1,11 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { BattleStateResponse } from "../../types";
-import type { MoveWinRateEvaluation } from "../../battle/engine/mcts";
+import type {
+  CoachAction,
+  MoveWinRateEvaluation,
+  SwitchWinRateEvaluation,
+} from "../../battle/engine/mcts";
 import { titleCase } from "../../utils/format";
 import { MoveSelector } from "./MoveSelector";
 import { SwitchSelector } from "./SwitchSelector";
@@ -14,7 +18,10 @@ export function ActionSelector({
   busy,
   typeChart,
   coachEvals,
+  coachSwitchEvals,
+  bestAction = null,
   bestMoveIndex,
+  bestSwitchIndex = null,
   onMove,
   onSwitch,
   canSwitch = true,
@@ -23,7 +30,10 @@ export function ActionSelector({
   busy: boolean;
   typeChart?: Record<string, Record<string, number>>;
   coachEvals?: MoveWinRateEvaluation[];
+  coachSwitchEvals?: SwitchWinRateEvaluation[];
+  bestAction?: CoachAction | null;
   bestMoveIndex?: number;
+  bestSwitchIndex?: number | null;
   onMove: (index: number) => void;
   onSwitch: (index: number) => void;
   canSwitch?: boolean;
@@ -45,6 +55,7 @@ export function ActionSelector({
         opponentAbility={state.opponent_active.ability}
         typeChart={typeChart}
         coachEvals={coachEvals}
+        bestAction={bestAction}
         bestMoveIndex={bestMoveIndex}
         busy={busy}
         onBack={() => setView("main")}
@@ -83,15 +94,55 @@ export function ActionSelector({
         activeIdx={state.player_idx}
         forced={false}
         busy={busy}
+        coachSwitchEvals={coachSwitchEvals}
+        bestSwitchIndex={bestSwitchIndex}
         onSwitch={onSwitch}
         onBack={() => setView("main")}
       />
     );
   }
 
-  const items: { key: View; icon: JSX.Element; label: string; desc: string; cls: string; disabled?: boolean }[] = [
-    { key: "move", icon: <SwordsIcon size={18} />, label: t("battle.fight"), desc: t("battle.fightDesc"), cls: "command-fight" },
-    { key: "pokemon", icon: <SwapIcon size={18} />, label: t("battle.pokemon"), desc: t("battle.pokemonDesc"), cls: "command-switch", disabled: !canSwitch || state.player_team.length <= 1 },
+  const bestMoveEval = coachEvals?.find((e) => e.moveIndex === bestMoveIndex);
+  const bestSwitchEval =
+    bestSwitchIndex != null
+      ? coachSwitchEvals?.find((e) => e.targetIndex === bestSwitchIndex)
+      : undefined;
+
+  const items: {
+    key: View;
+    icon: JSX.Element;
+    label: string;
+    desc: string;
+    cls: string;
+    disabled?: boolean;
+    coachTag?: string;
+    coachTone?: "best" | "alt";
+  }[] = [
+    {
+      key: "move",
+      icon: <SwordsIcon size={18} />,
+      label: t("battle.fight"),
+      desc: t("battle.fightDesc"),
+      cls: "command-fight",
+      coachTag: bestMoveEval
+        ? `${bestAction?.kind === "move" ? "★ " : ""}${Math.round(bestMoveEval.winRate * 100)}%`
+        : undefined,
+      coachTone: bestAction?.kind === "move" ? "best" : "alt",
+    },
+    {
+      key: "pokemon",
+      icon: <SwapIcon size={18} />,
+      label: t("battle.pokemon"),
+      desc: bestSwitchEval
+        ? `Best: ${titleCase(bestSwitchEval.pokemonName)}`
+        : t("battle.pokemonDesc"),
+      cls: "command-switch",
+      disabled: !canSwitch || state.player_team.length <= 1,
+      coachTag: bestSwitchEval
+        ? `${bestAction?.kind === "switch" ? "★ " : ""}${Math.round(bestSwitchEval.winRate * 100)}%`
+        : undefined,
+      coachTone: bestAction?.kind === "switch" ? "best" : "alt",
+    },
     { key: "bag", icon: <BagIcon size={18} />, label: t("battle.bagLabel"), desc: t("battle.bagDesc"), cls: "command-bag" },
     { key: "main", icon: <LogOutIcon size={18} />, label: t("battle.run"), desc: t("battle.runDesc"), cls: "command-run" },
   ];
@@ -125,7 +176,17 @@ export function ActionSelector({
           >
             <span className="command-icon">{it.icon}</span>
             <span className="command-copy">
-              <strong>{it.label}</strong>
+              <strong>
+                {it.label}
+                {it.coachTag && (
+                  <span
+                    className={`coach-delta-pill ${it.coachTone === "best" ? "pos" : "flat"}`}
+                    style={{ marginLeft: 6 }}
+                  >
+                    {it.coachTag}
+                  </span>
+                )}
+              </strong>
               <small>{it.desc}</small>
             </span>
             <span className="command-arrow">

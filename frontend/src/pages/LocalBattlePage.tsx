@@ -441,11 +441,11 @@ export function LocalBattlePage({
   const finished = !playing && snapshot.winner != null;
   const needsSwitch = !playing && state.needs_switch && !finished;
   const coachAnalysis = useMemo(() => {
-    if (!coachMode || snapshot.winner || snapshot.status === "waiting_for_switch") return null;
+    if (!coachMode || snapshot.winner) return null;
     return analyzePositionMcts(snapshot, {
       perspective: "player",
-      iterations: 64,
-      maxDepth: 3,
+      iterations: 96,
+      maxDepth: 4,
       seed: 1000 + snapshot.turn_count * 17,
     });
   }, [coachMode, snapshot]);
@@ -490,7 +490,10 @@ export function LocalBattlePage({
       needsSwitch={needsSwitch}
       typeChart={typeChart}
       coachEvals={coachAnalysis?.evaluations}
+      coachSwitchEvals={coachAnalysis?.switchEvaluations}
+      bestAction={coachAnalysis?.bestAction}
       bestMoveIndex={coachAnalysis?.bestMoveIndex}
+      bestSwitchIndex={coachAnalysis?.bestSwitchIndex}
       coachWinPct={coachWinPct}
       aiBadge={aiLabel}
       toolbarExtras={toolbarExtras}

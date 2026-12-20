@@ -266,4 +266,96 @@ describe("MCTS coach & AI (PUCT + decoupled payoff matrix)", () => {
     }
     expect(wins).toBeGreaterThanOrEqual(5);
   });
+
+  it("shows sharper win-rate spread and evaluates reserve switches including forced switches", () => {
+    // 1. Sharp sensitivity: Thunderbolt vs Splash on Gyarados should have a clear spread (>= 15%).
+    const spreadSnap = makeSnap([
+      { name: "splash", power: 0, move_type: "normal", damage_class: "status", accuracy: 100, pp: 40, current_pp: 40 },
+      { name: "thunderbolt", power: 90, move_type: "electric", damage_class: "special", accuracy: 100, pp: 15, current_pp: 15 },
+    ]);
+    const spreadRes = analyzePositionMcts(spreadSnap, { iterations: 64, maxDepth: 4, seed: 21 });
+    const tb = spreadRes.evaluations.find((e) => e.moveName === "thunderbolt")!;
+    const sp = spreadRes.evaluations.find((e) => e.moveName === "splash")!;
+    expect(tb.winRate - sp.winRate).toBeGreaterThanOrEqual(0.15);
+
+    // 2. Bad matchup with clean-switch counter on bench: Charizard vs Blastoise.
+    // Raichu survives Surf comfortably and 2HKOs Blastoise; Onix is 4x weak to Surf.
+    const swSnap: BattleSnapshot = {
+      battle_id: "switch-eval",
+      status: "waiting_for_action",
+      mode: "fast",
+      turn_count: 0,
+      winner: null,
+      player_idx: 0,
+      opponent_idx: 0,
+      player_team: [
+        {
+          id: "p1",
+          pokemon: {
+            name: "charizard",
+            level: 50,
+            types: ["fire", "flying"],
+            ability: "blaze",
+            stats: { hp: 160, attack: 80, defense: 80, sp_attack: 95, sp_defense: 85, speed: 95 },
+            max_hp: 160,
+            current_hp: 160,
+            moves: [{ name: "ember", power: 40, move_type: "fire", damage_class: "special", accuracy: 100, pp: 25, current_pp: 25 }],
+          } as never,
+        },
+        {
+          id: "p2",
+          pokemon: {
+            name: "raichu",
+            level: 50,
+            types: ["electric"],
+            ability: "static",
+            stats: { hp: 190, attack: 85, defense: 90, sp_attack: 140, sp_defense: 120, speed: 130 },
+            max_hp: 190,
+            current_hp: 190,
+            moves: [{ name: "thunderbolt", power: 95, move_type: "electric", damage_class: "special", accuracy: 100, pp: 15, current_pp: 15 }],
+          } as never,
+        },
+        {
+          id: "p3",
+          pokemon: {
+            name: "onix",
+            level: 50,
+            types: ["rock", "ground"],
+            ability: "sturdy",
+            stats: { hp: 130, attack: 55, defense: 140, sp_attack: 30, sp_defense: 50, speed: 70 },
+            max_hp: 130,
+            current_hp: 130,
+            moves: [{ name: "tackle", power: 40, move_type: "normal", damage_class: "physical", accuracy: 100, pp: 35, current_pp: 35 }],
+          } as never,
+        },
+      ],
+      opponent_team: [
+        {
+          id: "o1",
+          pokemon: {
+            name: "blastoise",
+            level: 50,
+            types: ["water"],
+            ability: "torrent",
+            stats: { hp: 170, attack: 80, defense: 100, sp_attack: 115, sp_defense: 100, speed: 85 },
+            max_hp: 170,
+            current_hp: 170,
+            moves: [{ name: "surf", power: 90, move_type: "water", damage_class: "special", accuracy: 100, pp: 15, current_pp: 15 }],
+          } as never,
+        },
+      ],
+      events: [],
+      last_sequence: -1,
+    };
+    const swRes = analyzePositionMcts(swSnap, { iterations: 64, maxDepth: 4, seed: 33 });
+    expect(swRes.switchEvaluations).toHaveLength(2);
+    expect(swRes.bestSwitchIndex).toBe(1); // Raichu strongly beats Onix vs Blastoise
+    expect(swRes.bestAction?.kind).toBe("switch");
+
+    // 3. Forced switch screen evaluates ONLY reserve teammates.
+    const forced = analyzePositionMcts({ ...swSnap, status: "waiting_for_switch" }, { iterations: 48, maxDepth: 3, seed: 33 });
+    expect(forced.evaluations).toHaveLength(0);
+    expect(forced.switchEvaluations).toHaveLength(2);
+    expect(forced.bestSwitchIndex).toBe(1);
+  });
 });

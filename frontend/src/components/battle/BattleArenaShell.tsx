@@ -14,7 +14,11 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 import { useTranslation } from "react-i18next";
 import type { BattleEvent, BattleStateResponse, TeamMemberInfo } from "../../types";
-import type { MoveWinRateEvaluation } from "../../battle/engine/mcts";
+import type {
+  CoachAction,
+  MoveWinRateEvaluation,
+  SwitchWinRateEvaluation,
+} from "../../battle/engine/mcts";
 import { eventText, titleCase } from "../../utils/format";
 import { BattleEnvironment } from "./BattleEnvironment";
 import { PokemonSprite } from "./PokemonSprite";
@@ -77,7 +81,10 @@ export interface BattleArenaShellProps {
   error?: string | null;
   typeChart?: Record<string, Record<string, number>>;
   coachEvals?: MoveWinRateEvaluation[];
+  coachSwitchEvals?: SwitchWinRateEvaluation[];
+  bestAction?: CoachAction | null;
   bestMoveIndex?: number;
+  bestSwitchIndex?: number | null;
   coachWinPct?: number | null;
   aiBadge?: string | null;
   toolbarExtras?: ReactNode;
@@ -109,7 +116,10 @@ export function BattleArenaShell({
   error,
   typeChart,
   coachEvals,
+  coachSwitchEvals,
+  bestAction = null,
   bestMoveIndex,
+  bestSwitchIndex = null,
   coachWinPct = null,
   aiBadge = null,
   toolbarExtras,
@@ -287,6 +297,15 @@ export function BattleArenaShell({
           <div className="coach-track">
             <div className="coach-fill" style={{ width: `${coachWinPct}%` }} />
           </div>
+          {bestAction && (
+            <span
+              className={`coach-call-pill${bestAction.kind === "switch" ? " switch" : ""}`}
+            >
+              {bestAction.kind === "switch"
+                ? `Best: Switch → ${titleCase(bestAction.label)} (${Math.round(bestAction.winRate * 100)}%)`
+                : `Best: ${titleCase(bestAction.label)} (${Math.round(bestAction.winRate * 100)}%)`}
+            </span>
+          )}
           <span className="coach-side opp">FOE {100 - coachWinPct}%</span>
         </div>
       )}
@@ -374,6 +393,8 @@ export function BattleArenaShell({
               activeIdx={state.player_idx}
               forced
               busy={busy}
+              coachSwitchEvals={coachSwitchEvals}
+              bestSwitchIndex={bestSwitchIndex}
               onSwitch={onSwitch}
             />
           ) : (
@@ -382,7 +403,10 @@ export function BattleArenaShell({
               busy={busy}
               typeChart={typeChart}
               coachEvals={coachEvals}
+              coachSwitchEvals={coachSwitchEvals}
+              bestAction={bestAction}
               bestMoveIndex={bestMoveIndex}
+              bestSwitchIndex={bestSwitchIndex}
               canSwitch={state.available_actions.switch}
               onMove={onMove}
               onSwitch={onSwitch}
