@@ -1,0 +1,139 @@
+{
+  "description": "Canonical cross-engine parity vectors shared by Python (src/damage.py, src/effects.py) and TypeScript (frontend/src/battle/engine/damage.ts, typeChart.ts).",
+  "damage_vectors": [
+    {
+      "id": "base_neutral_80",
+      "attacker": { "types": ["fighting"], "level": 50, "attack": 100, "sp_attack": 100, "ability": "none", "status": null, "hp": 100, "current_hp": 100, "stat_stages": {} },
+      "defender": { "types": ["normal"], "level": 50, "defense": 100, "sp_defense": 100, "ability": "none", "hp": 100, "current_hp": 100, "stat_stages": {} },
+      "move": { "name": "test-move", "move_type": "normal", "damage_class": "physical", "power": 80 },
+      "critical": false,
+      "weather": null,
+      "screens": [],
+      "expected": 37
+    },
+    {
+      "id": "stab_super_effective_crit",
+      "attacker": { "types": ["fire"], "level": 50, "attack": 100, "sp_attack": 100, "ability": "none", "status": null, "hp": 100, "current_hp": 100, "stat_stages": {} },
+      "defender": { "types": ["grass"], "level": 50, "defense": 100, "sp_defense": 100, "ability": "none", "hp": 100, "current_hp": 100, "stat_stages": {} },
+      "move": { "name": "flamethrower", "move_type": "fire", "damage_class": "special", "power": 80 },
+      "critical": true,
+      "weather": null,
+      "screens": [],
+      "expected": 166
+    },
+    {
+      "id": "not_very_effective_floor",
+      "attacker": { "types": ["fighting"], "level": 50, "attack": 100, "sp_attack": 100, "ability": "none", "status": null, "hp": 100, "current_hp": 100, "stat_stages": {} },
+      "defender": { "types": ["rock"], "level": 50, "defense": 100, "sp_defense": 100, "ability": "none", "hp": 100, "current_hp": 100, "stat_stages": {} },
+      "move": { "name": "tackle", "move_type": "normal", "damage_class": "physical", "power": 80 },
+      "critical": false,
+      "weather": null,
+      "screens": [],
+      "expected": 18
+    },
+    {
+      "id": "type_immunity_zero",
+      "attacker": { "types": ["normal"], "level": 50, "attack": 100, "sp_attack": 100, "ability": "none", "status": null, "hp": 100, "current_hp": 100, "stat_stages": {} },
+      "defender": { "types": ["ghost"], "level": 50, "defense": 100, "sp_defense": 100, "ability": "none", "hp": 100, "current_hp": 100, "stat_stages": {} },
+      "move": { "name": "tackle", "move_type": "normal", "damage_class": "physical", "power": 80 },
+      "critical": false,
+      "weather": null,
+      "screens": [],
+      "expected": 0
+    },
+    {
+      "id": "levitate_ground_immunity",
+      "attacker": { "types": ["ground"], "level": 50, "attack": 100, "sp_attack": 100, "ability": "none", "status": null, "hp": 100, "current_hp": 100, "stat_stages": {} },
+      "defender": { "types": ["ghost", "poison"], "level": 50, "defense": 100, "sp_defense": 100, "ability": "levitate", "hp": 100, "current_hp": 100, "stat_stages": {} },
+      "move": { "name": "earthquake", "move_type": "ground", "damage_class": "physical", "power": 100 },
+      "critical": false,
+      "weather": null,
+      "screens": [],
+      "expected": 0
+    },
+    {
+      "id": "burn_halves_physical",
+      "attacker": { "types": ["fighting"], "level": 50, "attack": 100, "sp_attack": 100, "ability": "none", "status": "burn", "hp": 160, "current_hp": 160, "stat_stages": {} },
+      "defender": { "types": ["normal"], "level": 50, "defense": 100, "sp_defense": 100, "ability": "none", "hp": 160, "current_hp": 160, "stat_stages": {} },
+      "move": { "name": "tackle", "move_type": "normal", "damage_class": "physical", "power": 80 },
+      "critical": false,
+      "weather": null,
+      "screens": [],
+      "expected": 19
+    },
+    {
+      "id": "facade_ignores_burn_doubles_power",
+      "attacker": { "types": ["fighting"], "level": 50, "attack": 100, "sp_attack": 100, "ability": "none", "status": "burn", "hp": 160, "current_hp": 160, "stat_stages": {} },
+      "defender": { "types": ["normal"], "level": 50, "defense": 100, "sp_defense": 100, "ability": "none", "hp": 160, "current_hp": 160, "stat_stages": {} },
+      "move": { "name": "facade", "move_type": "normal", "damage_class": "physical", "power": 70 },
+      "critical": false,
+      "weather": null,
+      "screens": [],
+      "expected": 63
+    },
+    {
+      "id": "blaze_low_hp_stab",
+      "attacker": { "types": ["fire"], "level": 50, "attack": 100, "sp_attack": 100, "ability": "blaze", "status": null, "hp": 150, "current_hp": 50, "stat_stages": {} },
+      "defender": { "types": ["normal"], "level": 50, "defense": 100, "sp_defense": 100, "ability": "none", "hp": 150, "current_hp": 150, "stat_stages": {} },
+      "move": { "name": "flamethrower", "move_type": "fire", "damage_class": "special", "power": 80 },
+      "critical": false,
+      "weather": null,
+      "screens": [],
+      "expected": 83
+    },
+    {
+      "id": "crit_ignores_negative_atk_and_positive_def",
+      "attacker": { "types": ["fighting"], "level": 50, "attack": 100, "sp_attack": 100, "ability": "none", "status": null, "hp": 160, "current_hp": 160, "stat_stages": { "attack": -2 } },
+      "defender": { "types": ["normal"], "level": 50, "defense": 100, "sp_defense": 100, "ability": "none", "hp": 160, "current_hp": 160, "stat_stages": { "defense": 2 } },
+      "move": { "name": "tackle", "move_type": "normal", "damage_class": "physical", "power": 80 },
+      "critical": true,
+      "weather": null,
+      "screens": [],
+      "expected": 55
+    },
+    {
+      "id": "fixed_dragon_rage",
+      "attacker": { "types": ["dragon"], "level": 50, "attack": 100, "sp_attack": 100, "ability": "none", "status": null, "hp": 100, "current_hp": 100, "stat_stages": {} },
+      "defender": { "types": ["normal"], "level": 50, "defense": 100, "sp_defense": 100, "ability": "none", "hp": 100, "current_hp": 100, "stat_stages": {} },
+      "move": { "name": "dragon-rage", "move_type": "dragon", "damage_class": "special", "power": 0 },
+      "critical": false,
+      "weather": null,
+      "screens": [],
+      "expected": 40
+    },
+    {
+      "id": "level_seismic_toss",
+      "attacker": { "types": ["fighting"], "level": 50, "attack": 100, "sp_attack": 100, "ability": "none", "status": null, "hp": 100, "current_hp": 100, "stat_stages": {} },
+      "defender": { "types": ["normal"], "level": 50, "defense": 100, "sp_defense": 100, "ability": "none", "hp": 100, "current_hp": 100, "stat_stages": {} },
+      "move": { "name": "seismic-toss", "move_type": "fighting", "damage_class": "physical", "power": 0 },
+      "critical": false,
+      "weather": null,
+      "screens": [],
+      "expected": 50
+    },
+    {
+      "id": "super_fang_half_current_hp",
+      "attacker": { "types": ["normal"], "level": 50, "attack": 100, "sp_attack": 100, "ability": "none", "status": null, "hp": 100, "current_hp": 100, "stat_stages": {} },
+      "defender": { "types": ["normal"], "level": 50, "defense": 100, "sp_defense": 100, "ability": "none", "hp": 150, "current_hp": 91, "stat_stages": {} },
+      "move": { "name": "super-fang", "move_type": "normal", "damage_class": "physical", "power": 0 },
+      "critical": false,
+      "weather": null,
+      "screens": [],
+      "expected": 45
+    }
+  ],
+  "type_effectiveness_vectors": [
+    { "move_type": "fire", "defender_types": ["grass", "ice"], "ability": "none", "expected": 4.0 },
+    { "move_type": "rock", "defender_types": ["fire", "flying"], "ability": "none", "expected": 4.0 },
+    { "move_type": "electric", "defender_types": ["water", "flying"], "ability": "none", "expected": 4.0 },
+    { "move_type": "electric", "defender_types": ["ground"], "ability": "none", "expected": 0.0 },
+    { "move_type": "dragon", "defender_types": ["fairy"], "ability": "none", "expected": 0.0 },
+    { "move_type": "fighting", "defender_types": ["normal", "rock"], "ability": "none", "expected": 4.0 },
+    { "move_type": "ground", "defender_types": ["electric"], "ability": "levitate", "expected": 0.0 },
+    { "move_type": "poison", "defender_types": ["steel"], "ability": "none", "expected": 0.0 }
+  ],
+  "residual_status_vectors": [
+    { "status": "burn", "max_hp": 160, "expected_damage": 10 },
+    { "status": "poison", "max_hp": 160, "expected_damage": 20 }
+  ]
+}
