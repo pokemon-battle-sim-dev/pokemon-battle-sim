@@ -896,7 +896,7 @@ def build_parser() -> argparse.ArgumentParser:
         prog="rag.py",
         description=(
             "Semantic search over repository text chunks using DKU-hosted "
-            f"{EMBED_MODEL} and optional {RERANK_MODEL} reranking."
+            f"{EMBED_MODEL} and {RERANK_MODEL} reranking."
         ),
     )
     parser.add_argument(
@@ -913,8 +913,8 @@ def build_parser() -> argparse.ArgumentParser:
         "--rerank-url",
         default=None,
         help=(
-            "Full rerank endpoint URL (default: DKU_RERANK_URL). "
-            "Defaults to the OpenAI-compatible gateway /v1/rerank."
+            "Full rerank endpoint URL (default: DKU_RERANK_URL or "
+            "<base-url>/v1/rerank)."
         ),
     )
     parser.add_argument(

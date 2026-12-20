@@ -14,7 +14,7 @@
 | 真实 rerank | ✅ `POST /v1/rerank`（`Qwen3-Reranker-8B`）→ 200，`results:[{index,relevance_score}]` |
 | 真实建索引 | ✅ `index src tests tools scripts docs frontend/src ...` → **325 文件 / 1095 chunks** |
 | 真实检索 | ✅ `query "How does the battle engine resolve a turn?"` 返回重排后的相关片段（首条 `ARCHITECTURE.md:242-312`） |
-| 离线 mock 验证 | ✅ `test_rag.py` 8 个用例全部通过（本地 HTTP 测试服务按同样的 HTTP 契约模拟 4096 维 embedding 与 rerank） |
+| 离线 mock 验证 | ✅ `test_rag.py` 47 个用例全部通过（本地 HTTP 测试服务按同样的 HTTP 契约模拟 4096 维 embedding 与 rerank） |
 
 ### 端口说明（重要，曾误判）
 
@@ -80,10 +80,10 @@ python tools/rag/rag.py index docs --max-chars 2000 --overlap-chars 200
 
 ```powershell
 python tools/rag/test_rag.py
-# Ran 8 tests ... OK
+# Ran 47 tests ... OK
 ```
 
-覆盖：建索引 → `list` → 检索的完整 CLI 往返（mock 服务接收 `/v1/embeddings` 与 `/v1/rerank`，校验 Bearer 认证、模型名、4096 维、重排顺序、索引不含 key）、无重排 URL 时警告并返回稠密结果、`--no-rerank` 跳过已配置重排器、错误 key 返回 HTTP 401 且不泄漏 key、无索引时 `list` 报 0 chunks、切片长度上限/行号/重叠、超长单行切分、纯空白输入。
+覆盖：建索引 → `list` → 检索的完整 CLI 往返（mock 服务接收 `/v1/embeddings` 与 `/v1/rerank`，校验 Bearer 认证、模型名、4096 维、重排顺序、索引不含 key）；默认重排器与 `--no-rerank`、稠密回退；`--no-rerank` 跳过已配置重排器、错误 key 返回 HTTP 401 且不泄漏 key、无索引时 `list` 报 0 chunks、切片长度上限/行号/重叠、超长单行切分、纯空白输入。
 
 ### 真实端点探测（2026-12-21，端口 3443 网关）
 
