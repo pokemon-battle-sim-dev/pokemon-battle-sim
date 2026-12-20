@@ -1,0 +1,106 @@
+name: Auto-Merge Green PRs
+
+# Automatically squash-merges same-repo, non-draft pull requests targeting
+# `main` once ALL required CI and Docker/CD verify checks succeed on the exact
+# PR head SHA. Add label `no-automerge` or `hold` to opt out on any PR.
+on:
+  workflow_run:
+    workflows: ["CI", "Docker build & CD verify"]
+    types: [completed]
+
+permissions:
+  contents: write
+  pull-requests: write
+  checks: read
+
+concurrency:
+  group: auto-merge-${{ github.event.workflow_run.head_sha }}
+  cancel-in-progress: false
+
+jobs:
+  merge-if-green:
+    name: Auto-merge when all checks pass
+    runs-on: ubuntu-latest
+    if: >-
+      github.event.workflow_run.event == 'pull_request' &&
+      github.event.workflow_run.conclusion == 'success'
+    steps:
+      - name: Evaluate checks and squash-merge PR
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          python3 - <<'PY'
+          import json, os, subprocess, sys
+
+          repo = os.environ["REPO"]
+          head_sha = os.environ["HEAD_SHA"]
+
+          REQUIRED = {
+              "Backend (Python 3.12 + pytest)",
+              "Frontend (Node 20 + build)",
+              "Build backend image",
+              "Build frontend image",
+              "CD verify (compose & runtime smoke test)",
+          }
+          OPT_OUT_LABELS = {"no-automerge", "hold", "wip"}
+
+          def gh_json(*args):
+              out = subprocess.check_output(["gh", *args], text=True)
+              return json.loads(out)
+
+          prs = gh_json(
+              "pr", "list", "--repo", repo, "--state", "open", "--base", "main",
+              "--json", "number,headRefOid,isDraft,isCrossRepository,labels,mergeStateStatus,title",
+          )
+          matching = [p for p in prs if p["headRefOid"] == head_sha]
+          if not matching:
+              print(f"No open PR targeting main matches head SHA {head_sha}; skipping.")
+              sys.exit(0)
+
+          check_data = gh_json("api", f"repos/{repo}/commits/{head_sha}/check-runs")
+          runs_by_name = {}
+          for run in check_data.get("check_runs", []):
+              name = run["name"]
+              if name == "Auto-merge when all checks pass":
+                  continue
+              prev = runs_by_name.get(name)
+              if prev is None or run["id"] > prev["id"]:
+                  runs_by_name[name] = run
+
+          missing = sorted(REQUIRED - set(runs_by_name.keys()))
+          if missing:
+              print(f"Waiting for required checks: {missing}")
+              sys.exit(0)
+
+          not_green = [
+              f"{name}={r['status']}/{r['conclusion']}"
+              for name, r in sorted(runs_by_name.items())
+              if r["status"] != "completed" or r["conclusion"] != "success"
+          ]
+          if not_green:
+              print(f"Not all checks succeeded yet: {not_green}")
+              sys.exit(0)
+
+          for pr in matching:
+              num = pr["number"]
+              labels = {l["name"].lower() for l in pr.get("labels", [])}
+              if pr.get("isDraft"):
+                  print(f"PR #{num} is draft; skipping.")
+                  continue
+              if pr.get("isCrossRepository"):
+                  print(f"PR #{num} is from a fork; skipping for security.")
+                  continue
+              if labels & OPT_OUT_LABELS:
+                  print(f"PR #{num} has opt-out label {sorted(labels & OPT_OUT_LABELS)}; skipping.")
+                  continue
+              if pr.get("mergeStateStatus") in ("DIRTY", "CONFLICTING", "BLOCKED"):
+                  print(f"PR #{num} mergeStateStatus={pr.get('mergeStateStatus')}; skipping.")
+                  continue
+              print(f"All checks green for PR #{num} ({pr['title']}); squash-merging...")
+              subprocess.check_call(
+                  ["gh", "pr", "merge", str(num), "--repo", repo, "--squash", "--delete-branch"]
+              )
+              print(f"Merged PR #{num}.")
+          PY
