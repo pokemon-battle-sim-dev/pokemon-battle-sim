@@ -5,13 +5,78 @@
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { BattleEvent, TeamMemberInfo } from "../../types";
+import { deriveBattleRecap } from "../../utils/battleRecap";
 import { computeBattleSummary, type PokemonBattleStats } from "../../utils/battleStats";
 import { eventText, hpColor, titleCase } from "../../utils/format";
 import { getPokemonImage } from "../../utils/pokemonAssets";
 import { JOURNEYS, readJourneyFacts } from "../../utils/journeys";
-import { ArrowRightIcon, BookIcon, CheckIcon, RefreshIcon, TrophyIcon } from "../Icons";
+import {
+  ActivityIcon,
+  AlertIcon,
+  ArrowRightIcon,
+  BookIcon,
+  CheckIcon,
+  RefreshIcon,
+  SwordsIcon,
+  TrophyIcon,
+} from "../Icons";
 
 type LogFilter = "all" | "damage" | "status" | "switch";
+
+interface RecapCopy {
+  title: string;
+  biggestHit: string;
+  firstKo: string;
+  decisiveTurn: string;
+  empty: string;
+  unknownPokemon: string;
+  you: string;
+  opponent: string;
+  hitMeta: (actor: string, damage: number, turn: number) => string;
+  fainted: (victim: string) => string;
+  koMeta: (attacker: string, move: string | null, turn: number) => string;
+  noDirectAttacker: (turn: number) => string;
+  decisiveMeta: (playerDamage: number, opponentDamage: number, side: string, swing: number) => string;
+  turnLabel: (turn: number) => string;
+}
+
+// Local to this component because t40's scope does not touch shared i18n tables.
+const RECAP_COPY: Record<"en" | "zh", RecapCopy> = {
+  en: {
+    title: "Battle recap",
+    biggestHit: "Biggest hit",
+    firstKo: "First knockout",
+    decisiveTurn: "Decisive turn",
+    empty: "Not enough recorded events for a recap yet.",
+    unknownPokemon: "Unknown Pokémon",
+    you: "You",
+    opponent: "Opponent",
+    hitMeta: (actor, damage, turn) => `${actor} · ${damage} dmg · Turn ${turn}`,
+    fainted: (victim) => `${victim} fainted`,
+    koMeta: (attacker, move, turn) => `By ${attacker}${move ? ` with ${move}` : ""} · Turn ${turn}`,
+    noDirectAttacker: (turn) => `No direct attacker · Turn ${turn}`,
+    decisiveMeta: (playerDamage, opponentDamage, side, swing) =>
+      `You ${playerDamage} · Opponent ${opponentDamage} · ${side} +${swing} net`,
+    turnLabel: (turn) => `Turn ${turn}`,
+  },
+  zh: {
+    title: "战斗速览",
+    biggestHit: "最高伤害",
+    firstKo: "首次击倒",
+    decisiveTurn: "关键回合",
+    empty: "暂无足够的事件生成战斗速览。",
+    unknownPokemon: "未知宝可梦",
+    you: "你",
+    opponent: "对手",
+    hitMeta: (actor, damage, turn) => `${actor} · ${damage} 点伤害 · 第 ${turn} 回合`,
+    fainted: (victim) => `${victim} 倒下了`,
+    koMeta: (attacker, move, turn) => `由 ${attacker}${move ? `（${move}）` : ""}击倒 · 第 ${turn} 回合`,
+    noDirectAttacker: (turn) => `无直接攻击者 · 第 ${turn} 回合`,
+    decisiveMeta: (playerDamage, opponentDamage, side, swing) =>
+      `你 ${playerDamage} · 对手 ${opponentDamage} · ${side}净胜 +${swing}`,
+    turnLabel: (turn) => `第 ${turn} 回合`,
+  },
+};
 
 function matchesFilter(ev: BattleEvent, filter: LogFilter): boolean {
   if (filter === "all") return true;
@@ -151,13 +216,34 @@ export function BattleSummaryPanel({
   newBattleBadge?: boolean;
   showRewards?: boolean;
 }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const [filter, setFilter] = useState<LogFilter>("all");
 
   const summary = useMemo(
     () => computeBattleSummary(events, playerTeam, opponentTeam),
     [events, playerTeam, opponentTeam]
   );
+  const recap = useMemo(() => deriveBattleRecap(events), [events]);
+  const recapCopy = RECAP_COPY[i18n.language.toLowerCase().startsWith("zh") ? "zh" : "en"];
+  const recapEmpty = !recap.biggestHit && !recap.firstKnockout && !recap.decisiveTurn;
+  const biggestHitActor = recap.biggestHit?.name
+    ? titleCase(recap.biggestHit.name)
+    : recapCopy.unknownPokemon;
+  const knockout = recap.firstKnockout;
+  const knockoutVictim = knockout?.victimName
+    ? titleCase(knockout.victimName)
+    : recapCopy.unknownPokemon;
+  const knockoutAttacker = knockout?.bySide
+    ? knockout.byName
+      ? titleCase(knockout.byName)
+      : knockout.bySide === "player"
+        ? recapCopy.you
+        : recapCopy.opponent
+    : null;
+  const decisiveSide =
+    recap.decisiveTurn && recap.decisiveTurn.playerDamage > recap.decisiveTurn.opponentDamage
+      ? recapCopy.you
+      : recapCopy.opponent;
 
   const allStats = [...summary.player, ...summary.opponent];
   const maxDamage = Math.max(1, ...allStats.map((s) => s.damageDealt));
@@ -234,6 +320,73 @@ export function BattleSummaryPanel({
           </button>
         </div>
       </div>
+
+      <section className="summary-recap" aria-label={recapCopy.title}>
+        <div className="summary-recap-head">
+          <h3>{recapCopy.title}</h3>
+        </div>
+        {recapEmpty ? (
+          <p className="summary-recap-empty">{recapCopy.empty}</p>
+        ) : (
+          <div className="summary-recap-grid">
+            {recap.biggestHit && (
+              <article className="summary-recap-card summary-recap-card--hit">
+                <div className="summary-recap-card-head">
+                  <span className="summary-recap-icon" aria-hidden="true">
+                    <SwordsIcon size={13} />
+                  </span>
+                  <small>{recapCopy.biggestHit}</small>
+                </div>
+                <strong className="summary-recap-value">{titleCase(recap.biggestHit.move)}</strong>
+                <span className="summary-recap-meta tabular">
+                  {recapCopy.hitMeta(biggestHitActor, recap.biggestHit.damage, recap.biggestHit.turn)}
+                </span>
+              </article>
+            )}
+            {knockout && (
+              <article className="summary-recap-card summary-recap-card--ko">
+                <div className="summary-recap-card-head">
+                  <span className="summary-recap-icon" aria-hidden="true">
+                    <AlertIcon size={13} />
+                  </span>
+                  <small>{recapCopy.firstKo}</small>
+                </div>
+                <strong className="summary-recap-value">{recapCopy.fainted(knockoutVictim)}</strong>
+                <span className="summary-recap-meta">
+                  {knockoutAttacker
+                    ? recapCopy.koMeta(
+                        knockoutAttacker,
+                        knockout.move ? titleCase(knockout.move) : null,
+                        knockout.turn,
+                      )
+                    : recapCopy.noDirectAttacker(knockout.turn)}
+                </span>
+              </article>
+            )}
+            {recap.decisiveTurn && (
+              <article className="summary-recap-card summary-recap-card--turn">
+                <div className="summary-recap-card-head">
+                  <span className="summary-recap-icon" aria-hidden="true">
+                    <ActivityIcon size={13} />
+                  </span>
+                  <small>{recapCopy.decisiveTurn}</small>
+                </div>
+                <strong className="summary-recap-value tabular">
+                  {recapCopy.turnLabel(recap.decisiveTurn.turn)}
+                </strong>
+                <span className="summary-recap-meta tabular">
+                  {recapCopy.decisiveMeta(
+                    recap.decisiveTurn.playerDamage,
+                    recap.decisiveTurn.opponentDamage,
+                    decisiveSide,
+                    recap.decisiveTurn.swing,
+                  )}
+                </span>
+              </article>
+            )}
+          </div>
+        )}
+      </section>
 
       {showRewards && rewardProgress?.badge && (
         <section className="summary-rewards" aria-label={t("summary.rewardsTitle")}>

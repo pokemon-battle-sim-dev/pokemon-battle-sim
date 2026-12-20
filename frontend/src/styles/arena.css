@@ -708,6 +708,101 @@
   flex-wrap: wrap;
 }
 
+/* Battle recap strip: three derived facts between the hero and the rewards. */
+.summary-recap {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.summary-recap-head h3 {
+  margin: 0;
+  font-size: 0.68rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-dim);
+}
+
+.summary-recap-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.summary-recap-card {
+  flex: 1 1 220px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+}
+
+.summary-recap-card-head {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-bottom: 2px;
+}
+
+.summary-recap-card-head small {
+  font-size: 0.68rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-dim);
+}
+
+.summary-recap-icon {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  display: grid;
+  place-items: center;
+  border-radius: 7px;
+  background: color-mix(in srgb, var(--gold-text, var(--color-accent)) 16%, var(--surface-3));
+  color: var(--gold-text, var(--color-accent));
+}
+
+.summary-recap-card--ko .summary-recap-icon {
+  background: color-mix(in srgb, var(--color-danger) 14%, var(--surface-3));
+  color: var(--color-danger);
+}
+
+.summary-recap-card--turn .summary-recap-icon {
+  background: color-mix(in srgb, var(--color-accent) 16%, var(--surface-3));
+  color: var(--color-accent);
+}
+
+.summary-recap-value {
+  font-family: var(--font-heading, inherit);
+  font-size: 0.98rem;
+  line-height: 1.3;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+
+.summary-recap-meta {
+  font-size: 0.72rem;
+  line-height: 1.4;
+  color: var(--text-dim);
+  overflow-wrap: anywhere;
+}
+
+.summary-recap-empty {
+  margin: 0;
+  padding: 11px 14px;
+  border-radius: 14px;
+  border: 1px dashed var(--border-strong);
+  background: color-mix(in srgb, var(--surface-2) 70%, transparent);
+  color: var(--text-dim);
+  font-size: 0.78rem;
+}
+
 /* Victory rewards: battle badge progress + next journey goal */
 .summary-rewards {
   display: grid;
