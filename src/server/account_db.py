@@ -124,6 +124,24 @@ def init_db() -> None:
             conn.close()
 
 
+def ping(timeout: float = 1.0) -> float:
+    """Run a trivial ``SELECT 1`` and return the round-trip latency in ms.
+
+    Uses a short-lived, plain connection (no schema writes) so a busy writer
+    cannot stall the ``GET /health`` probe for long. Raises ``sqlite3.Error``
+    when the accounts database cannot be reached.
+    """
+    started = time.perf_counter()
+    conn = sqlite3.connect(db_path(), timeout=timeout)
+    try:
+        row = conn.execute("SELECT 1").fetchone()
+        if row is None or row[0] != 1:
+            raise sqlite3.OperationalError("SELECT 1 returned no row")
+    finally:
+        conn.close()
+    return (time.perf_counter() - started) * 1000.0
+
+
 def _profile_dict(user_id: str, conn: sqlite3.Connection) -> Dict[str, Any]:
     """Build the full public profile dict (camelCase) for ``user_id``."""
     user = conn.execute("SELECT * FROM users WHERE id = ?", (user_id,)).fetchone()
