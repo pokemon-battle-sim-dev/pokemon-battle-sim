@@ -119,11 +119,15 @@ jobs:
           docker pull "$IMAGE:$TAG"
           REV="$(docker image inspect "$IMAGE:$TAG" --format '{{index .Config.Labels "org.opencontainers.image.revision"}}')"
           DR="$(docker image inspect "$IMAGE:$TAG" --format '{{index .Config.Labels "org.pokemon-battle-sim.data-release"}}')"
-          if [ "$REV" != "$GITHUB_SHA" ] || [ "$DR" != "$DATA_RELEASE" ]; then
-            echo "::error:: existing image labels mismatch (revision=$REV data-release=$DR); manual handling required"
+          EXPECTED_REV="$GITHUB_SHA"
+          if git rev-parse -q --verify "refs/tags/$TAG" >/dev/null 2>&1; then
+            EXPECTED_REV="$(git rev-list -n 1 "refs/tags/$TAG")"
+          fi
+          if [ "$REV" != "$EXPECTED_REV" ] || [ "$DR" != "$DATA_RELEASE" ]; then
+            echo "::error:: existing image labels mismatch (revision=$REV expected=$EXPECTED_REV data-release=$DR); manual handling required"
             exit 1
           fi
-          echo "reusing immutable version image $IMAGE:$TAG"
+          echo "reusing immutable version image $IMAGE:$TAG (revision=$REV)"
 
       - name: Download database snapshot
         if: steps.version_check.outputs.EXISTS == 'false'
@@ -198,7 +202,7 @@ jobs:
           echo "smoke test passed (nginx, FastAPI, PokéAPI)"
 
       - name: Push versioned image to GHCR
-        if: env.DRY_RUN != 'true'
+        if: env.DRY_RUN != 'true' && steps.version_check.outputs.EXISTS == 'false'
         run: |
           docker push "$IMAGE:$TAG"
 
@@ -251,7 +255,9 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          REL="$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$TAG")"
+          # GET /releases/tags/<tag> returns 404 for draft releases; list releases
+          # and match by tag_name so draft retries stay idempotent.
+          REL="$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" | python3 -c "import sys,json; tag=sys.argv[1]; ds=json.load(sys.stdin); m=[r for r in ds if r.get('tag_name')==tag]; print(json.dumps(m[0] if m else {'assets':[]}))" "$TAG")"
 
           upload_if_needed() {
             local f="$1" name local_digest remote_digest dl
