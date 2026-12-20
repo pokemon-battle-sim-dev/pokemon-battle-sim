@@ -28,6 +28,18 @@ if [ ! -s "$PGDATA/PG_VERSION" ]; then
     echo "[entrypoint] Importing PokéAPI data (first boot only, may take a minute)..."
     gunzip -c "$DUMP" | psql -h 127.0.0.1 -U ash -d pokeapi -v ON_ERROR_STOP=1
 
+    echo "[entrypoint] Running PokéAPI schema migrations (sync pinned snapshot to image)..."
+    (
+        cd /code && \
+        POSTGRES_HOST="127.0.0.1" \
+        POSTGRES_PORT="5432" \
+        POSTGRES_USER="ash" \
+        POSTGRES_PASSWORD="pokemon" \
+        POSTGRES_DB="pokeapi" \
+        REDIS_CONNECTION_STRING="redis://127.0.0.1:6379/1" \
+        /code/.venv/bin/python manage.py migrate --noinput
+    )
+
     echo "[entrypoint] Stopping temporary PostgreSQL..."
     su-exec postgres pg_ctl -D "$PGDATA" -w stop
 
