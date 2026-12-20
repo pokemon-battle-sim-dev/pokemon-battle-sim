@@ -27,7 +27,7 @@ import numpy as np
 
 TOOL_DIR = Path(__file__).resolve().parent
 DEFAULT_STORE = TOOL_DIR / "store" / "index.json"
-DEFAULT_BASE_URL = "https://aichat.dukekunshan.edu.cn"
+DEFAULT_BASE_URL = "https://aichat.dukekunshan.edu.cn:3443"
 
 EMBED_MODEL = "Qwen3-Embedding-8B"
 RERANK_MODEL = "Qwen3-Reranker-8B"
@@ -155,11 +155,11 @@ def make_config(args: argparse.Namespace) -> ClientConfig:
         or os.environ.get("DKU_RAG_BASE_URL")
         or DEFAULT_BASE_URL
     ).rstrip("/")
-    embed_url = os.environ.get("DKU_EMBED_URL") or f"{base_url}/api/embeddings"
+    embed_url = os.environ.get("DKU_EMBED_URL") or f"{base_url}/v1/embeddings"
     rerank_url = (
         args.rerank_url
         or os.environ.get("DKU_RERANK_URL")
-        or ""
+        or f"{base_url}/v1/rerank"
     ).strip() or None
     timeout = float(args.timeout)
     batch_size = int(args.batch_size)
@@ -914,7 +914,7 @@ def build_parser() -> argparse.ArgumentParser:
         default=None,
         help=(
             "Full rerank endpoint URL (default: DKU_RERANK_URL). "
-            "The DKU Open WebUI host currently exposes no rerank route."
+            "Defaults to the OpenAI-compatible gateway /v1/rerank."
         ),
     )
     parser.add_argument(
