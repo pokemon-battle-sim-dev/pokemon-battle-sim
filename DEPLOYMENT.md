@@ -122,7 +122,7 @@ only and never update `latest`.
 3. Once loading completes, the team builder and battle modes become available.
 
 It is recommended to play one complete game locally — verifying that team
-building, battling, and the Pokédex (151 Pokémon) all function correctly —
+building, battling, and the Pokédex (1025 Pokémon) all function correctly —
 before proceeding to public sharing.
 
 ---

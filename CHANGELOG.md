@@ -6,6 +6,33 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+Design-system refresh, social/onboarding touches, real trainer accounts, and the full National Dex.
+
+### Added
+
+- **Neon Sticker design system** (`#62`): Tailwind CSS mapped onto semantic CSS variables in `frontend/src/index.css` (colors, type scale, radii, elevation, motion) with `tailwind.config.js`; preflight is disabled so the legacy stylesheets keep working, and the legacy palette variables are remapped onto the new tokens (self-hosted Unbounded/Space Grotesk/JetBrains Mono font faces).
+- **Type Chart page** (`#63`): interactive 18×18 attacking × defending matrix (0 / ½ / ×2 / neutral) with row/column highlighting, reachable from the top navigation as the `Types` view; visiting it unlocks the "type master" journey badge.
+- **Ditto mascot & boot splash** (`#63`, `#64`): reusable inline-SVG Ditto with `idle`/`happy`/`think`/`celebrate` moods; a ~2-second boot splash shown once per device (click to skip, respects `prefers-reduced-motion`); Ditto also appears in onboarding.
+- **First-run onboarding** (`#63`): four-step modal (welcome → play-style interest → starter → summary) shown once per device on the landing page; the chosen starter opens the team builder.
+- **Trainer journey badges** (`#65`): four landing-page badges (first steps, type master, battler, trainer) evaluated from on-device facts and rendered in `JourneysCard`; progress is per device in `localStorage`.
+- **Server-side trainer accounts** (`#58`): SQLite store (`src/server/account_db.py`) and stdlib HS256 JWT auth (`src/server/auth.py`, PBKDF2-HMAC-SHA256 passwords, 30-day tokens) behind `/api/v1/auth/register`, `/auth/login` and the `/account` CRUD routes for saved Pokémon, saved teams (rename/duplicate/delete) and battle history; accounts, teams and history now survive restarts and sync across devices.
+- **Full National Dex data** (`feat/full-pokeapi`): catalog pre-baked from the local PokéAPI at `frontend/public/data/catalog.json` (1,025 species, 937 moves, 18-type chart, ~1.9 MB); backend default species limit raised to `POKEDEX_FULL_LIMIT = 1025`, and stale 151-species disk caches are rejected and rebuilt.
+- **Local visual assets for all species**: artwork (`pokemon_webp/`), 96×96 thumbnails and Gen-5 front/back sprites — 4,100 files, ~22.3 MB — generated/synced from the local PokéAPI by the new `scripts/sync_pokemon_assets.py` (resumable, `--only`, `--verify-only`), replacing the Kanto-only `scripts/fetch_battle_sprites.py`.
+- **CI image-layer caching** (`#60`): Docker builds now use `docker/build-push-action` with BuildKit caches (GitHub Actions cache for backend/frontend images, registry cache for the monolith); `npm ci` lives in a layer independent of source changes and `cd-verify` restores the warm cache.
+- **Test coverage** (`#68`): 33 new account-API boundary tests plus frontend utility tests; frontend suite now 301 tests.
+
+### Changed
+
+- **Pages restyled onto the token system** (`#66`): Team Builder, Pokédex, Battle Arena and Account pages moved to the Tailwind token layer (new surfaces, elevation and motion tokens).
+- **`AccountStore` now talks to the server** (`#58`): same interface as before, but persistence swapped from IndexedDB to the `/api/v1/account` HTTP API with a bearer token mirrored in `localStorage` for rehydration.
+- **Offline cache refreshed for the full Dex**: Service Worker and image-preload cache bumped from `pbs-offline-v3` to `pbs-offline-v4`; `useBootstrap` ignores an IndexedDB catalog smaller than the bundled snapshot, and landing copy/fallbacks moved from 151 to 1,025 species.
+- **Dev launcher defaults to React** (`#57`): `python dev.py` starts PokéAPI + FastAPI + React; Streamlit is opt-in via `--with-streamlit`.
+
+### Fixed
+
+- **Account header overflow** (`#67`) on narrow viewports.
+- **Forced monolith re-publish** (`#56`, `#59`, `#61`) now removes the stale release and tag before recreating them, and includes a smoke check.
+
 ## [1.0.1] - 2026-12-20
 
 Major platform, AI, UX, and release-factory upgrade (`61,566` effective SLOC across `357` files).

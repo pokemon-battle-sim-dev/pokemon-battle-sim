@@ -147,7 +147,7 @@ landing ──(data ready)──▶ team ──(build team)──▶ battle   (#
 - **`LandingPage`** — waits for the Pokédex catalog to load (and preloads images),
   then offers "Start".
 - **`TeamBuilderPage`** — build a party from a pool; drag-and-drop reorder.
-- **`PokedexPage`** — browse/search the 151 species with local images.
+- **`PokedexPage`** — browse/search all 1025 species with local images.
 - **`BattlePage`** — runs the fight (normal or fast playback).
 
 ### 3.2 State management

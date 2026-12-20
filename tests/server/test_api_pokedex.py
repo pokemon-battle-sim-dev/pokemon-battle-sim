@@ -235,6 +235,70 @@ def test_initialize_reports_build_failure_without_leaking_stack():
     assert "boom" not in status["error"]
 
 
+def test_pokedex_limit_is_full_national_dex():
+    from src.api import POKEDEX_FULL_LIMIT, get_pokemon_choices, load_pokedex_catalog
+    import inspect
+    from src.server.routes import pokedex as pdx
+
+    assert POKEDEX_FULL_LIMIT == 1025
+    assert pdx._POKEDEX_LIMIT == POKEDEX_FULL_LIMIT
+    assert inspect.signature(get_pokemon_choices).parameters["limit"].default == 1025
+    assert inspect.signature(load_pokedex_catalog).parameters["limit"].default == 1025
+
+
+def test_cache_is_complete_requires_full_dex():
+    from src.server.routes import pokedex as pdx
+
+    full = {"names": [f"species-{i}" for i in range(1025)], "pokemon": {}, "moves": {}}
+    stale = {"names": [f"species-{i}" for i in range(151)], "pokemon": {}, "moves": {}}
+    assert pdx._cache_is_complete(full)
+    assert not pdx._cache_is_complete(stale)
+    assert not pdx._cache_is_complete({})
+
+
+def test_read_disk_cache_ignores_stale_151_species_cache(tmp_path):
+    import json
+    from src.server.routes import pokedex as pdx
+
+    stale = tmp_path / "stale.json"
+    stale.write_text(
+        json.dumps({
+            "names": [f"species-{i}" for i in range(151)],
+            "pokemon": {},
+            "moves": {},
+            "move_index_complete": True,
+            "missing_pokemon": [],
+            "missing_moves": [],
+        }),
+        encoding="utf-8",
+    )
+    with patch.object(pdx, "_CACHE_PATH", stale):
+        assert pdx._read_disk_cache() is None
+
+
+def test_read_disk_cache_accepts_full_dex_cache(tmp_path):
+    import json
+    from src.server.routes import pokedex as pdx
+
+    names = [f"species-{i}" for i in range(1025)]
+    full = tmp_path / "full.json"
+    full.write_text(
+        json.dumps({
+            "names": names,
+            "pokemon": {name: {"name": name} for name in names},
+            "moves": {},
+            "move_index_complete": True,
+            "missing_pokemon": [],
+            "missing_moves": [],
+        }),
+        encoding="utf-8",
+    )
+    with patch.object(pdx, "_CACHE_PATH", full):
+        loaded = pdx._read_disk_cache()
+    assert loaded is not None
+    assert len(loaded["names"]) == 1025
+
+
 def test_initialize_sets_ready_and_builds_catalog():
     app = create_app()
     status = _settle_initialize(app, lambda *a, **k: _fake_catalog())

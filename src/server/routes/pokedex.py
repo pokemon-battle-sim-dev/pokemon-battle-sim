@@ -8,8 +8,10 @@ The Pokédex catalog is now managed by an explicit initialization flow:
 * ``GET  /pokedex``                — serves the ready catalog (or 503).
 
 The catalog is persisted to a local JSON file (``~/.pokemon_battle_sim_pokedex.json``)
-so a server restart reuses it instead of re-fetching 151 species + the full move
-index. It is never mutated after it is built.
+so a server restart reuses it instead of re-fetching all 1025 species + the full
+move index. It is never mutated after it is built. A persisted catalog that has
+fewer than the full-dex species count (e.g. a leftover 151-species cache from
+an older build) is treated as stale and rebuilt.
 
 """
 
@@ -25,7 +27,12 @@ from typing import Any, Dict, List, Optional
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel
 
-from src.api import POKEAPI_BASE_URL, get_pokemon_details, load_pokedex_catalog
+from src.api import (
+    POKEDEX_FULL_LIMIT,
+    POKEAPI_BASE_URL,
+    get_pokemon_details,
+    load_pokedex_catalog,
+)
 from src.damage import TYPE_CHART
 from src.models import Move
 from src.server.planning import compute_stats_preview, recommend_ability, recommend_moves
@@ -40,7 +47,7 @@ router = APIRouter()
 
 logger = logging.getLogger("pokemon.server.pokedex")
 
-_POKEDEX_LIMIT = 151
+_POKEDEX_LIMIT = POKEDEX_FULL_LIMIT
 _CACHE_PATH = Path.home() / ".pokemon_battle_sim_pokedex.json"
 
 
@@ -71,11 +78,22 @@ def _deserialize(data: Dict) -> Dict:
     }
 
 
+def _cache_is_complete(catalog: Dict) -> bool:
+    """Return True when a persisted catalog covers the full species limit.
+
+    Older builds cached only the first 151 species. After the Pokédex limit was
+    raised to the full National Dex those files must not be served as if they
+    were complete, otherwise a returning user would stay stuck on 151 species.
+    """
+    return len(catalog.get("names") or []) >= _POKEDEX_LIMIT
+
+
 def _read_disk_cache() -> Optional[Dict]:
-    """Load the catalog from disk, or None on any failure."""
+    """Load the catalog from disk, or None on any failure or incomplete cache."""
     try:
         if _CACHE_PATH.exists():
-            return _deserialize(json.loads(_CACHE_PATH.read_text(encoding="utf-8")))
+            catalog = _deserialize(json.loads(_CACHE_PATH.read_text(encoding="utf-8")))
+            return catalog if _cache_is_complete(catalog) else None
     except Exception:
         return None
     return None

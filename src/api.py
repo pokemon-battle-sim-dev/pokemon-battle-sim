@@ -29,6 +29,11 @@ POKEAPI_BASE_URL = os.getenv(
 # 图片信息：只使用在线 PokéAPI
 SPRITE_API_BASE_URL = "https://pokeapi.co/api/v2"
 
+# Full National Dex (Generations 1–9: ids 1–1025) served by the local PokéAPI.
+# Every catalog entry point defaults to this so the app never silently falls
+# back to the old 151-species Kanto-only slice.
+POKEDEX_FULL_LIMIT = 1025
+
 try:
     POKEAPI_FETCH_WORKERS = int(os.getenv("POKEAPI_FETCH_WORKERS", "24"))
 except ValueError:
@@ -239,7 +244,7 @@ def _get_sprite_url(name: str) -> Optional[str]:
 
 
 def get_pokemon_choices(
-    limit: int = 151,
+    limit: int = POKEDEX_FULL_LIMIT,
     base_url: str = POKEAPI_BASE_URL,
 ) -> List[str]:
     """Return a list of Pokémon names for selection."""
@@ -312,7 +317,7 @@ def normalize_pokemon_profile(data: Dict) -> Dict:
 
 
 def load_pokedex_catalog(
-    limit: int = 151,
+    limit: int = POKEDEX_FULL_LIMIT,
     base_url: str = POKEAPI_BASE_URL,
     progress_callback=None,
 ) -> Dict:
@@ -357,7 +362,7 @@ def load_pokedex_catalog(
     }
     # The Pokédex needs species-specific learnable moves. The developer lab
     # also needs a complete move index so it can exercise moves outside the
-    # first 151 species' learnsets. Fall back to the learnset union if the
+    # indexed species' learnsets. Fall back to the learnset union if the
     # local API doesn't expose its move index endpoint.
     indexed_move_names = get_move_choices(base_url)
     move_names = sorted(learnable_move_names | set(indexed_move_names))
