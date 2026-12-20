@@ -37,7 +37,11 @@ jobs:
             exit 0
           fi
           title=$(echo "$BRANCH" | sed 's/-/ /g; s#/#: #g')
-          gh pr create --repo "$REPO" --base main --head "$BRANCH" --draft \
+          if gh pr create --repo "$REPO" --base main --head "$BRANCH" --draft \
             --title "WIP: $title" \
-            --body "Auto-opened draft PR for branch \`$BRANCH\` (no PR existed). Mark **ready for review** when the work is complete; CI will run and auto-merge will squash it once all checks pass."
-          echo "Opened draft PR for '$BRANCH'."
+            --body "Auto-opened draft PR for branch \`$BRANCH\` (no PR existed). Mark **ready for review** when the work is complete; CI will run and auto-merge will squash it once all checks pass."; then
+            echo "Opened draft PR for '$BRANCH'."
+          else
+            echo "::warning::Could not auto-open a PR for '$BRANCH'. Likely cause: the repository setting 'Allow GitHub Actions to create and approve pull requests' is disabled (Settings -> Actions -> General -> Workflow permissions). Branches without a PR are surfaced by the branch-hygiene workflow instead."
+            exit 0
+          fi
