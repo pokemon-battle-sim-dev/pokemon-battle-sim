@@ -36,6 +36,7 @@ import { DailyBattleView } from "../components/daily/DailyBattleView";
 import {
   badgeName,
   clearBadgeForTier,
+  dayUnit,
   formatDateLabel,
   isZh,
   nextRankOf,
@@ -360,14 +361,14 @@ function ProgressPanel({
         <StatTile
           label={copy.progress.streak}
           value={state.currentStreak}
-          hint={copy.entry.days}
+          hint={dayUnit(state.currentStreak, lang)}
           icon={<SwordsIcon size={12} />}
           accent
         />
         <StatTile
           label={copy.progress.best}
           value={state.bestStreak}
-          hint={copy.entry.days}
+          hint={dayUnit(state.bestStreak, lang)}
           icon={<TrophyIcon size={12} />}
         />
         <StatTile
