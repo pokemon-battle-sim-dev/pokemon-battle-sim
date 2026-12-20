@@ -653,6 +653,19 @@ const zh: Translation = {
   brandIntro: {
     tagline: "组建队伍，掌握克制，随处对战。",
   },
+  journeys: {
+    kicker: "你的旅程",
+    title: "训练家徽章",
+    subtitle: "通过行动赢得徽章——研究属性克制、参加对战等等。",
+    firstStepsTitle: "迈出第一步",
+    firstStepsDesc: "完成新手引导",
+    typeMasterTitle: "属性大师",
+    typeMasterDesc: "研究属性克制表",
+    battlerTitle: "对战者",
+    battlerDesc: "参加一场对战",
+    trainerTitle: "训练家",
+    trainerDesc: "创建账号",
+  },
 };
 
 export default zh;

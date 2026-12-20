@@ -653,6 +653,19 @@ const en = {
   brandIntro: {
     tagline: "Build teams. Master matchups. Battle anywhere.",
   },
+  journeys: {
+    kicker: "Your Journey",
+    title: "Trainer badges",
+    subtitle: "Earn badges by doing — study the type chart, battle, and more.",
+    firstStepsTitle: "First Steps",
+    firstStepsDesc: "Finish the welcome journey",
+    typeMasterTitle: "Type Master",
+    typeMasterDesc: "Study the type chart",
+    battlerTitle: "Battler",
+    battlerDesc: "Enter a battle",
+    trainerTitle: "Trainer",
+    trainerDesc: "Create an account",
+  },
 };
 
 export default en;
