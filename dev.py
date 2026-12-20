@@ -2,9 +2,9 @@
 """Pokémon Battle Simulator — 一键启动所有服务。
 
 用法:
-    python dev.py                    # 启动 PokéAPI + FastAPI + Streamlit + React
+    python dev.py                    # 启动 PokéAPI + FastAPI + React（新版 React 为主界面）
+    python dev.py --with-streamlit   # 额外启动 Streamlit 旧版 UI（:8501，默认跳过）
     python dev.py --skip pokeapi     # 跳过 PokéAPI（假设它已在运行）
-    python dev.py --skip streamlit   # 跳过 Streamlit（只用 React 版）
     python dev.py --reload           # FastAPI 加 --reload（改后端代码自动生效）
 
 服务与端口:
@@ -225,10 +225,16 @@ def main() -> None:
         "--skip", default="",
         help="要跳过的服务，逗号分隔（可选: pokeapi,fastapi,streamlit,react）",
     )
+    parser.add_argument(
+        "--with-streamlit", action="store_true",
+        help="额外启动 Streamlit 旧版 UI（默认跳过，React 为主界面）",
+    )
     parser.add_argument("--reload", action="store_true", help="FastAPI 加 --reload（热重载）")
     args = parser.parse_args()
 
     skip = {s.strip().lower() for s in args.skip.split(",") if s.strip()}
+    if not args.with_streamlit:
+        skip.add("streamlit")
     os.makedirs(LOGS_DIR, exist_ok=True)
 
     banner = "=" * 62

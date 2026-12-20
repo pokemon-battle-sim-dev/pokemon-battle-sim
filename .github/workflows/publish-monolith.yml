@@ -44,11 +44,13 @@ jobs:
 
     # Minimum job-level permissions. The repository inherits the organization's
     # read-only default GITHUB_TOKEN; these are the only elevated scopes this
-    # job requests — contents:write for GitHub Releases/asset uploads and
-    # packages:write for GHCR image publishing. No PAT is used.
+    # job requests — contents:write for GitHub Releases/asset uploads,
+    # packages:write for GHCR image publishing, and actions:write to trigger
+    # the production deploy workflow. No PAT is used.
     permissions:
       contents: write
       packages: write
+      actions: write
 
     steps:
       - name: Checkout tagged source
@@ -391,3 +393,11 @@ jobs:
             docker push "$IMAGE:latest"
             echo "first stable release; latest set to $CORE"
           fi
+
+      - name: Trigger production deploy
+        if: env.IS_PRERELEASE == 'false' && env.DRY_RUN != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh workflow run cd-deploy.yml -f tag="$TAG" --repo "$GITHUB_REPOSITORY"
+          echo "triggered production deploy for $TAG"
