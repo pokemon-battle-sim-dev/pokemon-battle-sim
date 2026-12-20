@@ -39,9 +39,23 @@ export interface BattleHistoryRecord {
   opponentTeamNames: string[];
 }
 
+export interface AccountCustomization {
+  displayName?: string;
+  bio?: string;
+  avatarSpecies?: string;
+  bannerColor?: string;
+  favoriteType?: string;
+  equippedTitle?: string;
+}
+
 export interface AccountProfile {
   username: string;
   displayName: string;
+  bio?: string;
+  avatarSpecies?: string;
+  bannerColor?: string;
+  favoriteType?: string;
+  equippedTitle?: string;
   salt: string;
   passwordHash: string;
   createdAt: number;
@@ -112,6 +126,7 @@ export interface AccountStore {
   login(username: string, password: string): Promise<PublicAccountProfile>;
   logout(): void;
   getActiveProfile(): Promise<PublicAccountProfile | null>;
+  updateProfile(patch: AccountCustomization): Promise<PublicAccountProfile>;
   savePokemon(
     label: string,
     pokemon: BuiltPokemon,
@@ -123,6 +138,8 @@ export interface AccountStore {
     entries: TeamEntryInput[],
     side: "player" | "opponent"
   ): Promise<PublicAccountProfile>;
+  duplicateTeam(id: string): Promise<PublicAccountProfile>;
+  renameTeam(id: string, name: string): Promise<PublicAccountProfile>;
   deleteTeam(id: string): Promise<PublicAccountProfile>;
   recordBattle(entry: Omit<BattleHistoryRecord, "id">): Promise<PublicAccountProfile | null>;
 }
@@ -237,6 +254,21 @@ export function createAccountStore(): AccountStore {
       return acc ? toPublic(acc) : null;
     },
 
+    async updateProfile(patch) {
+      const acc = await requireActive();
+      if (patch.displayName !== undefined) {
+        const nextName = patch.displayName.trim();
+        if (nextName) acc.displayName = nextName.slice(0, 32);
+      }
+      if (patch.bio !== undefined) acc.bio = patch.bio.trim().slice(0, 160);
+      if (patch.avatarSpecies !== undefined) acc.avatarSpecies = patch.avatarSpecies;
+      if (patch.bannerColor !== undefined) acc.bannerColor = patch.bannerColor;
+      if (patch.favoriteType !== undefined) acc.favoriteType = patch.favoriteType;
+      if (patch.equippedTitle !== undefined) acc.equippedTitle = patch.equippedTitle;
+      await write(acc);
+      return toPublic(acc);
+    },
+
     async savePokemon(label, pokemon, side = "any") {
       const acc = await requireActive();
       const record: SavedPokemonRecord = {
@@ -268,6 +300,31 @@ export function createAccountStore(): AccountStore {
         savedAt: Date.now(),
       };
       acc.savedTeams = [record, ...acc.savedTeams].slice(0, 50);
+      await write(acc);
+      return toPublic(acc);
+    },
+
+    async duplicateTeam(id) {
+      const acc = await requireActive();
+      const found = acc.savedTeams.find((t) => t.id === id);
+      if (!found) return toPublic(acc);
+      const copy: SavedTeamRecord = {
+        id: makeId("team"),
+        name: `${found.name} (Copy)`,
+        side: found.side,
+        entries: found.entries.map((e) => ({ id: makeId("entry"), pokemon: structuredClone(e.pokemon) })),
+        savedAt: Date.now(),
+      };
+      acc.savedTeams = [copy, ...acc.savedTeams].slice(0, 50);
+      await write(acc);
+      return toPublic(acc);
+    },
+
+    async renameTeam(id, name) {
+      const acc = await requireActive();
+      const nextName = name.trim();
+      if (!nextName) return toPublic(acc);
+      acc.savedTeams = acc.savedTeams.map((t) => (t.id === id ? { ...t, name: nextName.slice(0, 48) } : t));
       await write(acc);
       return toPublic(acc);
     },
