@@ -21,6 +21,7 @@ const en = {
     pokedex: "Pokédex",
     types: "Type Chart",
     battle: "Battle Arena",
+    pvp: "PvP",
     localDemo: "Local Demo",
   },
 
@@ -705,6 +706,104 @@ const en = {
       copied: "Result copied to clipboard.",
       failed: "Couldn't share the result. Please try again.",
     },
+  },
+  pvp: {
+    entryTag: "Online · Invite",
+    entryDesc: "Challenge a friend with a private invite code.",
+    kicker: "Private Duel",
+    title: "PvP Battle Lobby",
+    subtitle:
+      "Build a squad, open a private lobby, and share a 6-character invite code. Your friend joins with their own team — no matchmaking queue, no public lobby list.",
+    badge: "PvP",
+    authTitle: "Sign in to enter PvP",
+    authDesc:
+      "Private lobbies and battles are tied to your trainer account. Sign in or create one to host or join a duel.",
+    signIn: "Sign in / Create account",
+    needTeam:
+      "You need at least one Pokémon on your squad before you can host or join a PvP battle.",
+    editTeam: "Edit team",
+    createTitle: "Open a lobby",
+    createDesc:
+      "You become the host and lead with your current squad. Share the invite code with your opponent.",
+    createCta: "Create private lobby",
+    creating: "Opening lobby…",
+    joinTitle: "Join with a code",
+    joinDesc:
+      "Enter the 6-character code your opponent shared. You join with your current squad.",
+    joinCta: "Join lobby",
+    joining: "Joining…",
+    codeLabel: "Invite code",
+    codePlaceholder: "ABC-DEF",
+    codeHint: "Six characters. Letters and numbers only.",
+    invalidCode: "Enter a valid 6-character invite code.",
+    teamTitle: "Your squad",
+    teamCount: "{{count}} / 6 ready",
+    teamEmpty: "No Pokémon on your squad yet.",
+    waitingTitle: "Lobby is open",
+    waitingBody:
+      "Share this code with your opponent. The battle starts automatically once they join.",
+    waitingStatus: "Waiting for your opponent to join…",
+    waitingNote:
+      "Keep this page open. Leaving hides the code and closes the waiting room.",
+    codeCopyLabel: "Invite code",
+    copyCode: "Copy code",
+    copyLink: "Copy invite link",
+    copiedCode: "Code copied to clipboard.",
+    copiedLink: "Invite link copied to clipboard.",
+    copyFailed: "Couldn't access the clipboard. Copy the code manually.",
+    share: "Share invite",
+    shareTitle: "Join my PvP battle",
+    shareText: "Use code {{code}} to join my private PvP battle.",
+    backToLobby: "Back to PvP lobby",
+    back: "Back",
+    howTitle: "How it works",
+    how1: "The host opens a private lobby and shares the invite code.",
+    how2: "The opponent enters the code and joins with their own squad.",
+    how3:
+      "Both trainers pick moves for the turn. The turn resolves once both sides have acted.",
+    connection: {
+      connecting: "Connecting…",
+      live: "Live",
+      waiting: "Waiting",
+      reconnecting: "Reconnecting…",
+      paused: "Paused",
+      blocked: "Disconnected",
+      finished: "Finished",
+    },
+    errors: {
+      generic: "Connection interrupted. Retrying…",
+      authRequired:
+        "Your session expired. Sign in again to continue, then reconnect.",
+      notParticipant:
+        "This battle belongs to other trainers. Return to the lobby and create your own duel.",
+      battleUnavailable:
+        "This battle is no longer available. It may have expired or the link is invalid.",
+      invalidMove: "That move is not available right now. Pick another action.",
+      noPp: "That move has no PP left. Choose a different move.",
+      invalidSwitch: "That Pokémon can't be switched in right now.",
+      actionFailed:
+        "That action could not be completed. The latest board state has been loaded.",
+      invalidRequest:
+        "The request was rejected. Check your team or invite code and try again.",
+      lobbyNotFound: "No lobby matches that invite code.",
+      lobbyFull: "That lobby has already been joined.",
+      ownInvite:
+        "You can't join your own lobby. Share the code with a friend instead.",
+      invalidTeam:
+        "Your squad is not valid for PvP. Check your team and try again.",
+      inviteUnavailable:
+        "Could not create an invite code right now. Try again in a moment.",
+      server: "Something went wrong on the server. Try again in a moment.",
+      signInRequired: "Sign in again to continue.",
+    },
+    loadingBattle: "Connecting to your battle…",
+    loadingHint: "Loading the latest turn from the server.",
+    unavailableTitle: "Battle unavailable",
+    reconnect: "Reconnect",
+    retry: "Try again",
+    finishReturn: "Back to PvP lobby",
+    sessionMissing:
+      "No active PvP battle was found for this link. Return to the lobby to start a new duel.",
   },
 };
 

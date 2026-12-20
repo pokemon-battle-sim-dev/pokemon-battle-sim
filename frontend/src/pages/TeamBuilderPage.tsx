@@ -45,6 +45,7 @@ export function TeamBuilderPage({
   onOpenPokedex,
   onStartBattle,
   onLocalBattle,
+  onOpenPvp,
 }: {
   catalog: PokedexCatalog | null;
   backendOnline?: boolean;
@@ -53,6 +54,7 @@ export function TeamBuilderPage({
   onOpenPokedex: () => void;
   onStartBattle: (battleId: string) => void;
   onLocalBattle?: () => void;
+  onOpenPvp?: () => void;
 }) {
   const { t } = useTranslation();
   const {
@@ -384,6 +386,7 @@ export function TeamBuilderPage({
           playMode={playMode}
           backendOnline={backendOnline}
           onChangeMode={setPlayMode}
+          onOpenPvp={onOpenPvp}
         />
       )}
 

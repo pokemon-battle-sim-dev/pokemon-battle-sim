@@ -203,6 +203,7 @@ export function BattleSummaryPanel({
   onReturn,
   newBattleBadge = false,
   showRewards = true,
+  returnLabel,
 }: {
   winner: string;
   turnCount: number;
@@ -215,6 +216,7 @@ export function BattleSummaryPanel({
   onReturn: () => void;
   newBattleBadge?: boolean;
   showRewards?: boolean;
+  returnLabel?: string;
 }) {
   const { t, i18n } = useTranslation();
   const [filter, setFilter] = useState<LogFilter>("all");
@@ -316,7 +318,7 @@ export function BattleSummaryPanel({
             </button>
           )}
           <button type="button" className="nav-btn nav-btn-secondary" onClick={onReturn}>
-            <span>{t("battle.returnToBuilder")}</span>
+            <span>{returnLabel ?? t("battle.returnToBuilder")}</span>
           </button>
         </div>
       </div>

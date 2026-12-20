@@ -6,10 +6,12 @@ export function ModeStepPage({
   playMode,
   backendOnline,
   onChangeMode,
+  onOpenPvp,
 }: {
   playMode: PlayMode;
   backendOnline: boolean;
   onChangeMode: (m: PlayMode) => void;
+  onOpenPvp?: () => void;
 }) {
   const { t } = useTranslation();
 
@@ -62,20 +64,25 @@ export function ModeStepPage({
 
         <button
           type="button"
-          className="wizard-choice-card"
-          disabled
-          aria-disabled="true"
+          className={`wizard-choice-card${onOpenPvp ? " wizard-choice-card--pvp" : ""}`}
+          disabled={!onOpenPvp}
+          aria-disabled={!onOpenPvp}
+          onClick={() => onOpenPvp?.()}
         >
           <span className="wizard-choice-icon">
             <ShieldIcon size={20} />
           </span>
           <strong>
             {t("mode.pvp")}
-            <em className="mode-tag-soon">{t("mode.comingSoon")}</em>
+            <em className={onOpenPvp ? "mode-tag-live" : "mode-tag-soon"}>
+              {onOpenPvp ? t("pvp.entryTag") : t("mode.comingSoon")}
+            </em>
           </strong>
-          <p>{t("wizard.pvpDetail")}</p>
+          <p>{onOpenPvp ? t("pvp.entryDesc") : t("wizard.pvpDetail")}</p>
           <div className="wizard-choice-meta">
-            <span className="wizard-choice-tag">Roadmap</span>
+            <span className="wizard-choice-tag">Invite</span>
+            <span className="wizard-choice-tag">Private</span>
+            <span className="wizard-choice-tag">Realtime</span>
           </div>
         </button>
       </div>
