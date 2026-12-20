@@ -9,6 +9,9 @@ import "./styles/polish.css";
 import "./styles/arena.css";
 import "./styles/responsive.css";
 import "./styles/design-upgrade.css";
+import "./styles/typechart.css";
+import "./styles/mascot.css";
+import "./styles/onboarding.css";
 // Design-system foundation: Tailwind layers + token overrides + self-hosted
 // fonts. Imported LAST so the new tokens win over the legacy Deep-Sea Naval
 // palette without touching the 4.5k lines that still read the old var names.

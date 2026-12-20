@@ -5,6 +5,7 @@ import { LandingPage } from "./pages/LandingPage";
 import { LocalBattlePage } from "./pages/LocalBattlePage";
 import { PokedexPage } from "./pages/PokedexPage";
 import { TeamBuilderPage } from "./pages/TeamBuilderPage";
+import { TypeChartPage } from "./pages/TypeChartPage";
 import { AccountPage } from "./pages/AccountPage";
 import { useBootstrap } from "./hooks/useBootstrap";
 import { useDeviceMode } from "./hooks/useDeviceMode";
@@ -14,13 +15,20 @@ import { AccountProvider } from "./store/account";
 import { AccountModal } from "./components/AccountModal";
 import type { AccountHubTab } from "./components/account/AccountDropdown";
 import { AppHeader, type HeaderPage } from "./components/AppHeader";
+import {
+  OnboardingModal,
+  shouldShowOnboarding,
+  saveOnboarding,
+  type OnboardingResult,
+} from "./components/onboarding/OnboardingModal";
 import { RefreshIcon, SwordsIcon } from "./components/Icons";
 
-type Page = "landing" | "team" | "pokedex" | "battle" | "local" | "account";
+type Page = "landing" | "team" | "pokedex" | "types" | "battle" | "local" | "account";
 
 function toHeaderPage(page: Page): HeaderPage {
   if (page === "battle" || page === "local") return "battle";
   if (page === "pokedex") return "pokedex";
+  if (page === "types") return "types";
   if (page === "landing") return "landing";
   if (page === "account") return "account";
   return "team";
@@ -77,6 +85,7 @@ function AppInner() {
     () => accountRouteFromHash()?.historyId ?? null
   );
   const [battleId, setBattleId] = useState<string | null>(battleIdFromHash);
+  const [showOnboarding, setShowOnboarding] = useState(shouldShowOnboarding);
 
   useEffect(() => {
     const onHashChange = () => {
@@ -148,12 +157,24 @@ function AppInner() {
       window.location.hash = "";
       return;
     }
+    if (target === "types") {
+      setPage("types");
+      window.location.hash = "";
+      return;
+    }
     setPage("team");
     window.location.hash = "";
   };
 
   const buildFromPokedex = (species: string) => {
     openNewBuilder(species);
+    setPage("team");
+  };
+
+  const handleOnboardingDone = (result: OnboardingResult) => {
+    saveOnboarding(result);
+    setShowOnboarding(false);
+    openNewBuilder(result.starter);
     setPage("team");
   };
 
@@ -217,6 +238,15 @@ function AppInner() {
         }}
       />
     );
+  } else if (page === "types") {
+    content = (
+      <TypeChartPage
+        onBack={() => {
+          setPage("team");
+          window.location.hash = "";
+        }}
+      />
+    );
   } else if (page === "pokedex") {
     content = catalog ? (
       <PokedexPage catalog={catalog} onBack={() => setPage("team")} onBuild={buildFromPokedex} />
@@ -265,6 +295,9 @@ function AppInner() {
         onOpenAccountHub={openAccountHub}
       />
       <AccountModal />
+      {showOnboarding && catalog && page === "landing" && (
+        <OnboardingModal onDone={handleOnboardingDone} />
+      )}
       {content}
     </>
   );

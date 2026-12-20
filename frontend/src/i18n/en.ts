@@ -19,8 +19,22 @@ const en = {
     home: "Overview",
     team: "Team Builder",
     pokedex: "Pokédex",
+    types: "Type Chart",
     battle: "Battle Arena",
     localDemo: "Local Demo",
+  },
+
+  typeChart: {
+    title: "Type Chart",
+    subtitle:
+      "The full Gen 6+ effectiveness matrix. Click a type to read its offence and defence at once — the row shows what it hits, the column shows what hits it.",
+    superEffective: "Super effective",
+    notVeryEffective: "Not very effective",
+    immune: "No effect",
+    neutral: "Neutral",
+    clearSelection: "Clear selection",
+    defend: "Defending",
+    attack: "Attacking",
   },
 
   language: {
@@ -169,6 +183,7 @@ const en = {
     start: "Open Team Builder",
     localBattleCta: "Play Local Browser Demo",
     openPokedexCta: "Explore Pokédex",
+    mascotTip: "Ditto here — transform into the role your team needs: cover your squad's weaknesses, then strike.",
     statsPokemon: "Gen-1 Species",
     statsMoves: "PokéAPI Moves",
     statsImages: "Preloaded Assets",
@@ -607,6 +622,33 @@ const en = {
     loadedTeamMsg: "Loaded team \"{{name}}\".",
     savedMonMsg: "Saved {{name}} to your account.",
     loadedMonMsg: "Added {{name}} to squad.",
+  },
+  onboarding: {
+    title: "Welcome, Trainer",
+    welcomeTitle: "Welcome to the Battle Simulator",
+    welcomeBody: "Build a team, master type matchups, and take on AI or friends. I'm Ditto — your guide.",
+    welcomeCta: "Let's go",
+    next: "Continue",
+    interestTitle: "What brings you here?",
+    interestBody: "Pick the path that fits you. You can change it anytime.",
+    interest: {
+      competitive: "Competitive",
+      competitiveDesc: "Ranked battles & strategy",
+      collector: "Collector",
+      collectorDesc: "Catch & complete the Dex",
+      casual: "Casual",
+      casualDesc: "Quick, relaxed battles",
+    },
+    starterTitle: "Choose your starter",
+    starterBody: "Every journey begins with a partner.",
+    starter: {
+      bulbasaur: "Bulbasaur",
+      charmander: "Charmander",
+      squirtle: "Squirtle",
+    },
+    doneTitle: "You're ready!",
+    doneBody: "Your profile is set. Jump in and build your first team.",
+    doneCta: "Start building",
   },
 };
 

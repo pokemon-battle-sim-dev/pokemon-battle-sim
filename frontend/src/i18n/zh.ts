@@ -21,8 +21,22 @@ const zh: Translation = {
     home: "首页概览",
     team: "队伍构筑",
     pokedex: "宝可梦图鉴",
+    types: "属性克制",
     battle: "对战竞技场",
     localDemo: "本地演示",
+  },
+
+  typeChart: {
+    title: "属性克制表",
+    subtitle:
+      "完整的第六世代及之后属性克制矩阵。点击任意属性即可同时查看它的进攻与防守——行显示它克制谁，列显示谁克制它。",
+    superEffective: "效果拔群",
+    notVeryEffective: "效果不理想",
+    immune: "无效",
+    neutral: "普通",
+    clearSelection: "清除选择",
+    defend: "防守方",
+    attack: "进攻方",
   },
 
   language: {
@@ -171,6 +185,7 @@ const zh: Translation = {
     start: "进入队伍构筑",
     localBattleCta: "体验浏览器本地对战",
     openPokedexCta: "浏览图鉴",
+    mascotTip: "百变怪来啦——变身成队伍需要的角色：先补齐队伍的弱点，再出手进攻。",
     statsPokemon: "第一代图鉴",
     statsMoves: "PokéAPI 招式",
     statsImages: "已缓存精灵图",
@@ -607,6 +622,33 @@ const zh: Translation = {
     loadedTeamMsg: "已加载队伍「{{name}}」。",
     savedMonMsg: "已保存 {{name}} 到账号。",
     loadedMonMsg: "已添加 {{name}} 至队伍。",
+  },
+  onboarding: {
+    title: "欢迎，训练家",
+    welcomeTitle: "欢迎来到对战模拟器",
+    welcomeBody: "组建队伍、掌握属性克制、挑战 AI 或好友。我是百变怪——你的向导。",
+    welcomeCta: "出发",
+    next: "继续",
+    interestTitle: "你为何而来？",
+    interestBody: "选择适合你的路线，随时都可以更改。",
+    interest: {
+      competitive: "竞技对战",
+      competitiveDesc: "排位对战与策略",
+      collector: "图鉴收藏",
+      collectorDesc: "收集并集齐图鉴",
+      casual: "休闲娱乐",
+      casualDesc: "轻松快速的对战",
+    },
+    starterTitle: "选择你的初始宝可梦",
+    starterBody: "每一段旅程都始于一位伙伴。",
+    starter: {
+      bulbasaur: "妙蛙种子",
+      charmander: "小火龙",
+      squirtle: "杰尼龟",
+    },
+    doneTitle: "你准备好了！",
+    doneBody: "档案已设置完成，快去组建你的第一支队伍吧。",
+    doneCta: "开始组队",
   },
 };
 
