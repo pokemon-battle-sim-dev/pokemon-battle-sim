@@ -3,7 +3,15 @@ import reactHooks from "eslint-plugin-react-hooks";
 
 export default tseslint.config(
   {
-    ignores: ["dist/**", "coverage/**", "node_modules/**", "public/**"],
+    ignores: [
+      "dist/**",
+      "coverage/**",
+      "node_modules/**",
+      "public/**",
+      "playwright-report/**",
+      "test-results/**",
+      "blob-report/**",
+    ],
   },
   ...tseslint.configs.recommended,
   {
