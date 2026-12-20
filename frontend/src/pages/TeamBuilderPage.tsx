@@ -1,12 +1,8 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { DndContext, DragOverlay, pointerWithin } from "@dnd-kit/core";
-import type { DragStartEvent, DragOverEvent, DragEndEvent } from "@dnd-kit/core";
-import { SortableContext, rectSortingStrategy } from "@dnd-kit/sortable";
 import { api } from "../api/client";
 import type { BuiltPokemon, PokedexCatalog, TeamEntryInput } from "../types";
 import { titleCase } from "../utils/format";
-import { getPokemonImage } from "../utils/pokemonAssets";
 import { generateScoredRandomAdditions } from "../utils/randomTeam";
 import { offlineBuildRandomPokemon } from "../utils/offlineBuilder";
 import {
@@ -14,29 +10,31 @@ import {
   ratePokemon,
   type OpponentTeamTier,
 } from "../utils/teamRating";
-import { ModeEntryPanel, type PlayMode } from "../components/team/ModeEntryPanel";
+import type { PlayMode } from "../components/team/ModeEntryPanel";
+import { ModeStepPage } from "../components/team/wizard/ModeStepPage";
+import { AiDifficultyStepPage } from "../components/team/wizard/AiDifficultyStepPage";
+import { SquadBuilderStepPage } from "../components/team/wizard/SquadBuilderStepPage";
+import { OpponentDifficultyStepPage } from "../components/team/wizard/OpponentDifficultyStepPage";
 import { PokemonBuilder } from "../components/team/PokemonBuilder";
-import { SortableTeamCard } from "../components/team/SortableTeamCard";
-import { TeamDropZone } from "../components/team/TeamDropZone";
-import { TeamCoveragePanel } from "../components/team/TeamCoveragePanel";
 import { MAX_TEAM_SIZE, useTeamBuilder, type TeamSide } from "../store/teamBuilder";
-import { useTeamDragSensors } from "../hooks/useTeamDrag";
 import {
   AlertIcon,
   ArrowRightIcon,
   BookIcon,
-  PlusIcon,
+  CheckIcon,
   RefreshIcon,
-  ShuffleIcon,
-  SparklesIcon,
   SwordsIcon,
-  TrashIcon,
 } from "../components/Icons";
+import "../styles/wizard.css";
 
-interface ActiveDrag {
-  id: string;
-  pokemon: BuiltPokemon;
-}
+type WizardStep = "mode" | "ai" | "team" | "opponent";
+
+const STEPS: { id: WizardStep; titleKey: string; subKey: string }[] = [
+  { id: "mode", titleKey: "wizard.stepMode", subKey: "wizard.stepModeSub" },
+  { id: "ai", titleKey: "wizard.stepAi", subKey: "wizard.stepAiSub" },
+  { id: "team", titleKey: "wizard.stepTeam", subKey: "wizard.stepTeamSub" },
+  { id: "opponent", titleKey: "wizard.stepOpp", subKey: "wizard.stepOppSub" },
+];
 
 export function TeamBuilderPage({
   catalog,
@@ -74,20 +72,23 @@ export function TeamBuilderPage({
     closeBuilder,
   } = useTeamBuilder();
 
-  const [activeSide, setActiveSide] = useState<TeamSide>("player");
+  const [step, setStep] = useState<WizardStep>(() => (builder.open ? "team" : "mode"));
   const [playMode, setPlayMode] = useState<PlayMode>("pve-local");
   const [opponentTier, setOpponentTier] = useState<OpponentTeamTier>("balanced-match");
+  const [showCustomOpp, setShowCustomOpp] = useState(false);
   const [busy, setBusy] = useState(false);
   const [starterBusy, setStarterBusy] = useState(false);
   const [oppBusy, setOppBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
-  const [activeDrag, setActiveDrag] = useState<ActiveDrag | null>(null);
-  const [hoverTeam, setHoverTeam] = useState(false);
-  const sensors = useTeamDragSensors();
-
-  const activeTeam = activeSide === "opponent" ? opponentTeam : team;
+  // When navigating directly from Pokédex "Select & Build", jump to the target squad step.
+  useEffect(() => {
+    if (builder.open) {
+      setStep(builder.side === "opponent" ? "opponent" : "team");
+      if (builder.side === "opponent") setShowCustomOpp(true);
+    }
+  }, [builder.open, builder.side]);
 
   if (!catalog) {
     return (
@@ -129,18 +130,17 @@ export function TeamBuilderPage({
     );
   }
 
-  const buildOneSafe = async (species: string): Promise<BuiltPokemon> => {
-    // Always randomize IV spread (±10%), ability, nature, and moves for new generations.
-    return offlineBuildRandomPokemon(catalog, species);
-  };
+  const buildOneSafe = async (species: string): Promise<BuiltPokemon> =>
+    offlineBuildRandomPokemon(catalog, species);
 
-  const quickAddRecommended = (species: string) => {
-    if (activeTeam.length >= MAX_TEAM_SIZE) {
+  const quickAddRecommended = (species: string, side: TeamSide) => {
+    const list = side === "opponent" ? opponentTeam : team;
+    if (list.length >= MAX_TEAM_SIZE) {
       setNotice(t("team.teamFull", { max: MAX_TEAM_SIZE }));
       return;
     }
     const randomized = offlineBuildRandomPokemon(catalog, species);
-    const added = addToTeam(randomized, activeSide);
+    const added = addToTeam(randomized, side);
     if (added) {
       const ind = ratePokemon(randomized, catalog.type_chart);
       setNotice(`${titleCase(species)} (${ind.tier} · ${ind.score}) added with randomized IVs, ability, nature & moves.`);
@@ -158,15 +158,14 @@ export function TeamBuilderPage({
     closeBuilder();
   };
 
-  const handleCopy = (entryId: string) => {
-    const ok = duplicateTeamEntry(entryId, activeSide);
+  const handleCopy = (entryId: string, side: TeamSide) => {
+    const ok = duplicateTeamEntry(entryId, side);
     setNotice(ok ? t("team.copied") : t("team.teamFull", { max: MAX_TEAM_SIZE }));
   };
 
-  // Fixed Quick Starter: strictly capped at MAX_TEAM_SIZE (e.g. 4 + up to 3 -> adds at most 2, never 7).
-  // Uses randomized builds and keeps candidates that pass progressive type-coverage scoring.
-  const generateStarterSquad = async () => {
-    if (activeTeam.length >= MAX_TEAM_SIZE) {
+  const generateStarterSquad = async (side: TeamSide) => {
+    const list = side === "opponent" ? opponentTeam : team;
+    if (list.length >= MAX_TEAM_SIZE) {
       setNotice(t("team.teamFull", { max: MAX_TEAM_SIZE }));
       return;
     }
@@ -175,12 +174,12 @@ export function TeamBuilderPage({
     try {
       const result = await generateScoredRandomAdditions({
         count: 3,
-        existing: activeTeam,
+        existing: list,
         catalog,
         buildOne: buildOneSafe,
       });
       if (result.added.length > 0) {
-        replaceTeam([...activeTeam, ...result.added].slice(0, MAX_TEAM_SIZE), activeSide);
+        replaceTeam([...list, ...result.added].slice(0, MAX_TEAM_SIZE), side);
         setNotice(
           t("team.starterBuiltScored", {
             added: result.added.length,
@@ -223,26 +222,6 @@ export function TeamBuilderPage({
     }
   };
 
-  const launchSelectedMode = () => {
-    if (playMode === "pve-online") {
-      if (!team.length) {
-        setNotice(t("team.needOne"));
-        return;
-      }
-      void startOnlineBattle();
-      return;
-    }
-    if (opponentTeam.length === 0 && opponentTier !== "custom" && team.length > 0) {
-      const res = generateOpponentByTier(opponentTier, team, catalog);
-      replaceTeam(res.entries, "opponent");
-    }
-    onLocalBattle?.();
-  };
-
-  const randomizeOpponentTeam = async () => {
-    generateTieredOpponent(opponentTier === "custom" ? "balanced-match" : opponentTier);
-  };
-
   const startOnlineBattle = async () => {
     if (!team.length) return;
     setBusy(true);
@@ -271,44 +250,46 @@ export function TeamBuilderPage({
     }
   };
 
-  const onDragStart = (event: DragStartEvent) => {
-    const id = String(event.active.id);
-    if (id.startsWith("team:")) {
-      const entry = activeTeam.find((e) => `team:${e.id}` === id);
-      if (entry) setActiveDrag({ id, pokemon: entry.pokemon });
+  const launchSelectedMode = () => {
+    if (playMode === "pve-online") {
+      if (!team.length) {
+        setNotice(t("team.needOne"));
+        setStep("team");
+        return;
+      }
+      void startOnlineBattle();
+      return;
     }
-  };
-
-  const onDragOver = (event: DragOverEvent) => {
-    const over = event.over ? String(event.over.id) : null;
-    setHoverTeam(!!over && (over === "team-drop" || over.startsWith("team:")));
-  };
-
-  const onDragEnd = (event: DragEndEvent) => {
-    const { active, over } = event;
-    setActiveDrag(null);
-    setHoverTeam(false);
-    if (!over) return;
-
-    const activeId = String(active.id);
-    const overId = String(over.id);
-
-    if (activeId.startsWith("team:")) {
-      const from = activeTeam.findIndex((e) => `team:${e.id}` === activeId);
-      const to = overId.startsWith("team:")
-        ? activeTeam.findIndex((e) => `team:${e.id}` === overId)
-        : -1;
-      if (from >= 0 && to >= 0 && from !== to) reorderTeam(from, to, activeSide);
+    if (opponentTeam.length === 0 && opponentTier !== "custom" && team.length > 0) {
+      const res = generateOpponentByTier(opponentTier, team, catalog);
+      replaceTeam(res.entries, "opponent");
     }
+    onLocalBattle?.();
   };
 
-  const onDragCancel = () => {
-    setActiveDrag(null);
-    setHoverTeam(false);
-  };
+  const stepIdx = STEPS.findIndex((s) => s.id === step);
 
-  const teamIds = activeTeam.map((e) => `team:${e.id}`);
-  const emptySlotsCount = activeTeam.length > 0 ? Math.max(0, MAX_TEAM_SIZE - activeTeam.length) : 0;
+  const renderSquadEditor = (side: TeamSide) => {
+    const list = side === "opponent" ? opponentTeam : team;
+    return (
+      <SquadBuilderStepPage
+        side={side}
+        catalog={catalog}
+        team={list}
+        starterBusy={starterBusy}
+        onBuildNew={() => openNewBuilder(null, side)}
+        onEdit={(entry) => openEditor({ entryId: entry.id, side, pokemon: entry.pokemon })}
+        onCopy={(entryId) => handleCopy(entryId, side)}
+        onRemove={(entryId) => removeTeamEntry(entryId, side)}
+        onReorder={(from, to) => reorderTeam(from, to, side)}
+        onReplace={(entries) => replaceTeam(entries, side)}
+        onClear={() => clearTeam(side)}
+        onQuickStarter={() => void generateStarterSquad(side)}
+        onQuickAddRecommended={(species) => quickAddRecommended(species, side)}
+        onNotice={setNotice}
+      />
+    );
+  };
 
   return (
     <div className="app">
@@ -322,15 +303,6 @@ export function TeamBuilderPage({
           <button type="button" className="nav-btn nav-btn-secondary" onClick={onOpenPokedex}>
             <BookIcon size={15} />
             <span>{t("team.openPokedex")}</span>
-          </button>
-          <button
-            type="button"
-            className="nav-btn nav-btn-secondary"
-            disabled={oppBusy}
-            onClick={randomizeOpponentTeam}
-          >
-            <ShuffleIcon size={15} />
-            <span>{oppBusy ? t("team.randomizingOpponent") : t("team.randomizeOpponent")}</span>
           </button>
           <button
             type="button"
@@ -351,17 +323,28 @@ export function TeamBuilderPage({
         </div>
       </div>
 
-      <ModeEntryPanel
-        playMode={playMode}
-        backendOnline={backendOnline}
-        aiDifficulty={aiDifficulty}
-        opponentTier={opponentTier}
-        onChangeMode={setPlayMode}
-        onChangeAiDifficulty={setAiDifficulty}
-        onChangeOpponentTier={setOpponentTier}
-        onGenerateOpponent={generateTieredOpponent}
-        generatingOpponent={oppBusy}
-      />
+      {/* 4-Step Progress Stepper */}
+      <nav className="wizard-stepper" aria-label="Setup steps">
+        {STEPS.map((s, idx) => {
+          const active = s.id === step;
+          const done = idx < stepIdx;
+          return (
+            <button
+              key={s.id}
+              type="button"
+              className={`wizard-step-btn${active ? " active" : ""}${done ? " done" : ""}`}
+              aria-current={active ? "step" : undefined}
+              onClick={() => setStep(s.id)}
+            >
+              <span className="wizard-step-num">{done ? <CheckIcon size={13} /> : idx + 1}</span>
+              <span className="wizard-step-copy">
+                <strong>{t(s.titleKey)}</strong>
+                <small>{t(s.subKey)}</small>
+              </span>
+            </button>
+          );
+        })}
+      </nav>
 
       {notice && (
         <div className="nav-chip" style={{ marginBottom: 14 }}>
@@ -370,182 +353,84 @@ export function TeamBuilderPage({
       )}
       {error && <div className="error-banner">{error}</div>}
 
-      <div className="builder-layout">
-        <div>
-          <div style={{ display: "flex", gap: 8, marginBottom: 14, flexWrap: "wrap" }}>
-            <button
-              type="button"
-              className={`nav-btn ${activeSide === "player" ? "nav-btn-primary" : "nav-btn-secondary"}`}
-              onClick={() => setActiveSide("player")}
-            >
-              <span>{t("team.myTeamTab", { count: team.length, max: MAX_TEAM_SIZE })}</span>
-            </button>
-            <button
-              type="button"
-              className={`nav-btn ${activeSide === "opponent" ? "nav-btn-primary" : "nav-btn-secondary"}`}
-              onClick={() => setActiveSide("opponent")}
-            >
-              <span>{t("team.opponentTeamTab", { count: opponentTeam.length, max: MAX_TEAM_SIZE })}</span>
-            </button>
-          </div>
-
-          <DndContext
-            sensors={sensors}
-            collisionDetection={pointerWithin}
-            onDragStart={onDragStart}
-            onDragOver={onDragOver}
-            onDragEnd={onDragEnd}
-            onDragCancel={onDragCancel}
-          >
-            <section className="nav-panel">
-              <div className="panel-head">
-                <div>
-                  <h2>
-                    <SwordsIcon size={18} style={{ color: "var(--gold-text)" }} />
-                    <span>
-                      {activeSide === "player"
-                        ? t("team.teamTitle", { count: team.length, max: MAX_TEAM_SIZE })
-                        : t("team.opponentTeamTitle", { count: opponentTeam.length, max: MAX_TEAM_SIZE })}
-                    </span>
-                  </h2>
-                  <p>{activeSide === "player" ? t("team.teamHint") : t("team.opponentTeamHint")}</p>
-                </div>
-                <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
-                  <button
-                    type="button"
-                    className="nav-btn nav-btn-secondary"
-                    style={{ padding: "6px 12px", fontSize: "0.82rem" }}
-                    disabled={activeTeam.length >= MAX_TEAM_SIZE}
-                    onClick={() => openNewBuilder(null, activeSide)}
-                  >
-                    <PlusIcon size={14} />
-                    <span>{t("team.buildPokemon")}</span>
-                  </button>
-                  <button
-                    type="button"
-                    className="nav-btn nav-btn-secondary"
-                    style={{ padding: "6px 12px", fontSize: "0.82rem" }}
-                    disabled={starterBusy || activeTeam.length >= MAX_TEAM_SIZE}
-                    onClick={generateStarterSquad}
-                  >
-                    <SparklesIcon size={14} />
-                    <span>{starterBusy ? t("team.buildingStarter") : t("team.quickStarter")}</span>
-                  </button>
-                  {activeTeam.length > 0 && (
-                    <button
-                      type="button"
-                      className="nav-btn nav-btn-secondary"
-                      style={{ padding: "6px 12px", fontSize: "0.82rem" }}
-                      onClick={() => clearTeam(activeSide)}
-                    >
-                      <TrashIcon size={14} />
-                      <span>{t("team.clearTeam")}</span>
-                    </button>
-                  )}
-                  <span className="count">{activeTeam.length} / {MAX_TEAM_SIZE}</span>
-                </div>
-              </div>
-
-              <TeamDropZone active={hoverTeam}>
-                <div className="team-grid">
-                  {activeTeam.length === 0 && (
-                    <div className="slot-empty-banner">
-                      <span className="plus">
-                        <PlusIcon size={18} />
-                      </span>
-                      <strong style={{ color: "var(--text)", fontSize: "0.95rem" }}>
-                        {t("team.emptyTeam")}
-                      </strong>
-                      <span style={{ fontSize: "0.82rem", maxWidth: 420 }}>
-                        {t("team.emptyTeamSub")}
-                      </span>
-                      <div style={{ display: "flex", gap: 8, marginTop: 6, flexWrap: "wrap" }}>
-                        <button
-                          type="button"
-                          className="nav-btn nav-btn-secondary"
-                          style={{ padding: "8px 14px", fontSize: "0.82rem" }}
-                          onClick={() => openNewBuilder(null, activeSide)}
-                        >
-                          <PlusIcon size={14} />
-                          <span>{t("team.buildPokemon")}</span>
-                        </button>
-                        <button
-                          type="button"
-                          className="nav-btn nav-btn-primary"
-                          style={{ padding: "8px 14px", fontSize: "0.82rem" }}
-                          disabled={starterBusy}
-                          onClick={generateStarterSquad}
-                        >
-                          <SparklesIcon size={14} />
-                          <span>{starterBusy ? t("team.buildingStarter") : t("team.quickStarter")}</span>
-                        </button>
-                      </div>
-                    </div>
-                  )}
-
-                  <SortableContext items={teamIds} strategy={rectSortingStrategy}>
-                    {activeTeam.map((entry, idx) => (
-                      <SortableTeamCard
-                        key={entry.id}
-                        entryId={entry.id}
-                        pokemon={entry.pokemon}
-                        index={idx}
-                        individualRating={ratePokemon(entry.pokemon, catalog.type_chart)}
-                        canCopy={activeTeam.length < MAX_TEAM_SIZE}
-                        onCopy={() => handleCopy(entry.id)}
-                        onEdit={() =>
-                          openEditor({ entryId: entry.id, side: activeSide, pokemon: entry.pokemon })
-                        }
-                        onRemove={() => removeTeamEntry(entry.id, activeSide)}
-                      />
-                    ))}
-                  </SortableContext>
-
-                  {Array.from({ length: emptySlotsCount }).map((_, idx) => (
-                    <button
-                      key={`empty-${idx}`}
-                      type="button"
-                      className="slot-empty-slot"
-                      onClick={() => openNewBuilder(null, activeSide)}
-                    >
-                      <span className="plus">
-                        <PlusIcon size={16} />
-                      </span>
-                      <span>{t("team.emptySlotLabel", { num: activeTeam.length + idx + 1 })}</span>
-                    </button>
-                  ))}
-                </div>
-              </TeamDropZone>
-
-              {activeTeam.length > 0 && (
-                <div className="muted" style={{ padding: "4px 20px 16px", fontSize: "0.8rem" }}>
-                  {t("team.order", {
-                    order: activeTeam.map((e, i) => `${i + 1}. ${titleCase(e.pokemon.name)}`).join(" → "),
-                  })}
-                </div>
-              )}
-            </section>
-
-            <DragOverlay>
-              {activeDrag ? (
-                <div className="drag-overlay-card">
-                  <img src={getPokemonImage(activeDrag.pokemon.name, "thumb")} alt="" />
-                  <span>{titleCase(activeDrag.pokemon.name)}</span>
-                </div>
-              ) : null}
-            </DragOverlay>
-          </DndContext>
-        </div>
-
-        <TeamCoveragePanel
-          team={activeTeam}
-          chart={catalog.type_chart}
-          pokemonIndex={catalog.pokemon}
-          catalog={catalog}
-          canQuickAdd={activeTeam.length < MAX_TEAM_SIZE}
-          onPickSpecies={quickAddRecommended}
+      {step === "mode" && (
+        <ModeStepPage
+          playMode={playMode}
+          backendOnline={backendOnline}
+          onChangeMode={setPlayMode}
         />
-      </div>
+      )}
+
+      {step === "ai" && (
+        <AiDifficultyStepPage
+          aiDifficulty={aiDifficulty}
+          onChangeAiDifficulty={setAiDifficulty}
+        />
+      )}
+
+      {step === "team" && renderSquadEditor("player")}
+
+      {step === "opponent" && (
+        <OpponentDifficultyStepPage
+          catalog={catalog}
+          playerTeam={team}
+          opponentTeam={opponentTeam}
+          opponentTier={opponentTier}
+          generating={oppBusy}
+          showCustomBuilder={showCustomOpp}
+          onToggleCustomBuilder={setShowCustomOpp}
+          onSelectTier={(tier) => {
+            setOpponentTier(tier);
+            if (tier === "custom") setShowCustomOpp(true);
+            else generateTieredOpponent(tier);
+          }}
+          onRegenerate={() =>
+            generateTieredOpponent(opponentTier === "custom" ? "balanced-match" : opponentTier)
+          }
+          customBuilderNode={renderSquadEditor("opponent")}
+        />
+      )}
+
+      <footer className="wizard-footer">
+        <button
+          type="button"
+          className="nav-btn nav-btn-secondary"
+          disabled={stepIdx === 0}
+          onClick={() => setStep(STEPS[Math.max(0, stepIdx - 1)].id)}
+        >
+          <span>{t("wizard.back")}</span>
+        </button>
+
+        <div className="wizard-footer-right">
+          {stepIdx < STEPS.length - 1 ? (
+            <button
+              type="button"
+              className="nav-btn nav-btn-primary"
+              onClick={() => setStep(STEPS[Math.min(STEPS.length - 1, stepIdx + 1)].id)}
+            >
+              <span>{t("wizard.next")}: {t(STEPS[stepIdx + 1].titleKey)}</span>
+              <ArrowRightIcon size={15} />
+            </button>
+          ) : (
+            <button
+              type="button"
+              className="nav-btn nav-btn-primary"
+              disabled={playMode === "pve-online" && (!team.length || busy || !backendOnline)}
+              onClick={launchSelectedMode}
+            >
+              <SwordsIcon size={16} />
+              <span>
+                {busy
+                  ? t("team.generating")
+                  : playMode === "pve-online"
+                    ? t("mode.startOnline")
+                    : t("mode.startLocal")}
+              </span>
+              <ArrowRightIcon size={15} />
+            </button>
+          )}
+        </div>
+      </footer>
 
       {builder.open && (
         <PokemonBuilder

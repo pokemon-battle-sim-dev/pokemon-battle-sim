@@ -6,6 +6,7 @@ import type { ImagePreloadState } from "../hooks/useImagePreload";
 import { getPokemonSprite } from "../utils/pokemonAssets";
 import { titleCase, typeColor, typeName } from "../utils/format";
 import { TypeIcon } from "../components/TypeIcon";
+import { LoadingVisualizer } from "../components/landing/LoadingVisualizer";
 import {
   AlertIcon,
   ArrowRightIcon,
@@ -319,6 +320,15 @@ export function LandingPage({
           </span>
         </div>
       </section>
+
+      {/* ---- Offline-first Data Pipeline Visualizer ---- */}
+      <LoadingVisualizer
+        catalog={catalog}
+        backendOnline={backendOnline}
+        status={status}
+        error={error}
+        imagePreload={imagePreload}
+      />
 
       {/* ---- Loading / Offline notice ---- */}
       {loading && (

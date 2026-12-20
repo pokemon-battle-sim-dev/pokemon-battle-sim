@@ -19,6 +19,7 @@ import type {
   TeamMemberInfo,
 } from "../types";
 import { createLocalStore } from "../data/localStore";
+import { useAccount } from "../store/account";
 import { useTeamBuilder } from "../store/teamBuilder";
 import { useBattlePlayback } from "../hooks/useBattlePlayback";
 import { useBattleAnimations } from "../hooks/useBattleAnimations";
@@ -270,6 +271,8 @@ export function LocalBattlePage({
 }) {
   const { t } = useTranslation();
   const { team, opponentTeam: customOpponentTeam, aiDifficulty } = useTeamBuilder();
+  const { recordBattle } = useAccount();
+  const recordedBattleIds = useRef<Set<string>>(new Set());
   const engine = useMemo(() => createBattleEngine(1234, aiDifficulty), []); // eslint-disable-line react-hooks/exhaustive-deps
   const store = useMemo(() => createLocalStore(), []);
 
@@ -365,8 +368,20 @@ export function LocalBattlePage({
         turnCount: snapshot.turn_count,
         snapshot,
       });
+      if (!recordedBattleIds.current.has(snapshot.battle_id)) {
+        recordedBattleIds.current.add(snapshot.battle_id);
+        void recordBattle({
+          mode: "local",
+          endedAt: Date.now(),
+          winner: snapshot.winner,
+          turnCount: snapshot.turn_count,
+          aiDifficulty,
+          playerTeamNames: snapshot.player_team.map((e) => e.pokemon.name),
+          opponentTeamNames: snapshot.opponent_team.map((e) => e.pokemon.name),
+        });
+      }
     }
-  }, [snapshot.winner, snapshot, store]);
+  }, [snapshot.winner, snapshot, store, recordBattle, aiDifficulty]);
 
   const act = (moveIndex: number) => {
     if (busy || snapshot.winner || snapshot.status === "waiting_for_switch") return;
