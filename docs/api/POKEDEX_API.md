@@ -32,7 +32,7 @@ built.
 
 ```jsonc
 {
-  "names": ["bulbasaur", "ivysaur", /* ...151... */],
+  "names": ["bulbasaur", "ivysaur", /* ...1025... */],
   "pokemon": { "bulbasaur": { /* PokemonProfile */ } },
   "moves":   { "tackle": { /* MoveProfile */ } },
   "type_chart": { "normal": { "rock": 0.5, /* ... */ } },

@@ -166,7 +166,7 @@ const en = {
     titleLine1: "Pokémon",
     titleLine2: "Battle Simulator",
     subtitle:
-      "Architect competitive squads with real-time type-coverage analytics, browse all 151 Gen-1 species and 937 moves, and battle through a deterministic event-stream arena.",
+      "Architect competitive squads with real-time type-coverage analytics, browse all 1025 species across all nine generations and 937 moves, and battle through a deterministic event-stream arena.",
     featureCache: "Local Pokédex Engine",
     featureCacheDesc: "Self-hosted PokéAPI catalog cached locally with zero external runtime dependencies.",
     featureTeam: "Team Architect",

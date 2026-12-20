@@ -8,7 +8,9 @@
 //   online battles.
 // - Navigation requests (index.html) use network-first with cached shell fallback.
 
-const CACHE_NAME = "pbs-offline-v3";
+// v4: full National Dex (1025 species) catalog + sprite sets. Bumping the
+// version drops the old 151-species offline cache on activate.
+const CACHE_NAME = "pbs-offline-v4";
 const PRECACHE_URLS = ["/", "/index.html", "/data/catalog.json"];
 const CACHE_FIRST_PREFIXES = [
   "/data/",

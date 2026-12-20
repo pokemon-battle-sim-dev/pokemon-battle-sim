@@ -168,7 +168,7 @@ const zh: Translation = {
     titleLine1: "宝可梦",
     titleLine2: "对战模拟器",
     subtitle:
-      "结合实时队伍属性覆盖评分、第一代 151 只图鉴与 937 种招式数据库，以及基于事件流回放的回合制对战竞技场。",
+      "结合实时队伍属性覆盖评分、全九世代 1025 只宝可梦图鉴与 937 种招式数据库，以及基于事件流回放的回合制对战竞技场。",
     featureCache: "本地图鉴数据引擎",
     featureCacheDesc: "本地自托管 PokéAPI 缓存，开箱即用，不依赖外部在线接口。",
     featureTeam: "战术队伍构筑",
