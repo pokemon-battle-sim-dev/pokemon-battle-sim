@@ -10,9 +10,20 @@ import type {
   TeamEntryInput,
   TurnActionResponse,
 } from "../types";
+import type { PublicAccountProfile } from "../data/accountStore";
 import { getLanguage } from "../i18n";
 
 const BASE = "/api/v1";
+
+let authToken: string | null = null;
+
+export function setAuthToken(token: string | null): void {
+  authToken = token;
+}
+
+export function getAuthToken(): string | null {
+  return authToken;
+}
 
 export class ApiError extends Error {
   status: number;
@@ -25,9 +36,11 @@ export class ApiError extends Error {
 }
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  const headers: Record<string, string> = { "Content-Type": "application/json" };
+  if (authToken) headers.Authorization = `Bearer ${authToken}`;
   const res = await fetch(`${BASE}${path}`, {
-    headers: { "Content-Type": "application/json" },
     ...init,
+    headers,
   });
   if (!res.ok) {
     let detail: { code: string; message: string } = { code: "ERROR", message: res.statusText };
@@ -139,4 +152,61 @@ export const api = {
 
   deleteBattle: (battleId: string) =>
     request<void>(`/battles/${battleId}`, { method: "DELETE" }),
+
+  // ---- Trainer accounts (server-side register/login/JWT + cross-device sync) ----
+  register: (body: { username: string; password: string; displayName?: string }) =>
+    request<{ token: string; profile: PublicAccountProfile }>("/auth/register", {
+      method: "POST",
+      body: JSON.stringify(body),
+    }),
+
+  login: (body: { username: string; password: string }) =>
+    request<{ token: string; profile: PublicAccountProfile }>("/auth/login", {
+      method: "POST",
+      body: JSON.stringify(body),
+    }),
+
+  getMe: () => request<PublicAccountProfile>("/account"),
+
+  updateProfile: (patch: Record<string, unknown>) =>
+    request<PublicAccountProfile>("/account", {
+      method: "PATCH",
+      body: JSON.stringify(patch),
+    }),
+
+  savePokemon: (body: { label: string; side: string; pokemon: BuiltPokemon }) =>
+    request<PublicAccountProfile>("/account/pokemon", {
+      method: "POST",
+      body: JSON.stringify(body),
+    }),
+
+  deletePokemon: (id: string) =>
+    request<PublicAccountProfile>(`/account/pokemon/${id}`, { method: "DELETE" }),
+
+  saveTeam: (body: { name: string; side: string; entries: TeamEntryInput[] }) =>
+    request<PublicAccountProfile>("/account/teams", {
+      method: "POST",
+      body: JSON.stringify(body),
+    }),
+
+  updateTeam: (
+    id: string,
+    patch: { name?: string; side?: string; entries?: TeamEntryInput[] }
+  ) =>
+    request<PublicAccountProfile>(`/account/teams/${id}`, {
+      method: "PATCH",
+      body: JSON.stringify(patch),
+    }),
+
+  duplicateTeam: (id: string) =>
+    request<PublicAccountProfile>(`/account/teams/${id}/duplicate`, { method: "POST" }),
+
+  deleteTeam: (id: string) =>
+    request<PublicAccountProfile>(`/account/teams/${id}`, { method: "DELETE" }),
+
+  recordBattle: (body: Record<string, unknown>) =>
+    request<PublicAccountProfile>("/account/battles", {
+      method: "POST",
+      body: JSON.stringify(body),
+    }),
 };

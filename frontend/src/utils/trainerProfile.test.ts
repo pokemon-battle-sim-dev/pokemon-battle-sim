@@ -1,5 +1,6 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createAccountStore } from "../data/accountStore";
+import { installMockAccountApi } from "../data/accountApiMock";
 import { computeTrainerStats, formatTeamShowdown } from "./trainerProfile";
 import type { BuiltPokemon } from "../types";
 
@@ -33,6 +34,9 @@ const sampleMon: BuiltPokemon = {
 };
 
 describe("trainer profile customization & RPG progression", () => {
+  beforeEach(() => installMockAccountApi());
+  afterEach(() => vi.unstubAllGlobals());
+
   it("persists profile customization, team duplicate/rename, and Showdown export", async () => {
     const store = createAccountStore();
     await store.register("red", "secret123", "Red");

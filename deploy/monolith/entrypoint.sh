@@ -10,6 +10,9 @@ echo "[entrypoint] Pokémon Battle Simulator (monolith) starting..."
 mkdir -p /run/postgresql
 chown -R postgres:postgres /run/postgresql
 
+# Persistent volume for the trainer-account SQLite database (cross-restart sync).
+mkdir -p /data
+
 # ---- First boot: initialize PostgreSQL and import the PokéAPI data --------
 if [ ! -s "$PGDATA/PG_VERSION" ]; then
     echo "[entrypoint] First boot: initializing PostgreSQL data directory..."

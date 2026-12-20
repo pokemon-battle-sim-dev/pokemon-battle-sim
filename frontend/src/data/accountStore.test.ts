@@ -1,5 +1,6 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createAccountStore } from "./accountStore";
+import { installMockAccountApi } from "./accountApiMock";
 import type { BuiltPokemon, TeamEntryInput } from "../types";
 
 const sampleMon: BuiltPokemon = {
@@ -20,6 +21,21 @@ const sampleMon: BuiltPokemon = {
 };
 
 describe("accountStore", () => {
+  let api: ReturnType<typeof installMockAccountApi>;
+
+  beforeEach(() => {
+    try {
+      localStorage.clear();
+    } catch {
+      // jsdom not available; in-memory token state is reset by createAccountStore
+    }
+    api = installMockAccountApi();
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
   it("registers, signs out, rejects bad passwords, and signs back in", async () => {
     const store = createAccountStore();
     const created = await store.register("Ash", "pikachu123", "Ash Ketchum");

@@ -55,6 +55,11 @@ services:
     environment:
       # Real-time access to the local PokéAPI (teacher requirement).
       POKEAPI_BASE_URL: http://pokeapi/api/v2
+      # Trainer-account SQLite lives on a named volume so accounts persist
+      # across container restarts and redeploys.
+      ACCOUNT_DB_PATH: /data/accounts.db
+    volumes:
+      - backend_data:/data
     depends_on:
       - pokeapi
     restart: always
@@ -88,3 +93,5 @@ volumes:
     name: pokeapi_pg_data
   redis_data:
     name: pokeapi_redis_data
+  backend_data:
+    name: pokemon_battle_sim_accounts
