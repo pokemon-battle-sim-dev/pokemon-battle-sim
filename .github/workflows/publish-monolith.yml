@@ -100,7 +100,8 @@ jobs:
       - name: Check for existing version image
         id: version_check
         run: |
-          OUT="$(docker manifest inspect "$IMAGE:$TAG" 2>&1)"; RC=$?
+          RC=0
+          OUT="$(docker manifest inspect "$IMAGE:$TAG" 2>&1)" || RC=$?
           if [ "$RC" -eq 0 ]; then
             echo "EXISTS=true" >> "$GITHUB_OUTPUT"
             echo "version image already exists; will verify labels"
@@ -314,7 +315,8 @@ jobs:
           # Fail closed: only treat as first publish when we positively confirm
           # the remote `latest` does not exist. Network/auth/label-read failures
           # abort instead of risking an overwrite.
-          OUT="$(docker manifest inspect "$IMAGE:latest" 2>&1)"; RC=$?
+          RC=0
+          OUT="$(docker manifest inspect "$IMAGE:latest" 2>&1)" || RC=$?
           LATEST_EXISTS=false
           if [ "$RC" -eq 0 ]; then
             LATEST_EXISTS=true
