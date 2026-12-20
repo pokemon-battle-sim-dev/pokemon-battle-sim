@@ -278,7 +278,8 @@ describe("MCTS coach & AI (PUCT + decoupled payoff matrix)", () => {
     const sp = spreadRes.evaluations.find((e) => e.moveName === "splash")!;
     expect(tb.winRate - sp.winRate).toBeGreaterThanOrEqual(0.15);
 
-    // 2. Bad matchup with strong counter on bench: Charizard facing Blastoise, Raichu on bench.
+    // 2. Bad matchup with clean-switch counter on bench: Charizard vs Blastoise.
+    // Raichu survives Surf comfortably and 2HKOs Blastoise; Onix is 4x weak to Surf.
     const swSnap: BattleSnapshot = {
       battle_id: "switch-eval",
       status: "waiting_for_action",
@@ -308,10 +309,10 @@ describe("MCTS coach & AI (PUCT + decoupled payoff matrix)", () => {
             level: 50,
             types: ["electric"],
             ability: "static",
-            stats: { hp: 160, attack: 85, defense: 75, sp_attack: 120, sp_defense: 90, speed: 125 },
-            max_hp: 160,
-            current_hp: 160,
-            moves: [{ name: "thunderbolt", power: 90, move_type: "electric", damage_class: "special", accuracy: 100, pp: 15, current_pp: 15 }],
+            stats: { hp: 190, attack: 85, defense: 90, sp_attack: 140, sp_defense: 120, speed: 130 },
+            max_hp: 190,
+            current_hp: 190,
+            moves: [{ name: "thunderbolt", power: 95, move_type: "electric", damage_class: "special", accuracy: 100, pp: 15, current_pp: 15 }],
           } as never,
         },
         {
