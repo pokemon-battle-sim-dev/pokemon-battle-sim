@@ -8,7 +8,7 @@ its own.
 
 from __future__ import annotations
 
-from typing import Dict, List
+from typing import Dict, List, Optional
 
 from src.session import BattleSession, TurnResult
 
@@ -82,10 +82,20 @@ def _environment_dict(pokemon) -> dict:
     return out
 
 
-def session_state_dict(battle_id: str, session: BattleSession) -> dict:
-    """Build the full battle-state DTO from a live session."""
+def session_state_dict(
+    battle_id: str, session: BattleSession, seat: Optional[str] = None
+) -> dict:
+    """Build the full battle-state DTO from a live session.
+
+    ``seat`` is the requesting PvP seat (``"player"`` = host, ``"opponent"`` =
+    guest); when omitted or ``None`` the legacy canonical-player view is used.
+    """
     state = session.state
-    actions = session.get_available_actions()
+    is_pvp = getattr(session, "is_pvp", False)
+    if is_pvp and seat in ("player", "opponent"):
+        actions = session.get_pvp_available_actions(seat)
+    else:
+        actions = session.get_available_actions()
     player_idx = state.player_idx if state is not None else 0
     opponent_idx = state.opponent_idx if state is not None else 0
     return {
@@ -103,6 +113,9 @@ def session_state_dict(battle_id: str, session: BattleSession) -> dict:
         "opponent_team": team_dict(session.opponent_team),
         "player_active": pokemon_dict(session.player_team[player_idx]),
         "opponent_active": pokemon_dict(session.opponent_team[opponent_idx]),
+        "battle_type": "pvp" if is_pvp else "ai",
+        "pending_sides": session.pvp_pending_sides() if is_pvp else [],
+        "owed_sides": session.pvp_owed_sides() if is_pvp else [],
     }
 
 

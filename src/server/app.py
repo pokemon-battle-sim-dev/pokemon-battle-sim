@@ -22,7 +22,7 @@ from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
-from src.server import account_db
+from src.server import account_db, pvp_db
 from src.server.account_db import AccountError, init_db
 from src.server.observability import (
     REQUEST_ID_HEADER,
@@ -34,6 +34,7 @@ from src.server.observability import (
 from src.server.routes.accounts import router as accounts_router
 from src.server.routes.battles import router as battles_router
 from src.server.routes.pokedex import router as pokedex_router
+from src.server.routes.pvp import router as pvp_router
 from src.server.schemas import HealthResponse
 from src.server.session_manager import BattleSessionManager
 
@@ -61,7 +62,8 @@ def create_app(manager: BattleSessionManager | None = None) -> FastAPI:
             "`BattleSession`. The React frontend consumes these responses and the "
             "battle event stream only for presentation — it never recomputes battle "
             "outcomes.\n\n"
-            "**Sessions are in-memory** and are lost on restart (no persistence).\n\n"
+            "**AI battle sessions are in-memory** and are lost on restart. **PvP battles "
+            "and invite-code lobbies are persisted in SQLite** and restored lazily.\n\n"
             "Interactive docs: [`/docs`](/docs) (Swagger UI) · "
             "[`/redoc`](/redoc) (ReDoc). The machine-readable contract is "
             "[`/openapi.json`](/openapi.json)."
@@ -74,6 +76,7 @@ def create_app(manager: BattleSessionManager | None = None) -> FastAPI:
             {"name": "team-building", "description": "Build battle-ready Pokémon and preview stats."},
             {"name": "battle-planning", "description": "Move and ability recommendations."},
             {"name": "account", "description": "Trainer accounts, auth and cross-device saved data."},
+            {"name": "pvp", "description": "Invite-code PvP lobbies and two-human battles."},
         ],
     )
     app.state.manager = manager if manager is not None else BattleSessionManager()
@@ -162,9 +165,11 @@ def create_app(manager: BattleSessionManager | None = None) -> FastAPI:
     app.include_router(battles_router, prefix="/api/v1")
     app.include_router(pokedex_router, prefix="/api/v1")
     app.include_router(accounts_router, prefix="/api/v1")
+    app.include_router(pvp_router, prefix="/api/v1")
 
-    # Ensure the accounts SQLite schema exists (idempotent; honours ACCOUNT_DB_PATH).
+    # Ensure the SQLite schemas exist (idempotent; honours ACCOUNT_DB_PATH / PVP_DB_PATH).
     init_db()
+    pvp_db.init_db()
     return app
 
 
