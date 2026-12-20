@@ -14,7 +14,8 @@
 
 import { ALL_TYPES } from "./format";
 import { analyzeTeam, rateTeam, type Grade } from "./typeCoverage";
-import type { BuiltPokemon, MoveProfile, PokedexCatalog, TeamEntryInput } from "../types";
+import { offlineBuildRandomPokemon, offlineBuildStandardPokemon } from "./offlineBuilder";
+import type { BuiltPokemon, PokedexCatalog, PokemonProfile, TeamEntryInput } from "../types";
 
 type Chart = Record<string, Record<string, number>>;
 
@@ -86,9 +87,11 @@ export function ratePokemon(pokemon: BuiltPokemon, chart: Chart): IndividualRati
   const stats = pokemon.stats ?? {};
   const actualTotal = STAT_KEYS.reduce((sum, k) => sum + Number(stats[k] ?? 80), 0);
 
-  // Base expectation around neutral Gen-1 Lv.50 stat totals (~660 average, ~450 low, ~880 elite).
-  const statNorm = (actualTotal - 420) / 480;
-  const statScore = Math.max(15, Math.min(62, 22 + statNorm * 38));
+  // Calibrated so weak early-stage (~195 BST) land around 35-48 (D/C),
+  // balanced mid-tier (~350-430) around 62-75 (B/A), strong competitive
+  // (~490-550) around 80-92 (A/S), and elite +10% IVs reach 94-100 (S).
+  const statNorm = (actualTotal - 410) / 430;
+  const statScore = Math.max(18, Math.min(68, 28 + statNorm * 40));
 
   // Explicit IV/spread delta bonus vs neutral level-50 baseline from `base_stats`.
   let ivBonus = 0;
@@ -151,9 +154,9 @@ export function ratePokemon(pokemon: BuiltPokemon, chart: Chart): IndividualRati
     else if (mult >= 4) typeBalance -= 2.4;
     else if (mult > 1) typeBalance -= 1.0;
   }
-  const typeScore = Math.max(-6, Math.min(10, typeBalance));
+  const typeScore = Math.max(-5, Math.min(12, typeBalance + 2));
 
-  const raw = statScore + ivBonus + moveScore + typeScore + 8;
+  const raw = statScore + ivBonus + moveScore + typeScore + 12;
   const score = Math.round(Math.max(10, Math.min(100, raw)));
 
   return {
@@ -209,10 +212,10 @@ export function rateSquadWithDistribution(
   }
 
   // Consistency term: balanced depth is slightly more resilient than 1 carry + weak bench.
-  // High spread applies a modest penalty relative to a tight balanced squad with the same mean.
-  const consistencyBonus = Math.max(20, Math.min(100, 88 - stdDev * 2.2));
+  // Recalibrated so a strong balanced squad can readily reach 86-96 (A / Excellent).
+  const consistencyBonus = Math.max(30, Math.min(100, 96 - stdDev * 1.9));
   const overallRaw =
-    coverageScore * 0.42 + meanIndividual * 0.43 + consistencyBonus * 0.15;
+    coverageScore * 0.40 + meanIndividual * 0.45 + consistencyBonus * 0.15;
   const overallScore = Math.round(Math.max(5, Math.min(100, overallRaw)));
 
   return {
@@ -228,6 +231,68 @@ export function rateSquadWithDistribution(
   };
 }
 
+export interface StandardRecommendation {
+  name: string;
+  id: number;
+  types: string[];
+  /** Standard (unrandomized neutral IV) individual score. */
+  standardScore: number;
+  /** Team overall score delta when adding the standard (unrandomized) build. */
+  gain: number;
+  /** Shared weakness types this species resists or is immune to. */
+  patches: string[];
+}
+
+/**
+ * Always return up to `limit` recommended Pokémon scored with their STANDARD
+ * (unrandomized, neutral-IV) stats. Clicking a recommendation adds a freshly
+ * randomized copy whose individual & team scores are then recomputed.
+ */
+export function recommendStandardAdditions(
+  team: { pokemon: BuiltPokemon }[],
+  chart: Chart,
+  pokemonIndex: Record<string, PokemonProfile>,
+  catalogLike?: PokedexCatalog,
+  limit = 5
+): StandardRecommendation[] {
+  const alreadyPresent = new Set(team.map((e) => e.pokemon.name));
+  const current = rateSquadWithDistribution(team, chart);
+  const weakTypes = Object.keys(analyzeTeam(team, chart).weaknesses);
+  const catalog: PokedexCatalog = catalogLike ?? {
+    names: Object.keys(pokemonIndex),
+    pokemon: pokemonIndex,
+    moves: {},
+    type_chart: chart,
+    missing_pokemon: [],
+    missing_moves: [],
+  };
+
+  const ranked: StandardRecommendation[] = [];
+  for (const [name, profile] of Object.entries(pokemonIndex)) {
+    if (alreadyPresent.has(name)) continue;
+    const types = profile.types ?? [];
+    if (types.length === 0) continue;
+
+    const stdMon = offlineBuildStandardPokemon(catalog, name);
+    const stdScore = ratePokemon(stdMon, chart).score;
+    const nextRating = rateSquadWithDistribution([...team, { pokemon: stdMon }], chart);
+    const gain = nextRating.overallScore - current.overallScore;
+    const patches = weakTypes.filter(
+      (w) => types.reduce((acc, dt) => acc * (chart[w]?.[dt] ?? 1), 1) < 1
+    );
+    ranked.push({ name, id: profile.id, types, standardScore: stdScore, gain, patches });
+  }
+
+  ranked.sort(
+    (a, b) =>
+      b.gain - a.gain ||
+      b.patches.length - a.patches.length ||
+      b.standardScore - a.standardScore ||
+      a.id - b.id
+  );
+  return ranked.slice(0, limit);
+}
+
 function buildPokemonWithIvRange(
   species: string,
   catalog: PokedexCatalog,
@@ -236,74 +301,11 @@ function buildPokemonWithIvRange(
   rng: () => number,
   preferStrongMoves: boolean
 ): BuiltPokemon {
-  const profile = catalog.pokemon[species];
-  const base = profile?.stats ?? {
-    hp: 80,
-    attack: 80,
-    defense: 80,
-    "special-attack": 80,
-    "special-defense": 80,
-    speed: 80,
-  };
-  const roll = () => ivMin + rng() * (ivMax - ivMin);
-  const stats = {
-    hp: Math.max(1, Math.floor(expectedStatAtLevel(base.hp ?? 80, 50, true) * roll())),
-    attack: Math.max(1, Math.floor(expectedStatAtLevel(base.attack ?? 80, 50, false) * roll())),
-    defense: Math.max(1, Math.floor(expectedStatAtLevel(base.defense ?? 80, 50, false) * roll())),
-    sp_attack: Math.max(
-      1,
-      Math.floor(expectedStatAtLevel(base["special-attack"] ?? 80, 50, false) * roll())
-    ),
-    sp_defense: Math.max(
-      1,
-      Math.floor(expectedStatAtLevel(base["special-defense"] ?? 80, 50, false) * roll())
-    ),
-    speed: Math.max(1, Math.floor(expectedStatAtLevel(base.speed ?? 80, 50, false) * roll())),
-  };
-
-  const types = new Set(profile?.types ?? []);
-  const pool = (profile?.move_names ?? [])
-    .map((n) => catalog.moves[n])
-    .filter((m): m is MoveProfile => Boolean(m));
-  const sorted = [...pool].sort((a, b) => {
-    const scoreOf = (m: MoveProfile) => {
-      if (m.damage_class === "status") return preferStrongMoves ? 25 : 40;
-      const stab = types.has(m.move_type) ? 1.35 : 1.0;
-      return (m.power ?? 0) * stab * ((m.accuracy ?? 100) / 100);
-    };
-    return preferStrongMoves ? scoreOf(b) - scoreOf(a) : scoreOf(a) - scoreOf(b);
+  return offlineBuildRandomPokemon(catalog, species, rng, {
+    ivMin,
+    ivMax,
+    preferStrongMoves,
   });
-
-  const picked: MoveProfile[] = [];
-  const used = new Set<string>();
-  const source = sorted.slice(0, preferStrongMoves ? 8 : Math.min(10, sorted.length));
-  while (picked.length < 4 && source.length > picked.length) {
-    const cand = preferStrongMoves
-      ? source[picked.length]
-      : source[Math.floor(rng() * source.length)];
-    if (!cand || used.has(cand.name)) break;
-    used.add(cand.name);
-    picked.push({ ...cand, current_pp: cand.pp ?? 15 });
-  }
-  const abilities = profile?.abilities ?? ["none"];
-  const ability = abilities[Math.floor(rng() * abilities.length)] ?? "none";
-
-  return {
-    name: species,
-    level: 50,
-    types: profile?.types ? [...profile.types] : ["normal"],
-    ability,
-    stats,
-    max_hp: stats.hp,
-    current_hp: stats.hp,
-    moves: picked,
-    nickname: null,
-    nature: "neutral",
-    base_stats: { ...base },
-    weight: profile?.weight ?? 60,
-    sprite_url: null,
-    status: null,
-  };
 }
 
 function bstOf(species: string, catalog: PokedexCatalog): number {

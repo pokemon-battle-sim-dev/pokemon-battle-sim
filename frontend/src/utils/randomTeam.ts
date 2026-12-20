@@ -5,7 +5,8 @@
 // the highest team score gain (breaking exact ties randomly via `rng`).
 
 import { analyzeTeam, rateTeam } from "./typeCoverage";
-import type { BuiltPokemon, MoveProfile, PokedexCatalog, TeamEntryInput } from "../types";
+import { offlineBuildRandomPokemon } from "./offlineBuilder";
+import type { BuiltPokemon, PokedexCatalog, TeamEntryInput } from "../types";
 
 export const MAX_TEAM_SIZE = 6;
 
@@ -30,61 +31,7 @@ export interface BuildRandomResult {
 }
 
 function buildLocalPokemon(species: string, catalog: PokedexCatalog, rng: () => number): BuiltPokemon {
-  const profile = catalog.pokemon[species];
-  const baseStats = profile?.stats ?? {
-    hp: 80, attack: 80, defense: 80, "special-attack": 80, "special-defense": 80, speed: 80,
-  };
-  const scale = (base: number, isHp: boolean) => {
-    const jitter = 0.9 + rng() * 0.2;
-    return isHp
-      ? Math.max(80, Math.floor((base * 2 + 110) * 0.5 * jitter + 45))
-      : Math.max(40, Math.floor((base * 2 + 5) * 0.5 * jitter + 25));
-  };
-  const stats = {
-    hp: scale(baseStats.hp ?? 80, true),
-    attack: scale(baseStats.attack ?? 80, false),
-    defense: scale(baseStats.defense ?? 80, false),
-    sp_attack: scale(baseStats["special-attack"] ?? 80, false),
-    sp_defense: scale(baseStats["special-defense"] ?? 80, false),
-    speed: scale(baseStats.speed ?? 80, false),
-  };
-  const movePool = (profile?.move_names ?? [])
-    .map((n) => catalog.moves[n])
-    .filter((m): m is NonNullable<typeof m> => Boolean(m));
-  const damaging = movePool
-    .filter((m) => m.damage_class !== "status" && (m.power ?? 0) > 0)
-    .sort((a, b) => (b.power ?? 0) - (a.power ?? 0));
-  const picked: MoveProfile[] = [];
-  const usedMoves = new Set<string>();
-  const source = damaging.length >= 4 ? damaging.slice(0, 12) : movePool;
-  while (picked.length < 4 && source.length > picked.length) {
-    const cand = source[Math.floor(rng() * source.length)];
-    if (!cand || usedMoves.has(cand.name)) continue;
-    usedMoves.add(cand.name);
-    picked.push({
-      ...cand,
-      current_pp: cand.pp ?? 15,
-    });
-  }
-  const abilities = profile?.abilities ?? ["none"];
-  const ability = abilities[Math.floor(rng() * abilities.length)] ?? "none";
-
-  return {
-    name: species,
-    level: 50,
-    types: profile?.types ? [...profile.types] : ["normal"],
-    ability,
-    stats,
-    max_hp: stats.hp,
-    current_hp: stats.hp,
-    moves: picked,
-    nickname: null,
-    nature: "neutral",
-    base_stats: { ...stats },
-    weight: 60,
-    sprite_url: null,
-    status: null,
-  };
+  return offlineBuildRandomPokemon(catalog, species, rng);
 }
 
 /**

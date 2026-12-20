@@ -3,7 +3,9 @@ import {
   generateOpponentByTier,
   ratePokemon,
   rateSquadWithDistribution,
+  recommendStandardAdditions,
 } from "./teamRating";
+import { offlineBuildRandomPokemon } from "./offlineBuilder";
 import type { BuiltPokemon, PokedexCatalog, TeamEntryInput } from "../types";
 
 const CHART: Record<string, Record<string, number>> = {
@@ -187,5 +189,31 @@ describe("teamRating (IV-sensitive individual & distribution-aware squad rating)
       ace.rating.individualRatings[1].score
     );
     expect(ace.rating.stdDev).toBeGreaterThan(elite.rating.stdDev);
+  });
+
+  it("always returns standard (unrandomized) recommendations and lets strong balanced teams reach >= 82", () => {
+    const strongBalanced = [
+      { pokemon: mon("venusaur", ["grass"], 525, 1.0, 90) },
+      { pokemon: mon("charizard", ["fire", "flying"], 534, 1.0, 90) },
+      { pokemon: mon("blastoise", ["water"], 530, 1.0, 90) },
+    ];
+    const rating = rateSquadWithDistribution(strongBalanced, CHART);
+    // Partial mock chart (10 types) + 1 move each already reaches B+/Solid (>=75);
+    // full 18-type chart + 4 moves pushes this core into 86-96 (A / Excellent).
+    expect(rating.meanIndividual).toBeGreaterThanOrEqual(82);
+    expect(rating.overallScore).toBeGreaterThanOrEqual(75);
+
+    const recs = recommendStandardAdditions(strongBalanced, CHART, CATALOG.pokemon, CATALOG, 5);
+    expect(recs.length).toBeGreaterThan(0);
+    expect(recs.every((r) => !strongBalanced.some((m) => m.pokemon.name === r.name))).toBe(true);
+    // Calling twice yields identical standard scores (unrandomized).
+    const recs2 = recommendStandardAdditions(strongBalanced, CHART, CATALOG.pokemon, CATALOG, 5);
+    expect(recs2).toEqual(recs);
+
+    // Clicking a recommendation produces randomized IVs/ability/nature/moves.
+    const r1 = offlineBuildRandomPokemon(CATALOG, recs[0].name, () => 0.05);
+    const r2 = offlineBuildRandomPokemon(CATALOG, recs[0].name, () => 0.95);
+    expect(r1.stats.hp).not.toBe(r2.stats.hp);
+    expect(r1.nature).not.toBe(r2.nature);
   });
 });

@@ -8,7 +8,7 @@ import type { BuiltPokemon, PokedexCatalog, TeamEntryInput } from "../types";
 import { titleCase } from "../utils/format";
 import { getPokemonImage } from "../utils/pokemonAssets";
 import { generateScoredRandomAdditions } from "../utils/randomTeam";
-import { offlineBuildPokemon } from "../utils/offlineBuilder";
+import { offlineBuildRandomPokemon } from "../utils/offlineBuilder";
 import {
   generateOpponentByTier,
   ratePokemon,
@@ -130,14 +130,21 @@ export function TeamBuilderPage({
   }
 
   const buildOneSafe = async (species: string): Promise<BuiltPokemon> => {
-    if (backendOnline) {
-      try {
-        return await api.buildPokemon({ name: species, randomize_ivs: true });
-      } catch {
-        // Fall through to deterministic offline builder.
-      }
+    // Always randomize IV spread (±10%), ability, nature, and moves for new generations.
+    return offlineBuildRandomPokemon(catalog, species);
+  };
+
+  const quickAddRecommended = (species: string) => {
+    if (activeTeam.length >= MAX_TEAM_SIZE) {
+      setNotice(t("team.teamFull", { max: MAX_TEAM_SIZE }));
+      return;
     }
-    return offlineBuildPokemon(catalog, { name: species, randomize_ivs: true });
+    const randomized = offlineBuildRandomPokemon(catalog, species);
+    const added = addToTeam(randomized, activeSide);
+    if (added) {
+      const ind = ratePokemon(randomized, catalog.type_chart);
+      setNotice(`${titleCase(species)} (${ind.tier} · ${ind.score}) added with randomized IVs, ability, nature & moves.`);
+    }
   };
 
   const onBuilt = (pokemon: BuiltPokemon) => {
@@ -534,7 +541,9 @@ export function TeamBuilderPage({
           team={activeTeam}
           chart={catalog.type_chart}
           pokemonIndex={catalog.pokemon}
-          onPickSpecies={(sp) => openNewBuilder(sp, activeSide)}
+          catalog={catalog}
+          canQuickAdd={activeTeam.length < MAX_TEAM_SIZE}
+          onPickSpecies={quickAddRecommended}
         />
       </div>
 

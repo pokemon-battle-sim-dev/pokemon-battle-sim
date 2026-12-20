@@ -1,10 +1,10 @@
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
-import type { BuiltPokemon, PokemonProfile } from "../../types";
+import type { BuiltPokemon, PokedexCatalog, PokemonProfile } from "../../types";
 import { ALL_TYPES, titleCase, typeName } from "../../utils/format";
 import { getPokemonImage } from "../../utils/pokemonAssets";
 import { computeTeamCoverage, type Grade } from "../../utils/typeCoverage";
-import { rateSquadWithDistribution } from "../../utils/teamRating";
+import { rateSquadWithDistribution, recommendStandardAdditions } from "../../utils/teamRating";
 import { TypeIcon } from "../TypeIcon";
 import { SparklesIcon } from "../Icons";
 
@@ -65,11 +65,15 @@ export function TeamCoveragePanel({
   team,
   chart,
   pokemonIndex,
+  catalog,
+  canQuickAdd = true,
   onPickSpecies,
 }: {
   team: { pokemon: BuiltPokemon }[];
   chart: Chart;
   pokemonIndex?: Record<string, PokemonProfile>;
+  catalog?: PokedexCatalog;
+  canQuickAdd?: boolean;
   onPickSpecies?: (name: string) => void;
 }) {
   const { t } = useTranslation();
@@ -81,6 +85,10 @@ export function TeamCoveragePanel({
     () => rateSquadWithDistribution(team, chart),
     [team, chart]
   );
+  const standardRecs = useMemo(() => {
+    if (!pokemonIndex) return [];
+    return recommendStandardAdditions(team, chart, pokemonIndex, catalog, 5);
+  }, [team, chart, pokemonIndex, catalog]);
 
   if (team.length === 0) {
     return (
@@ -244,21 +252,24 @@ export function TeamCoveragePanel({
         </div>
       )}
 
-      {coverage.suggestions.length > 0 && (
+      {standardRecs.length > 0 && (
         <div className="analysis-block">
           <h3>{t("coverage.recommendTitle")}</h3>
           <div className="chip-list">
-            {coverage.suggestions.map((s) => (
+            {standardRecs.map((s) => (
               <button
                 key={s.name}
                 type="button"
                 className="recommend-card"
+                disabled={!canQuickAdd}
                 onClick={() => onPickSpecies?.(s.name)}
-                title={t("coverage.recommendPatches", { types: s.patches.map(typeName).join("/") || "—" })}
+                title={`Std score ${s.standardScore} · ${t("coverage.recommendPatches", { types: s.patches.map(typeName).join("/") || "—" })}`}
               >
                 <img src={getPokemonImage(s.name, "thumb")} alt={s.name} />
                 <span className="recommend-name">{titleCase(s.name)}</span>
-                <span className="recommend-gain">{t("coverage.recommendGain", { gain: s.gain })}</span>
+                <span className="recommend-gain">
+                  Std {s.standardScore} · {s.gain >= 0 ? `+${s.gain}` : s.gain}
+                </span>
               </button>
             ))}
           </div>

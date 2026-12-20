@@ -134,6 +134,119 @@ export function offlineRecommendMoves(
   };
 }
 
+export const PRESET_NATURES = [
+  "neutral",
+  "offense (+Atk, -Def)",
+  "defense (+Def, -SpA)",
+  "speed (+Spe, -SpD)",
+  "special (+SpA, -Atk)",
+] as const;
+
+export function offlineBuildStandardPokemon(
+  catalog: PokedexCatalog,
+  name: string,
+  level = 50
+): BuiltPokemon {
+  const profile = catalog.pokemon[name];
+  const preview = offlineStatsPreview(catalog, {
+    name,
+    nature: "neutral",
+    randomize_ivs: false,
+    seed: 1,
+    level,
+  });
+  const recommended = offlineRecommendMoves(catalog, name, "均衡型", 4).moves.map((m) => ({
+    ...m,
+    current_pp: m.pp ?? 15,
+  }));
+  return {
+    name,
+    level,
+    types: profile?.types ? [...profile.types] : ["normal"],
+    ability: profile?.abilities?.[0] ?? "none",
+    stats: { ...preview.stats },
+    max_hp: preview.stats.hp,
+    current_hp: preview.stats.hp,
+    moves: recommended,
+    nickname: null,
+    nature: "neutral",
+    base_stats: profile?.stats ? { ...profile.stats } : { ...preview.stats },
+    weight: profile?.weight ?? 60,
+    sprite_url: null,
+    status: null,
+  };
+}
+
+export function offlineBuildRandomPokemon(
+  catalog: PokedexCatalog,
+  name: string,
+  rng: () => number = Math.random,
+  opts: { ivMin?: number; ivMax?: number; preferStrongMoves?: boolean; level?: number } = {}
+): BuiltPokemon {
+  const profile = catalog.pokemon[name];
+  const level = opts.level ?? 50;
+  const ivMin = opts.ivMin ?? 0.9;
+  const ivMax = opts.ivMax ?? 1.1;
+  const nature = PRESET_NATURES[Math.min(PRESET_NATURES.length - 1, Math.floor(rng() * PRESET_NATURES.length))];
+  const base = profile?.stats ?? {
+    hp: 80, attack: 80, defense: 80, "special-attack": 80, "special-defense": 80, speed: 80,
+  };
+  const pair = NATURE_PAIRS[nature];
+  const stats: Record<string, number> = {};
+  for (const [rawKey, outKey] of Object.entries(KEY_MAP)) {
+    const b = Number(base[rawKey] ?? 80);
+    const ivFactor = ivMin + rng() * (ivMax - ivMin);
+    let val =
+      rawKey === "hp"
+        ? Math.floor(((2 * b + 31) * level) / 100) + level + 10
+        : Math.floor(((2 * b + 31) * level) / 100) + 5;
+    if (pair && pair[0] === rawKey) val = Math.floor(val * 1.1);
+    if (pair && pair[1] === rawKey) val = Math.floor(val * 0.9);
+    stats[outKey] = Math.max(1, Math.floor(val * ivFactor));
+  }
+
+  const abilities = profile?.abilities ?? ["none"];
+  const ability = abilities[Math.min(abilities.length - 1, Math.floor(rng() * abilities.length))] ?? "none";
+
+  const pool = (profile?.move_names ?? [])
+    .map((n) => catalog.moves[n])
+    .filter((m): m is MoveProfile => Boolean(m));
+  let moveSource = pool;
+  if (opts.preferStrongMoves !== undefined) {
+    const sorted = [...pool].sort((a, b) => {
+      const pA = a.damage_class === "status" ? 30 : (a.power ?? 0);
+      const pB = b.damage_class === "status" ? 30 : (b.power ?? 0);
+      return opts.preferStrongMoves ? pB - pA : pA - pB;
+    });
+    moveSource = sorted.slice(0, Math.max(4, Math.min(12, sorted.length)));
+  }
+  const poolCopy = [...moveSource];
+  const targetMoves = Math.min(4, poolCopy.length);
+  const picked: MoveProfile[] = [];
+  for (let i = 0; i < targetMoves; i += 1) {
+    const pickIdx = Math.min(poolCopy.length - 1, Math.max(0, Math.floor(rng() * poolCopy.length)));
+    const [cand] = poolCopy.splice(pickIdx, 1);
+    if (cand) picked.push({ ...cand, current_pp: cand.pp ?? 15 });
+  }
+
+  return {
+    name,
+    level,
+    types: profile?.types ? [...profile.types] : ["normal"],
+    ability,
+    stats,
+    max_hp: stats.hp,
+    current_hp: stats.hp,
+    moves: picked,
+    nickname: null,
+    nature,
+    base_stats: profile?.stats ? { ...profile.stats } : { ...stats },
+    weight: profile?.weight ?? 60,
+    sprite_url: null,
+    status: null,
+  };
+}
+
 export function offlineBuildPokemon(
   catalog: PokedexCatalog,
   body: {
@@ -145,17 +258,31 @@ export function offlineBuildPokemon(
     moves?: string[];
     randomize_ivs?: boolean;
     stats_override?: Record<string, number>;
-  }
+  },
+  rng: () => number = Math.random
 ): BuiltPokemon {
+  // When called for a fresh generation with no explicit overrides, randomize
+  // IV spread (±10%), ability, nature, AND moves.
+  if (
+    !body.nature &&
+    !body.ability &&
+    (!body.moves || body.moves.length === 0) &&
+    !body.stats_override &&
+    body.randomize_ivs !== false
+  ) {
+    return offlineBuildRandomPokemon(catalog, body.name, rng, { level: body.level ?? 50 });
+  }
+
   const profile = catalog.pokemon[body.name];
   const level = body.level ?? 50;
-  const nature = body.nature ?? "neutral";
+  const nature =
+    body.nature ?? PRESET_NATURES[Math.min(PRESET_NATURES.length - 1, Math.floor(rng() * PRESET_NATURES.length))];
   const preview = offlineStatsPreview(catalog, {
     name: body.name,
     nature,
     randomize_ivs: Boolean(body.randomize_ivs),
     custom_stats: body.stats_override ?? null,
-    seed: Math.floor(Math.random() * 1e9),
+    seed: Math.floor(rng() * 1e9),
     level,
   });
   const stats = { ...preview.stats };
@@ -168,23 +295,35 @@ export function offlineBuildPokemon(
     }
   }
 
-  const chosenNames = body.moves?.length
-    ? body.moves
-    : offlineRecommendMoves(catalog, body.name, "均衡型", 4).moves.map((m) => m.name);
-  const moves: MoveProfile[] = chosenNames
+  const pool = (profile?.move_names ?? [])
     .map((n) => catalog.moves[n])
-    .filter((m): m is MoveProfile => Boolean(m))
-    .slice(0, 4)
-    .map((m) => ({
-      ...m,
-      current_pp: m.pp ?? 15,
-    }));
+    .filter((m): m is MoveProfile => Boolean(m));
+  let moves: MoveProfile[] = [];
+  if (body.moves?.length) {
+    moves = body.moves
+      .map((n) => catalog.moves[n])
+      .filter((m): m is MoveProfile => Boolean(m))
+      .slice(0, 4)
+      .map((m) => ({ ...m, current_pp: m.pp ?? 15 }));
+  } else {
+    const poolCopy = [...pool];
+    const target = Math.min(4, poolCopy.length);
+    for (let i = 0; i < target; i += 1) {
+      const pickIdx = Math.min(poolCopy.length - 1, Math.max(0, Math.floor(rng() * poolCopy.length)));
+      const [cand] = poolCopy.splice(pickIdx, 1);
+      if (cand) moves.push({ ...cand, current_pp: cand.pp ?? 15 });
+    }
+  }
+
+  const abilities = profile?.abilities ?? ["none"];
+  const pickedAbility =
+    body.ability || abilities[Math.min(abilities.length - 1, Math.floor(rng() * abilities.length))] || "none";
 
   return {
     name: body.name,
     level,
     types: profile?.types ? [...profile.types] : ["normal"],
-    ability: body.ability || profile?.abilities?.[0] || "none",
+    ability: pickedAbility,
     stats,
     max_hp: stats.hp,
     current_hp: stats.hp,
