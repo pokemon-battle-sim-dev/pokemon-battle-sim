@@ -1,7 +1,8 @@
-import { Fragment, useMemo, useState } from "react";
+import { Fragment, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { TYPE_CHART, type TypeName } from "../battle/engine/typeChart";
 import { typeColor } from "../utils/typeColors";
+import { markTypeChartSeen } from "../utils/journeys";
 import type { CSSProperties } from "react";
 
 // Canonical order (National Pokédex order of the 18 types).
@@ -59,6 +60,10 @@ function withAlpha(hex: string, alpha: number): string {
 export function TypeChartPage({ onBack }: { onBack: () => void }) {
   const { t } = useTranslation();
   const [selected, setSelected] = useState<TypeName | null>(null);
+
+  useEffect(() => {
+    markTypeChartSeen();
+  }, []);
 
   const gridStyle = useMemo(
     () => ({ "--cols": TYPES.length }) as CSSProperties,

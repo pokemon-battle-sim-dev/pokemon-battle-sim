@@ -9,6 +9,7 @@ import { useBattleAnimations } from "../hooks/useBattleAnimations";
 import { useAccount } from "../store/account";
 import { mergeActive } from "../utils/presentation";
 import { BattleArenaShell } from "../components/battle/BattleArenaShell";
+import { markBattlePlayed } from "../utils/journeys";
 
 export function BattlePage({
   battleId,
@@ -40,6 +41,10 @@ export function BattlePage({
   const arenaRef = useRef<HTMLElement>(null);
   const { recordBattle } = useAccount();
   const recordedBattleIds = useRef<Set<string>>(new Set());
+
+  useEffect(() => {
+    markBattlePlayed();
+  }, []);
 
   useEffect(() => {
     if (!state || !state.winner || playing) return;

@@ -26,6 +26,7 @@ import { useBattleAnimations } from "../hooks/useBattleAnimations";
 import { initialPresentation, mergeActive } from "../utils/presentation";
 import { titleCase } from "../utils/format";
 import { BattleArenaShell } from "../components/battle/BattleArenaShell";
+import { markBattlePlayed } from "../utils/journeys";
 
 interface LocalMoveSpec {
   name: string;
@@ -273,6 +274,11 @@ export function LocalBattlePage({
   const { team, opponentTeam: customOpponentTeam, aiDifficulty } = useTeamBuilder();
   const { recordBattle } = useAccount();
   const recordedBattleIds = useRef<Set<string>>(new Set());
+
+  useEffect(() => {
+    markBattlePlayed();
+  }, []);
+
   const engine = useMemo(() => createBattleEngine(1234, aiDifficulty), []); // eslint-disable-line react-hooks/exhaustive-deps
   const store = useMemo(() => createLocalStore(), []);
 
