@@ -623,6 +623,33 @@ const en = {
     savedMonMsg: "Saved {{name}} to your account.",
     loadedMonMsg: "Added {{name}} to squad.",
   },
+  onboarding: {
+    title: "Welcome, Trainer",
+    welcomeTitle: "Welcome to the Battle Simulator",
+    welcomeBody: "Build a team, master type matchups, and take on AI or friends. I'm Ditto — your guide.",
+    welcomeCta: "Let's go",
+    next: "Continue",
+    interestTitle: "What brings you here?",
+    interestBody: "Pick the path that fits you. You can change it anytime.",
+    interest: {
+      competitive: "Competitive",
+      competitiveDesc: "Ranked battles & strategy",
+      collector: "Collector",
+      collectorDesc: "Catch & complete the Dex",
+      casual: "Casual",
+      casualDesc: "Quick, relaxed battles",
+    },
+    starterTitle: "Choose your starter",
+    starterBody: "Every journey begins with a partner.",
+    starter: {
+      bulbasaur: "Bulbasaur",
+      charmander: "Charmander",
+      squirtle: "Squirtle",
+    },
+    doneTitle: "You're ready!",
+    doneBody: "Your profile is set. Jump in and build your first team.",
+    doneCta: "Start building",
+  },
 };
 
 export default en;

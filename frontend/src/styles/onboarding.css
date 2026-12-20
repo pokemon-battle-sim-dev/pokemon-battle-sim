@@ -1,0 +1,250 @@
+/* ============================================================
+   ONBOARDING — first-run "Journey" modal.
+   A glass scrim over the app; the Ditto mascot walks the trainer
+   through welcome → interest → starter → done. Token-driven, no
+   raw hex (type colours arrive via the --ob-type custom prop).
+   ============================================================ */
+
+.ob-scrim {
+    position: fixed;
+    inset: 0;
+    z-index: var(--z-modal);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: var(--space-4);
+    background: rgba(7, 4, 14, 0.72);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    opacity: 0;
+    transition: opacity var(--duration-slow) var(--ease-out);
+}
+
+.ob-scrim.ob-in {
+    opacity: 1;
+}
+
+.ob-panel {
+    width: min(100%, 30rem);
+    max-height: min(86vh, 40rem);
+    overflow-y: auto;
+    padding: var(--space-8) var(--space-6) var(--space-6);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-xl);
+    background: linear-gradient(150deg, var(--color-surface-raised), var(--color-surface));
+    box-shadow: var(--elevation-4);
+    transform: translateY(var(--space-4)) scale(0.98);
+    transition: transform var(--duration-entrance) var(--ease-out);
+}
+
+.ob-scrim.ob-in .ob-panel {
+    transform: translateY(0) scale(1);
+}
+
+/* Progress dots */
+.ob-progress {
+    display: flex;
+    gap: var(--space-2);
+    justify-content: center;
+    margin-bottom: var(--space-6);
+}
+
+.ob-dot {
+    width: 0.5rem;
+    height: 0.5rem;
+    border-radius: var(--radius-full);
+    background: var(--color-surface-active);
+    transition: all var(--duration-slow) var(--ease-out);
+}
+
+.ob-dot-on {
+    background: var(--color-primary);
+}
+
+.ob-dot-now {
+    transform: scale(1.5);
+    background: var(--color-accent);
+    box-shadow: 0 0 0 4px var(--color-accent-soft);
+}
+
+/* Step body */
+.ob-step {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--space-4);
+    text-align: center;
+    animation: ob-step-in var(--duration-entrance) var(--ease-out);
+}
+
+@keyframes ob-step-in {
+    from { opacity: 0; transform: translateY(var(--space-2)); }
+    to   { opacity: 1; transform: translateY(0); }
+}
+
+.ob-step h2 {
+    margin: 0;
+    font-size: var(--text-xl);
+    font-weight: var(--weight-semibold);
+    letter-spacing: var(--tracking-heading);
+    color: var(--color-fg);
+}
+
+.ob-step > p,
+.ob-sub {
+    margin: 0;
+    max-width: 22rem;
+    font-size: var(--text-base);
+    line-height: var(--leading-normal);
+    color: var(--color-muted);
+}
+
+/* Selectable cards */
+.ob-grid {
+    display: grid;
+    width: 100%;
+    gap: var(--space-3);
+}
+
+.ob-grid-3 {
+    grid-template-columns: repeat(3, 1fr);
+}
+
+.ob-card {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--space-2);
+    padding: var(--space-4) var(--space-2);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-lg);
+    background: var(--color-surface);
+    color: var(--color-fg);
+    cursor: pointer;
+    transition:
+        transform var(--duration-fast) var(--ease-out),
+        border-color var(--duration-fast) var(--ease-out),
+        background var(--duration-fast) var(--ease-out);
+}
+
+.ob-card:hover {
+    transform: translateY(-2px);
+    border-color: var(--color-border-strong);
+    background: var(--color-surface-hover);
+}
+
+.ob-card:active {
+    transform: scale(var(--press-scale));
+}
+
+.ob-card-on,
+.ob-card-on:hover {
+    border-color: var(--color-primary);
+    background: var(--color-primary-soft);
+    box-shadow: 0 0 0 3px var(--color-primary-soft);
+}
+
+.ob-card-icon {
+    font-size: var(--text-2xl);
+    line-height: 1;
+}
+
+.ob-card b {
+    font-size: var(--text-sm);
+    font-weight: var(--weight-semibold);
+    color: var(--color-fg);
+}
+
+.ob-card small {
+    font-size: var(--text-2xs);
+    line-height: var(--leading-snug);
+    color: var(--color-muted);
+}
+
+/* Starter cards — sprite + type-coloured ring */
+.ob-starter {
+    position: relative;
+    padding-top: var(--space-5);
+}
+
+.ob-starter img {
+    width: 3.5rem;
+    height: 3.5rem;
+    object-fit: contain;
+    image-rendering: pixelated;
+    filter: drop-shadow(0 6px 10px rgba(0, 0, 0, 0.4));
+    transition: transform var(--duration-slow) var(--ease-bounce);
+}
+
+.ob-starter:hover img {
+    transform: translateY(-3px) scale(1.06);
+}
+
+.ob-card-on.ob-starter {
+    border-color: var(--ob-type, var(--color-primary));
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--ob-type, var(--color-primary)) 24%, transparent);
+}
+
+/* CTA */
+.ob-cta {
+    width: 100%;
+    margin-top: var(--space-2);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--space-2);
+}
+
+/* Done summary chips */
+.ob-summary {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    justify-content: center;
+}
+
+.ob-summary span {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1_5);
+    padding: var(--space-1_5) var(--space-3);
+    border-radius: var(--radius-full);
+    background: var(--color-surface-hover);
+    border: 1px solid var(--color-border);
+    font-size: var(--text-sm);
+    color: var(--color-fg-secondary);
+}
+
+.ob-summary svg {
+    color: var(--color-success);
+}
+
+@media (max-width: 480px) {
+    .ob-grid-3 {
+        grid-template-columns: 1fr;
+    }
+
+    .ob-starter {
+        flex-direction: row;
+        justify-content: flex-start;
+        gap: var(--space-3);
+        padding: var(--space-3);
+    }
+
+    .ob-starter img {
+        width: 2.75rem;
+        height: 2.75rem;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .ob-scrim,
+    .ob-panel,
+    .ob-step,
+    .ob-dot,
+    .ob-card,
+    .ob-starter img {
+        transition: none !important;
+        animation: none !important;
+    }
+}

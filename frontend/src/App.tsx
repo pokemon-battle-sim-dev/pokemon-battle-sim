@@ -15,6 +15,12 @@ import { AccountProvider } from "./store/account";
 import { AccountModal } from "./components/AccountModal";
 import type { AccountHubTab } from "./components/account/AccountDropdown";
 import { AppHeader, type HeaderPage } from "./components/AppHeader";
+import {
+  OnboardingModal,
+  shouldShowOnboarding,
+  saveOnboarding,
+  type OnboardingResult,
+} from "./components/onboarding/OnboardingModal";
 import { RefreshIcon, SwordsIcon } from "./components/Icons";
 
 type Page = "landing" | "team" | "pokedex" | "types" | "battle" | "local" | "account";
@@ -79,6 +85,7 @@ function AppInner() {
     () => accountRouteFromHash()?.historyId ?? null
   );
   const [battleId, setBattleId] = useState<string | null>(battleIdFromHash);
+  const [showOnboarding, setShowOnboarding] = useState(shouldShowOnboarding);
 
   useEffect(() => {
     const onHashChange = () => {
@@ -161,6 +168,13 @@ function AppInner() {
 
   const buildFromPokedex = (species: string) => {
     openNewBuilder(species);
+    setPage("team");
+  };
+
+  const handleOnboardingDone = (result: OnboardingResult) => {
+    saveOnboarding(result);
+    setShowOnboarding(false);
+    openNewBuilder(result.starter);
     setPage("team");
   };
 
@@ -281,6 +295,9 @@ function AppInner() {
         onOpenAccountHub={openAccountHub}
       />
       <AccountModal />
+      {showOnboarding && catalog && page === "landing" && (
+        <OnboardingModal onDone={handleOnboardingDone} />
+      )}
       {content}
     </>
   );

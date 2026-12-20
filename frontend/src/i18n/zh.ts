@@ -623,6 +623,33 @@ const zh: Translation = {
     savedMonMsg: "已保存 {{name}} 到账号。",
     loadedMonMsg: "已添加 {{name}} 至队伍。",
   },
+  onboarding: {
+    title: "欢迎，训练家",
+    welcomeTitle: "欢迎来到对战模拟器",
+    welcomeBody: "组建队伍、掌握属性克制、挑战 AI 或好友。我是百变怪——你的向导。",
+    welcomeCta: "出发",
+    next: "继续",
+    interestTitle: "你为何而来？",
+    interestBody: "选择适合你的路线，随时都可以更改。",
+    interest: {
+      competitive: "竞技对战",
+      competitiveDesc: "排位对战与策略",
+      collector: "图鉴收藏",
+      collectorDesc: "收集并集齐图鉴",
+      casual: "休闲娱乐",
+      casualDesc: "轻松快速的对战",
+    },
+    starterTitle: "选择你的初始宝可梦",
+    starterBody: "每一段旅程都始于一位伙伴。",
+    starter: {
+      bulbasaur: "妙蛙种子",
+      charmander: "小火龙",
+      squirtle: "杰尼龟",
+    },
+    doneTitle: "你准备好了！",
+    doneBody: "档案已设置完成，快去组建你的第一支队伍吧。",
+    doneCta: "开始组队",
+  },
 };
 
 export default zh;
