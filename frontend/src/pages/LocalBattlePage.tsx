@@ -266,17 +266,20 @@ function buildStateResponse(snapshot: BattleSnapshot, mode: "fast" | "normal"): 
 export function LocalBattlePage({
   typeChart,
   onExit,
+  onProgressChange,
 }: {
   typeChart?: Record<string, Record<string, number>>;
   onExit: () => void;
+  onProgressChange?: (inProgress: boolean) => void;
 }) {
   const { t } = useTranslation();
   const { team, opponentTeam: customOpponentTeam, aiDifficulty } = useTeamBuilder();
   const { recordBattle } = useAccount();
   const recordedBattleIds = useRef<Set<string>>(new Set());
+  const [newBattleBadge, setNewBattleBadge] = useState(false);
 
   useEffect(() => {
-    markBattlePlayed();
+    setNewBattleBadge(markBattlePlayed());
   }, []);
 
   const engine = useMemo(() => createBattleEngine(1234, aiDifficulty), []); // eslint-disable-line react-hooks/exhaustive-deps
@@ -437,6 +440,7 @@ export function LocalBattlePage({
   const restartMatch = () => {
     resetPlayback();
     setBusy(false);
+    setNewBattleBadge(false);
     const snap = makeInitialSnapshot(team, customOpponentTeam, 0, mode);
     engine.load(snap);
     setSnapshot(snap);
@@ -451,6 +455,11 @@ export function LocalBattlePage({
   };
 
   const finished = !playing && snapshot.winner != null;
+  const inProgress = !finished && snapshot.turn_count > 0;
+  useEffect(() => {
+    onProgressChange?.(inProgress);
+    return () => onProgressChange?.(false);
+  }, [inProgress, onProgressChange]);
   const needsSwitch = !playing && state.needs_switch && !finished;
   const coachAnalysis = useMemo(() => {
     if (!coachMode || snapshot.winner) return null;
@@ -516,6 +525,7 @@ export function LocalBattlePage({
       onMove={act}
       onSwitch={switchTo}
       onPlayAgain={restartMatch}
+      newBattleBadge={newBattleBadge}
     />
   );
 }

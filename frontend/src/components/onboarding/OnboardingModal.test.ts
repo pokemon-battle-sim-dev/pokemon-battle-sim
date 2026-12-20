@@ -4,7 +4,6 @@ import {
   saveOnboarding,
   shouldShowOnboarding,
   type OnboardingResult,
-  type TrainerInterest,
 } from "./OnboardingModal";
 
 const STORAGE_KEY = "pokemon-battle:onboarding";
@@ -47,31 +46,27 @@ describe("onboarding persistence", () => {
     const storage = memoryStorage();
     installStorage(storage);
 
-    saveOnboarding({ interest: "competitive", starter: "charmander" });
+    saveOnboarding({ starter: "charmander" });
 
     expect(storage.data.has(STORAGE_KEY)).toBe(true);
     expect(JSON.parse(storage.data.get(STORAGE_KEY)!)).toEqual({
-      interest: "competitive",
       starter: "charmander",
       seen: true,
     });
     expect(shouldShowOnboarding()).toBe(false);
   });
 
-  it("round-trips every interest and starter choice", () => {
-    const interests: TrainerInterest[] = ["competitive", "collector", "casual"];
+  it("round-trips every starter choice", () => {
     const starters = ["bulbasaur", "charmander", "squirtle"];
-    for (const interest of interests) {
-      for (const starter of starters) {
-        const storage = memoryStorage();
-        installStorage(storage);
-        expect(shouldShowOnboarding()).toBe(true);
+    for (const starter of starters) {
+      const storage = memoryStorage();
+      installStorage(storage);
+      expect(shouldShowOnboarding()).toBe(true);
 
-        saveOnboarding({ interest, starter });
-        expect(shouldShowOnboarding()).toBe(false);
-        const raw = storage.data.get(STORAGE_KEY)!;
-        expect(JSON.parse(raw)).toMatchObject({ interest, starter, seen: true });
-      }
+      saveOnboarding({ starter });
+      expect(shouldShowOnboarding()).toBe(false);
+      const raw = storage.data.get(STORAGE_KEY)!;
+      expect(JSON.parse(raw)).toEqual({ starter, seen: true });
     }
   });
 
@@ -79,12 +74,11 @@ describe("onboarding persistence", () => {
     const storage = memoryStorage({ "pokemon-battle:lang": "zh" });
     installStorage(storage);
 
-    const first: OnboardingResult = { interest: "collector", starter: "bulbasaur" };
+    const first: OnboardingResult = { starter: "bulbasaur" };
     saveOnboarding(first);
-    saveOnboarding({ interest: "casual", starter: "squirtle" });
+    saveOnboarding({ starter: "squirtle" });
 
     expect(JSON.parse(storage.data.get(STORAGE_KEY)!)).toEqual({
-      interest: "casual",
       starter: "squirtle",
       seen: true,
     });
@@ -92,7 +86,7 @@ describe("onboarding persistence", () => {
   });
 
   it("treats corrupt or incomplete stored payloads as not onboarded", () => {
-    for (const raw of ["not json{", "null", "{}", '{"seen":false}', '{"interest":"casual"}', '"text"', "[]"]) {
+    for (const raw of ["not json{", "null", "{}", '{"seen":false}', '{"starter":"charmander"}', '"text"', "[]"]) {
       const storage = memoryStorage({ [STORAGE_KEY]: raw });
       installStorage(storage);
       expect(shouldShowOnboarding(), raw).toBe(true);
@@ -117,7 +111,7 @@ describe("onboarding persistence", () => {
 
     expect(shouldShowOnboarding()).toBe(true);
     expect(() =>
-      saveOnboarding({ interest: "competitive", starter: "charmander" })
+      saveOnboarding({ starter: "charmander" })
     ).not.toThrow();
     // Still shown next visit because the write failed.
     expect(shouldShowOnboarding()).toBe(true);
@@ -127,9 +121,22 @@ describe("onboarding persistence", () => {
     installStorage(memoryStorage());
     expect(readJourneyFacts().onboardingDone).toBe(false);
 
-    saveOnboarding({ interest: "casual", starter: "bulbasaur" });
+    saveOnboarding({ starter: "bulbasaur" });
 
     expect(readJourneyFacts().onboardingDone).toBe(true);
+    expect(shouldShowOnboarding()).toBe(false);
+  });
+
+  it("keeps treating a legacy payload with the removed interest field as onboarded", () => {
+    installStorage(
+      memoryStorage({
+        [STORAGE_KEY]: JSON.stringify({
+          interest: "casual",
+          starter: "bulbasaur",
+          seen: true,
+        }),
+      })
+    );
     expect(shouldShowOnboarding()).toBe(false);
   });
 });

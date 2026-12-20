@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { BattlePage } from "./pages/BattlePage";
 import { LandingPage } from "./pages/LandingPage";
@@ -9,10 +9,10 @@ import { TypeChartPage } from "./pages/TypeChartPage";
 import { AccountPage } from "./pages/AccountPage";
 import { useBootstrap } from "./hooks/useBootstrap";
 import { useDeviceMode } from "./hooks/useDeviceMode";
-import { useImagePreload } from "./hooks/useImagePreload";
 import { TeamBuilderProvider, useTeamBuilder } from "./store/teamBuilder";
 import { AccountProvider } from "./store/account";
 import { AccountModal } from "./components/AccountModal";
+import { LeaveBattleDialog } from "./components/battle/LeaveBattleDialog";
 import type { AccountHubTab } from "./components/account/AccountDropdown";
 import { AppHeader, type HeaderPage } from "./components/AppHeader";
 import {
@@ -25,6 +25,11 @@ import { BrandIntro } from "./components/BrandIntro";
 import { RefreshIcon, SwordsIcon } from "./components/Icons";
 
 type Page = "landing" | "team" | "pokedex" | "types" | "battle" | "local" | "account";
+
+interface PendingLeave {
+  action: () => void;
+  restoreHash?: string;
+}
 
 function toHeaderPage(page: Page): HeaderPage {
   if (page === "battle" || page === "local") return "battle";
@@ -68,7 +73,6 @@ function AppInner() {
   const { t } = useTranslation();
   useDeviceMode();
   const { catalog, backendOnline, status, error, retry } = useBootstrap();
-  const imagePreload = useImagePreload(catalog);
   const { openNewBuilder } = useTeamBuilder();
   const [page, setPage] = useState<Page>(() =>
     battleIdFromHash()
@@ -88,37 +92,86 @@ function AppInner() {
   const [battleId, setBattleId] = useState<string | null>(battleIdFromHash);
   const [showOnboarding, setShowOnboarding] = useState(shouldShowOnboarding);
 
+  const battleInProgressRef = useRef(false);
+  const battleHashRef = useRef("");
+  const pendingLeaveRef = useRef<PendingLeave | null>(null);
+  const [pendingLeave, setPendingLeave] = useState<PendingLeave | null>(null);
+
+  const handleBattleProgress = useCallback((active: boolean) => {
+    if (active) battleHashRef.current = window.location.hash;
+    battleInProgressRef.current = active;
+  }, []);
+
+  const guardLeave = (action: () => void, restoreHash?: string) => {
+    if (!battleInProgressRef.current) {
+      action();
+      return;
+    }
+    if (pendingLeaveRef.current) return;
+    const pending = { action, restoreHash };
+    pendingLeaveRef.current = pending;
+    setPendingLeave(pending);
+  };
+
+  const stayInBattle = () => {
+    const pending = pendingLeaveRef.current;
+    pendingLeaveRef.current = null;
+    setPendingLeave(null);
+    if (pending?.restoreHash !== undefined && window.location.hash !== pending.restoreHash) {
+      window.history.replaceState(
+        null,
+        "",
+        `${window.location.pathname}${window.location.search}${pending.restoreHash}`
+      );
+    }
+  };
+
+  const confirmLeave = () => {
+    const pending = pendingLeaveRef.current;
+    pendingLeaveRef.current = null;
+    setPendingLeave(null);
+    battleInProgressRef.current = false;
+    pending?.action();
+  };
+
   useEffect(() => {
     const onHashChange = () => {
-      if (isLocalBattleHash()) {
-        setPage("local");
-        return;
-      }
-      const acctRoute = accountRouteFromHash();
-      if (acctRoute) {
-        setAccountTab(acctRoute.tab);
-        setAccountHistoryId(acctRoute.historyId);
-        setPage("account");
-        return;
-      }
-      const id = battleIdFromHash();
-      if (id) {
-        setBattleId(id);
-        setPage("battle");
-      } else if (page === "battle" || page === "local" || page === "account") {
-        setBattleId(null);
-        setPage("team");
-      }
+      const applyRoute = () => {
+        if (isLocalBattleHash()) {
+          setPage("local");
+          return;
+        }
+        const acctRoute = accountRouteFromHash();
+        if (acctRoute) {
+          setAccountTab(acctRoute.tab);
+          setAccountHistoryId(acctRoute.historyId);
+          setPage("account");
+          return;
+        }
+        const id = battleIdFromHash();
+        if (id) {
+          setBattleId(id);
+          setPage("battle");
+        } else if (page === "battle" || page === "local" || page === "account") {
+          setBattleId(null);
+          setPage("team");
+        }
+      };
+      guardLeave(applyRoute, battleHashRef.current);
     };
     window.addEventListener("hashchange", onHashChange);
     return () => window.removeEventListener("hashchange", onHashChange);
   }, [page]);
 
-  const openAccountHub = (tab: AccountHubTab) => {
+  const performOpenAccountHub = (tab: AccountHubTab) => {
     setAccountTab(tab);
     setAccountHistoryId(null);
     setPage("account");
     window.location.hash = `#/account/${tab}`;
+  };
+
+  const openAccountHub = (tab: AccountHubTab) => {
+    guardLeave(() => performOpenAccountHub(tab));
   };
 
   const startBattle = (id: string) => {
@@ -138,7 +191,7 @@ function AppInner() {
     window.location.hash = "";
   };
 
-  const navigate = (target: HeaderPage) => {
+  const performNavigate = (target: HeaderPage) => {
     if (target === "battle") {
       if (battleId) {
         setPage("battle");
@@ -167,6 +220,16 @@ function AppInner() {
     window.location.hash = "";
   };
 
+  const navigate = (target: HeaderPage) => {
+    if (target === "battle") {
+      performNavigate(target);
+      return;
+    }
+    guardLeave(() => performNavigate(target));
+  };
+
+  const guardedExitBattle = () => guardLeave(exitBattle);
+
   const buildFromPokedex = (species: string) => {
     openNewBuilder(species);
     setPage("team");
@@ -184,7 +247,8 @@ function AppInner() {
     content = (
       <LocalBattlePage
         typeChart={catalog?.type_chart}
-        onExit={exitBattle}
+        onExit={guardedExitBattle}
+        onProgressChange={handleBattleProgress}
       />
     );
   } else if (page === "battle" && battleId) {
@@ -192,17 +256,16 @@ function AppInner() {
       <BattlePage
         battleId={battleId}
         typeChart={catalog?.type_chart}
-        onExit={exitBattle}
+        onExit={guardedExitBattle}
+        onProgressChange={handleBattleProgress}
       />
     );
   } else if (page === "landing") {
     content = (
       <LandingPage
         catalog={catalog}
-        backendOnline={backendOnline}
         status={status}
         error={error}
-        imagePreload={imagePreload}
         onRetry={retry}
         onStart={() => setPage("team")}
         onOpenPokedex={() => setPage("pokedex")}
@@ -297,6 +360,11 @@ function AppInner() {
         onOpenAccountHub={openAccountHub}
       />
       <AccountModal />
+      <LeaveBattleDialog
+        open={pendingLeave !== null}
+        onStay={stayInBattle}
+        onLeave={confirmLeave}
+      />
       {showOnboarding && catalog && page === "landing" && (
         <OnboardingModal onDone={handleOnboardingDone} />
       )}

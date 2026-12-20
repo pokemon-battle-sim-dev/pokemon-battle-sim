@@ -74,6 +74,15 @@ export function markTypeChartSeen(): void {
   if (typeof window !== "undefined") window.localStorage.setItem(JOURNEY_KEYS.typeChart, "1");
 }
 
-export function markBattlePlayed(): void {
-  if (typeof window !== "undefined") window.localStorage.setItem(JOURNEY_KEYS.battle, "1");
+/** Record that the player entered a battle; returns true only for the first one. */
+export function markBattlePlayed(): boolean {
+  if (typeof window === "undefined") return false;
+  try {
+    const storage = window.localStorage;
+    const newlyUnlocked = !storage.getItem(JOURNEY_KEYS.battle);
+    storage.setItem(JOURNEY_KEYS.battle, "1");
+    return newlyUnlocked;
+  } catch {
+    return false;
+  }
 }

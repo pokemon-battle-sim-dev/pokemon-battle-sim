@@ -2,20 +2,17 @@ import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { PokedexCatalog } from "../types";
 import type { BootstrapError, CacheStatus } from "../hooks/useBootstrap";
-import type { ImagePreloadState } from "../hooks/useImagePreload";
 import { getPokemonSprite } from "../utils/pokemonAssets";
 import { titleCase, typeColor, typeName } from "../utils/format";
 import { TypeIcon } from "../components/TypeIcon";
 import { Mascot, MascotTip } from "../components/Mascot";
 import { JourneysCard } from "../components/JourneysCard";
-import { LoadingVisualizer } from "../components/landing/LoadingVisualizer";
 import {
   AlertIcon,
   ArrowRightIcon,
   ArrowUpRightIcon,
   BarChartIcon,
   CheckIcon,
-  CpuIcon,
   LayersIcon,
   PokeballIcon,
   RefreshIcon,
@@ -41,40 +38,36 @@ const FEATURED_MATCHUPS: MatchupPreview[] = [
 ];
 
 /**
- * Portfolio-grade landing screen: hero with interactive type-tinted arena
- * showcase, live telemetry strip, graceful offline/loading status banner, and
- * three-step interactive workflow overview.
+ * Player-facing landing screen: hero with an interactive type-tinted arena
+ * showcase, a benefit strip, loading/offline status, and a three-step guide
+ * from building a squad to winning a battle.
  */
 export function LandingPage({
   catalog,
-  backendOnline = true,
   status,
   error,
-  imagePreload,
   onRetry,
   onStart,
   onOpenPokedex,
   onLocalBattle,
 }: {
   catalog: PokedexCatalog | null;
-  backendOnline?: boolean;
   status: CacheStatus;
   error: BootstrapError | null;
-  imagePreload: ImagePreloadState;
   onRetry: () => void;
   onStart: () => void;
   onOpenPokedex?: () => void;
   onLocalBattle?: () => void;
 }) {
-  const { t, i18n } = useTranslation();
-  const isZh = i18n.language.startsWith("zh");
+  const { t } = useTranslation();
   const loading = !error && !catalog && (status.status === "NOT_STARTED" || status.status === "INITIALIZING");
 
-  const pokemonCount = catalog ? catalog.names.length : 151;
-  const moveCount = catalog ? Object.keys(catalog.moves).length : 937;
-  const spriteCount = imagePreload.total > 0
-    ? (imagePreload.done ? imagePreload.total : imagePreload.loaded)
-    : 604;
+  const highlights = [
+    { title: t("landing.highlightSquadTitle"), desc: t("landing.highlightSquadDesc") },
+    { title: t("landing.highlightMatchupTitle"), desc: t("landing.highlightMatchupDesc") },
+    { title: t("landing.highlightBattleTitle"), desc: t("landing.highlightBattleDesc") },
+    { title: t("landing.highlightBadgesTitle"), desc: t("landing.highlightBadgesDesc") },
+  ];
 
   const [previewIdx, setPreviewIdx] = useState(0);
   const [preview, setPreview] = useState<MatchupPreview>(FEATURED_MATCHUPS[0]);
@@ -283,92 +276,14 @@ export function LandingPage({
         </div>
       </section>
 
-      {/* ---- Metrics strip ---- */}
-      <section className="home-metrics-v3">
-        <div className="metrics-intro-v3">
-          <span className="metrics-icon-v3">
-            <CpuIcon size={18} />
-          </span>
-          <div>
-            <b>{t("landing.metricsTitle")}</b>
-            <small>
-              {loading
-                ? t("landing.initializing")
-                : error
-                  ? t("landing.metricsOffline")
-                  : t("landing.metricsReady")}
-            </small>
+      {/* ---- Player benefits ---- */}
+      <section className="v101-highlights" aria-label={t("landing.highlightsAria")}>
+        {highlights.map((item) => (
+          <div className="v101-chip" key={item.title}>
+            <b>{item.title}</b>
+            <small>{item.desc}</small>
           </div>
-        </div>
-
-        <div className="metric-v3">
-          <strong>{pokemonCount}</strong>
-          <span>{t("landing.statsPokemon")}</span>
-        </div>
-        <div className="metric-v3">
-          <strong>{moveCount}</strong>
-          <span>{t("landing.statsMoves")}</span>
-        </div>
-        <div className="metric-v3">
-          <strong>{spriteCount}</strong>
-          <span>{t("landing.statsImages")}</span>
-        </div>
-
-        <div className={`metrics-status-v3${error || !backendOnline ? " offline" : ""}`}>
-          <i aria-hidden="true" />
-          <span>
-            {loading
-              ? t("landing.progress", { progress: status.progress })
-              : error || !backendOnline
-                ? t("landing.systemsOffline")
-                : t("landing.systemsReady")}
-          </span>
-        </div>
-      </section>
-
-      {/* ---- Offline-first Data Pipeline Visualizer ---- */}
-      <LoadingVisualizer
-        catalog={catalog}
-        backendOnline={backendOnline}
-        status={status}
-        error={error}
-        imagePreload={imagePreload}
-      />
-
-      {/* ---- v1.0.1 Engineering Highlights ---- */}
-      <section className="v101-highlights" aria-label={isZh ? "核心特性亮点" : "Core Highlights"}>
-        <div className="v101-chip">
-          <b>{isZh ? "PUCT MCTS 双推荐" : "PUCT MCTS Coach"}</b>
-          <small>
-            {isZh
-              ? "Sigmoid 高灵敏胜率差值，同步推荐最优招式与换人目标。"
-              : "Calibrated sigmoid win-rate deltas ranking both moves and reserve switches."}
-          </small>
-        </div>
-        <div className="v101-chip">
-          <b>{isZh ? "可视化队伍仓库" : "Squad Vault & Hover"}</b>
-          <small>
-            {isZh
-              ? "独立仓库展示 6 槽位图标，悬停即可查看能力值、评级与配招。"
-              : "Dedicated 6-slot vault with instant hover stat, rating, and moveset cards."}
-          </small>
-        </div>
-        <div className="v101-chip">
-          <b>{isZh ? "训练家全页主页" : "Trainer Profile Hub"}</b>
-          <small>
-            {isZh
-              ? "GitHub 风格下拉栏、自定义头像横幅、积分段位与可解锁头衔。"
-              : "GitHub-style dropdown, customizable banners, rank points & unlockable titles."}
-          </small>
-        </div>
-        <div className="v101-chip">
-          <b>{isZh ? "双引擎一致与全离线" : "Cross-Engine Parity"}</b>
-          <small>
-            {isZh
-              ? "Python 与 TypeScript 共享测试向量，604 张资源与图鉴全本地缓存。"
-              : "Shared JSON parity vectors lock Python & TS engines; 604 assets cached offline."}
-          </small>
-        </div>
+        ))}
       </section>
 
       {/* ---- Loading / Offline notice ---- */}

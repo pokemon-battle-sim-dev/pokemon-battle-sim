@@ -141,7 +141,7 @@ describe("journey facts storage", () => {
       hasAccount: false,
     });
 
-    markBattlePlayed();
+    expect(markBattlePlayed()).toBe(true);
     expect(storage.data.get("pokemon-battle:journey:battle")).toBe("1");
     expect(readJourneyFacts()).toEqual({
       onboardingDone: false,
@@ -149,6 +149,9 @@ describe("journey facts storage", () => {
       playedBattle: true,
       hasAccount: false,
     });
+
+    expect(markBattlePlayed()).toBe(false);
+    expect(storage.data.get("pokemon-battle:journey:battle")).toBe("1");
   });
 
   it("returns all-false facts when window is unavailable (SSR/node)", () => {
