@@ -504,7 +504,9 @@ select:focus {
   padding: 0 28px;
   display: flex;
   align-items: center;
-  gap: 20px;
+  /* 12px (down from 20px) leaves the full-configuration bar enough room for
+     brand + labels + signed-in account pill at the 1320px content cap. */
+  gap: 12px;
 }
 
 .naval-topbar .brand {
@@ -610,6 +612,16 @@ select:focus {
   display: flex;
   align-items: center;
   gap: 8px;
+  /* Keep the action cluster inside the bar: the account pill may shrink
+     and truncate its handle, while the compact toggles keep their size. */
+  flex: 0 1 auto;
+  min-width: 0;
+}
+
+.naval-topbar .top-actions > .acct-trigger-btn,
+.naval-topbar .top-actions .header-toggle {
+  flex: 0 0 auto;
+  white-space: nowrap;
 }
 
 .header-toggle {

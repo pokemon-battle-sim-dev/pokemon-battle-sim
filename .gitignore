@@ -60,4 +60,6 @@ pokemon-battle-sim-stable.tar
 # Local build/asset caches (scripts/sync_pokemon_assets.py raw download cache, logs)
 .cache/
 
+# RAG semantic-search index (local derived data, rebuild with tools/rag/rag.py index)
+tools/rag/store/
 
