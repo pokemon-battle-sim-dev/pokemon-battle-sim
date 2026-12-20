@@ -6,6 +6,7 @@ import { useTranslation } from "react-i18next";
 import { useEffect, useRef } from "react";
 import { useBattle } from "../hooks/useBattle";
 import { useBattleAnimations } from "../hooks/useBattleAnimations";
+import { useAccount } from "../store/account";
 import { mergeActive } from "../utils/presentation";
 import { BattleArenaShell } from "../components/battle/BattleArenaShell";
 
@@ -37,6 +38,26 @@ export function BattlePage({
   const enemySpriteRef = useRef<HTMLDivElement>(null);
   const playerSpriteRef = useRef<HTMLDivElement>(null);
   const arenaRef = useRef<HTMLElement>(null);
+  const { recordBattle } = useAccount();
+  const recordedBattleIds = useRef<Set<string>>(new Set());
+
+  useEffect(() => {
+    if (!state || !state.winner) return;
+    if (recordedBattleIds.current.has(state.battle_id)) return;
+    recordedBattleIds.current.add(state.battle_id);
+    const winner =
+      state.winner === "player" || state.winner === "opponent" || state.winner === "draw"
+        ? state.winner
+        : "draw";
+    void recordBattle({
+      mode: "online",
+      endedAt: Date.now(),
+      winner,
+      turnCount: state.turn_count,
+      playerTeamNames: state.player_team.map((m) => m.name),
+      opponentTeamNames: state.opponent_team.map((m) => m.name),
+    });
+  }, [state, recordBattle]);
 
   const opponentMember =
     presentation && state

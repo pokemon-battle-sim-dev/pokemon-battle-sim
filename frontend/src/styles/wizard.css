@@ -1,0 +1,543 @@
+/* ==========================================================================
+   Landing Data Pipeline Visualizer + 4-Step Team Builder Wizard
+   Self-contained responsive styles (Desktop + Mobile)
+   ========================================================================== */
+
+/* ---- Landing Data-Loading Visualizer ---- */
+.loadviz-card {
+  margin: 0 0 24px;
+  padding: 16px 18px;
+  border-radius: 18px;
+  border: 1px solid var(--border-strong);
+  background: var(--surface, rgba(15, 28, 46, 0.86));
+  backdrop-filter: blur(12px);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.22);
+}
+
+.loadviz-card.is-ready {
+  border-color: rgba(82, 201, 135, 0.35);
+}
+
+.loadviz-head {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+
+.loadviz-ring {
+  position: relative;
+  width: 58px;
+  height: 58px;
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+}
+
+.loadviz-ring svg {
+  display: block;
+}
+
+.loadviz-ring-num {
+  position: absolute;
+  font-size: 0.78rem;
+  font-weight: 800;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+
+.loadviz-head-copy {
+  flex: 1;
+  min-width: 180px;
+}
+
+.loadviz-title-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.loadviz-title-row strong {
+  font-size: 0.96rem;
+  color: var(--text);
+}
+
+.loadviz-head-copy p {
+  margin: 3px 0 0;
+  font-size: 0.78rem;
+  color: var(--text-dim);
+}
+
+.loadviz-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 0.68rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  background: rgba(91, 158, 245, 0.16);
+  color: #93c5fd;
+}
+
+.loadviz-pill.ready {
+  background: rgba(82, 201, 135, 0.18);
+  color: #6ee7b7;
+}
+
+.loadviz-pill.offline {
+  background: rgba(244, 199, 91, 0.18);
+  color: #fcd34d;
+}
+
+.loadviz-stages {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.loadviz-stage {
+  padding: 10px 11px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: var(--surface-2, rgba(255, 255, 255, 0.04));
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.loadviz-stage.done {
+  border-color: rgba(82, 201, 135, 0.35);
+}
+
+.loadviz-stage.active {
+  border-color: rgba(91, 158, 245, 0.5);
+}
+
+.loadviz-stage-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.loadviz-stage-label {
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.loadviz-stage-check {
+  width: 16px;
+  height: 16px;
+  border-radius: 999px;
+  display: grid;
+  place-items: center;
+  background: rgba(148, 163, 184, 0.2);
+  color: var(--text-dim);
+  flex-shrink: 0;
+}
+
+.loadviz-stage.done .loadviz-stage-check {
+  background: rgba(82, 201, 135, 0.22);
+  color: #6ee7b7;
+}
+
+.loadviz-stage-val {
+  font-size: 0.7rem;
+  color: var(--text-dim);
+  font-variant-numeric: tabular-nums;
+}
+
+.loadviz-bar-track {
+  height: 5px;
+  border-radius: 999px;
+  background: var(--border-strong);
+  overflow: hidden;
+}
+
+.loadviz-bar-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--accent-2, #3b82f6), #52c987);
+  transition: width 0.28s ease;
+}
+
+.loadviz-buckets {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.loadviz-bucket {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 0.69rem;
+  color: var(--text-dim);
+}
+
+.loadviz-bucket-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 4px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---- 4-Step Team Builder Wizard ---- */
+.wizard-stepper {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  margin-bottom: 18px;
+}
+
+.wizard-step-btn {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  border: 1px solid var(--border);
+  background: var(--surface, rgba(15, 28, 46, 0.72));
+  color: var(--text-dim);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.2s ease, background 0.2s ease, transform 0.15s ease;
+  min-width: 0;
+}
+
+.wizard-step-btn:hover {
+  border-color: var(--border-strong);
+}
+
+.wizard-step-btn.active {
+  border-color: var(--accent-2);
+  background: var(--surface-2);
+  color: var(--text);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.18);
+}
+
+.wizard-step-btn.done {
+  border-color: rgba(82, 201, 135, 0.42);
+  color: var(--text);
+}
+
+.wizard-step-num {
+  width: 26px;
+  height: 26px;
+  border-radius: 999px;
+  display: grid;
+  place-items: center;
+  font-size: 0.78rem;
+  font-weight: 800;
+  background: var(--surface-3, rgba(255, 255, 255, 0.08));
+  color: var(--text);
+  flex-shrink: 0;
+}
+
+.wizard-step-btn.active .wizard-step-num {
+  background: var(--accent-2);
+  color: #fff;
+}
+
+.wizard-step-btn.done .wizard-step-num {
+  background: rgba(82, 201, 135, 0.24);
+  color: #6ee7b7;
+}
+
+.wizard-step-copy {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.wizard-step-copy strong {
+  font-size: 0.84rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.wizard-step-copy small {
+  font-size: 0.71rem;
+  color: var(--text-dim);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.wizard-panel {
+  padding: 22px;
+  border-radius: 20px;
+  border: 1px solid var(--border-strong);
+  background: var(--surface, rgba(15, 28, 46, 0.84));
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.wizard-panel-head h2 {
+  margin: 0 0 4px;
+  font-size: 1.25rem;
+  color: var(--text);
+}
+
+.wizard-panel-head p {
+  margin: 0;
+  font-size: 0.86rem;
+  color: var(--text-dim);
+}
+
+.wizard-option-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.wizard-option-grid--five {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+
+.wizard-choice-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 18px;
+  border-radius: 16px;
+  border: 1px solid var(--border-strong);
+  background: var(--surface-2);
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.2s ease, transform 0.15s ease, box-shadow 0.2s ease;
+}
+
+.wizard-choice-card:hover:not(:disabled) {
+  transform: translateY(-2px);
+  border-color: var(--accent-2);
+}
+
+.wizard-choice-card.active {
+  border-color: var(--accent-2);
+  box-shadow: 0 0 0 2px rgba(91, 158, 245, 0.28), 0 12px 24px rgba(0, 0, 0, 0.2);
+}
+
+.wizard-choice-card:disabled {
+  opacity: 0.58;
+  cursor: not-allowed;
+}
+
+.wizard-choice-icon {
+  width: 38px;
+  height: 38px;
+  border-radius: 12px;
+  display: grid;
+  place-items: center;
+  background: var(--surface-3, rgba(255, 255, 255, 0.08));
+  color: var(--accent-2);
+}
+
+.wizard-choice-card strong {
+  font-size: 1rem;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.wizard-choice-card p {
+  margin: 0;
+  font-size: 0.8rem;
+  color: var(--text-dim);
+  line-height: 1.45;
+}
+
+.wizard-choice-meta {
+  margin-top: auto;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: 0.7rem;
+  font-weight: 700;
+  color: var(--text-dim);
+}
+
+.wizard-choice-tag {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.07);
+}
+
+.wizard-stars {
+  color: #f4c75b;
+  letter-spacing: 1px;
+  font-size: 0.78rem;
+}
+
+/* ---- Opponent comparison preview ---- */
+.opp-compare-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.opp-compare-card {
+  padding: 16px;
+  border-radius: 16px;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.opp-compare-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.opp-compare-score {
+  font-size: 1.35rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.opp-compare-sprites {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.opp-mini-mon {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 8px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--surface, rgba(15, 28, 46, 0.7));
+  font-size: 0.74rem;
+}
+
+.opp-mini-mon img {
+  width: 28px;
+  height: 28px;
+  object-fit: contain;
+}
+
+/* ---- Account Save / Load Bar inside SquadBuilderStepPage ---- */
+.acct-squad-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 10px 14px;
+  margin-bottom: 14px;
+  border-radius: 14px;
+  border: 1px solid var(--border);
+  background: var(--surface, rgba(15, 28, 46, 0.72));
+}
+
+.acct-squad-bar input,
+.acct-squad-bar select {
+  padding: 6px 10px;
+  border-radius: 9px;
+  border: 1px solid var(--border-strong);
+  background: var(--surface-2);
+  color: var(--text);
+  font-size: 0.78rem;
+  max-width: 190px;
+}
+
+.acct-squad-label {
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: var(--text-dim);
+  white-space: nowrap;
+}
+
+/* ---- Wizard Footer Navigation ---- */
+.wizard-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 18px;
+  padding: 14px 18px;
+  border-radius: 16px;
+  border: 1px solid var(--border);
+  background: var(--surface, rgba(15, 28, 46, 0.8));
+  flex-wrap: wrap;
+}
+
+.wizard-footer-right {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+/* ---- Responsive Breakpoints ---- */
+@media (max-width: 1040px) {
+  .loadviz-stages {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .wizard-option-grid--five {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 768px) {
+  .loadviz-stages {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .loadviz-buckets {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .wizard-stepper {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .wizard-option-grid,
+  .wizard-option-grid--five,
+  .opp-compare-grid {
+    grid-template-columns: 1fr;
+  }
+  .wizard-panel {
+    padding: 16px;
+  }
+  .wizard-footer {
+    padding: 12px 14px;
+  }
+  .wizard-footer button {
+    min-height: 44px;
+  }
+}
+
+@media (max-width: 480px) {
+  .loadviz-stages {
+    grid-template-columns: 1fr;
+  }
+  .wizard-step-copy small {
+    display: none;
+  }
+  .acct-squad-bar input,
+  .acct-squad-bar select {
+    max-width: 100%;
+    flex: 1 1 140px;
+  }
+}

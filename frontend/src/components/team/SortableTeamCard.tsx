@@ -17,6 +17,7 @@ export function SortableTeamCard({
   individualRating,
   canCopy = true,
   onCopy,
+  onSave,
   onEdit,
   onRemove,
 }: {
@@ -26,6 +27,7 @@ export function SortableTeamCard({
   individualRating?: IndividualRating;
   canCopy?: boolean;
   onCopy?: () => void;
+  onSave?: () => void;
   onEdit: () => void;
   onRemove: () => void;
 }) {
@@ -39,6 +41,9 @@ export function SortableTeamCard({
   };
 
   const actions = [
+    ...(onSave
+      ? [{ key: "save", label: t("wizard.saveMon"), onClick: onSave }]
+      : []),
     ...(onCopy
       ? [{ key: "copy", label: t("team.copy"), disabled: !canCopy, onClick: onCopy }]
       : []),
