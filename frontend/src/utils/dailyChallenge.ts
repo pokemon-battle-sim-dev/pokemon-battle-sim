@@ -264,6 +264,9 @@ export function getDailyBoss(dayKey: string, catalog: PokedexCatalog): DailyBoss
       ivMax: tier.ivMax,
       preferStrongMoves: tier.preferStrongMoves,
       level: tier.level,
+      // Daily Challenge is a hand-calibrated mode whose published golden
+      // vectors and balance data use the full move pool, not level-up gating.
+      respectLearnset: false,
     });
     entries.push({ id: `daily-${dayKey}-${slot}`, pokemon });
   }

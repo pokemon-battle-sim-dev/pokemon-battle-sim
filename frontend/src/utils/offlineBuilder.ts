@@ -3,6 +3,7 @@
 
 import type { BuiltPokemon, MoveProfile, PokedexCatalog, RecommendedMove } from "../types";
 import { createRng } from "../battle/engine/rng";
+import { availableMoveNames, clampLevel, DEFAULT_BUILD_LEVEL } from "./levelData";
 
 const SUPPORTED_AILMENTS = new Set(["burn", "poison", "paralysis", "sleep", "freeze"]);
 
@@ -69,13 +70,14 @@ export function offlineRecommendMoves(
   catalog: PokedexCatalog,
   name: string,
   style: string,
-  count = 6
+  count = 6,
+  level: number = DEFAULT_BUILD_LEVEL
 ): { style: string; moves: RecommendedMove[]; ability: string } {
   const profile = catalog.pokemon[name];
   const types = new Set(profile?.types ?? []);
   const scored: { score: number; idx: number; rec: RecommendedMove }[] = [];
 
-  (profile?.move_names ?? []).forEach((mvName, idx) => {
+  availableMoveNames(catalog, name, level).forEach((mvName, idx) => {
     const mv = catalog.moves[mvName];
     if (!mv) return;
     const damaging = mv.damage_class === "physical" || mv.damage_class === "special";
@@ -145,23 +147,24 @@ export const PRESET_NATURES = [
 export function offlineBuildStandardPokemon(
   catalog: PokedexCatalog,
   name: string,
-  level = 50
+  level: number = DEFAULT_BUILD_LEVEL
 ): BuiltPokemon {
+  const targetLevel = clampLevel(level);
   const profile = catalog.pokemon[name];
   const preview = offlineStatsPreview(catalog, {
     name,
     nature: "neutral",
     randomize_ivs: false,
     seed: 1,
-    level,
+    level: targetLevel,
   });
-  const recommended = offlineRecommendMoves(catalog, name, "均衡型", 4).moves.map((m) => ({
+  const recommended = offlineRecommendMoves(catalog, name, "均衡型", 4, targetLevel).moves.map((m) => ({
     ...m,
     current_pp: m.pp ?? 15,
   }));
   return {
     name,
-    level,
+    level: targetLevel,
     types: profile?.types ? [...profile.types] : ["normal"],
     ability: profile?.abilities?.[0] ?? "none",
     stats: { ...preview.stats },
@@ -181,10 +184,17 @@ export function offlineBuildRandomPokemon(
   catalog: PokedexCatalog,
   name: string,
   rng: () => number = Math.random,
-  opts: { ivMin?: number; ivMax?: number; preferStrongMoves?: boolean; level?: number } = {}
+  opts: {
+    ivMin?: number;
+    ivMax?: number;
+    preferStrongMoves?: boolean;
+    level?: number;
+    /** Daily Challenge passes false to preserve its calibrated golden vectors. */
+    respectLearnset?: boolean;
+  } = {}
 ): BuiltPokemon {
   const profile = catalog.pokemon[name];
-  const level = opts.level ?? 50;
+  const level = clampLevel(opts.level);
   const ivMin = opts.ivMin ?? 0.9;
   const ivMax = opts.ivMax ?? 1.1;
   const nature = PRESET_NATURES[Math.min(PRESET_NATURES.length - 1, Math.floor(rng() * PRESET_NATURES.length))];
@@ -208,7 +218,11 @@ export function offlineBuildRandomPokemon(
   const abilities = profile?.abilities ?? ["none"];
   const ability = abilities[Math.min(abilities.length - 1, Math.floor(rng() * abilities.length))] ?? "none";
 
-  const pool = (profile?.move_names ?? [])
+  const moveNames =
+    opts.respectLearnset === false
+      ? profile?.move_names ?? []
+      : availableMoveNames(catalog, name, level);
+  const pool = moveNames
     .map((n) => catalog.moves[n])
     .filter((m): m is MoveProfile => Boolean(m));
   let moveSource = pool;
@@ -258,6 +272,8 @@ export function offlineBuildPokemon(
     moves?: string[];
     randomize_ivs?: boolean;
     stats_override?: Record<string, number>;
+    /** Daily Challenge opts out to keep its deterministic golden movesets. */
+    respectLearnset?: boolean;
   },
   rng: () => number = Math.random
 ): BuiltPokemon {
@@ -270,11 +286,14 @@ export function offlineBuildPokemon(
     !body.stats_override &&
     body.randomize_ivs !== false
   ) {
-    return offlineBuildRandomPokemon(catalog, body.name, rng, { level: body.level ?? 50 });
+    return offlineBuildRandomPokemon(catalog, body.name, rng, {
+      level: body.level ?? DEFAULT_BUILD_LEVEL,
+      respectLearnset: body.respectLearnset,
+    });
   }
 
   const profile = catalog.pokemon[body.name];
-  const level = body.level ?? 50;
+  const level = clampLevel(body.level ?? DEFAULT_BUILD_LEVEL);
   const nature =
     body.nature ?? PRESET_NATURES[Math.min(PRESET_NATURES.length - 1, Math.floor(rng() * PRESET_NATURES.length))];
   const preview = offlineStatsPreview(catalog, {
@@ -295,7 +314,11 @@ export function offlineBuildPokemon(
     }
   }
 
-  const pool = (profile?.move_names ?? [])
+  const generatedPoolNames =
+    body.respectLearnset === false
+      ? profile?.move_names ?? []
+      : availableMoveNames(catalog, body.name, level);
+  const pool = generatedPoolNames
     .map((n) => catalog.moves[n])
     .filter((m): m is MoveProfile => Boolean(m));
   let moves: MoveProfile[] = [];

@@ -18,6 +18,12 @@ import {
   type SortOrder,
 } from "../../utils/format";
 import { getPokemonImage } from "../../utils/pokemonAssets";
+import {
+  availableMoveNames,
+  clampLevel,
+  DEFAULT_BUILD_LEVEL,
+  growthCurveForSpecies,
+} from "../../utils/levelData";
 import { MoveCard } from "./MoveCard";
 import { TypeIcon } from "../TypeIcon";
 import {
@@ -65,12 +71,15 @@ export function PokemonBuilder({
   catalog,
   initial,
   initialSpecies,
+  initialLevel,
   onBuilt,
   onCancel,
 }: {
   catalog: PokedexCatalog;
   initial?: BuiltPokemon | null;
   initialSpecies?: string | null;
+  /** Default level for a new build (existing Pokémon keep their own level). */
+  initialLevel?: number | null;
   onBuilt: (pokemon: BuiltPokemon) => void;
   onCancel: () => void;
 }) {
@@ -92,7 +101,14 @@ export function PokemonBuilder({
     stats: Record<string, number>;
     total: number;
   } | null>(null);
-  const [level] = useState(initial?.level ?? 50);
+  const [level, setLevel] = useState(() =>
+    clampLevel(initial?.level ?? initialLevel ?? DEFAULT_BUILD_LEVEL)
+  );
+  // Keep a text draft for the number field so clearing it to type a new value
+  // does not immediately snap the controlled input back to a clamped level.
+  const [levelDraft, setLevelDraft] = useState(() =>
+    String(clampLevel(initial?.level ?? initialLevel ?? DEFAULT_BUILD_LEVEL))
+  );
   const [nickname, setNickname] = useState(initial?.nickname ?? "");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -145,29 +161,20 @@ export function PokemonBuilder({
     sp: string,
     st: string,
     autoSelect: boolean,
-    preserveAbility = false
+    preserveAbility = false,
+    levelOverride: number = level
   ) => {
     const seq = ++requestSeqRef.current;
-    try {
-      const res = await api.recommendMoves(sp, st);
-      if (seq !== requestSeqRef.current) return;
-      setRecommended(res.moves);
-      if (autoSelect) {
-        setSelectedMoves(res.moves.slice(0, 4).map((m) => m.name));
-        if (res.ability && !preserveAbility) setAbility(res.ability);
-      } else if (res.ability && !preserveAbility) {
-        setAbility((prev) => prev || res.ability);
-      }
-    } catch {
-      if (seq !== requestSeqRef.current) return;
-      const res = offlineRecommendMoves(catalog, sp, st);
-      setRecommended(res.moves);
-      if (autoSelect) {
-        setSelectedMoves(res.moves.slice(0, 4).map((m) => m.name));
-        if (res.ability && !preserveAbility) setAbility(res.ability);
-      } else if (res.ability && !preserveAbility) {
-        setAbility((prev) => prev || res.ability);
-      }
+    // Always use the level-gated offline recommender: the legacy backend
+    // recommender has no level input and would surface locked moves.
+    const res = offlineRecommendMoves(catalog, sp, st, 6, levelOverride);
+    if (seq !== requestSeqRef.current) return;
+    setRecommended(res.moves);
+    if (autoSelect) {
+      setSelectedMoves(res.moves.slice(0, 4).map((m) => m.name));
+      if (res.ability && !preserveAbility) setAbility(res.ability);
+    } else if (res.ability && !preserveAbility) {
+      setAbility((prev) => prev || res.ability);
     }
   };
 
@@ -205,6 +212,22 @@ export function PokemonBuilder({
     }
   };
 
+  useEffect(() => {
+    setLevelDraft(String(level));
+  }, [level]);
+
+  const changeLevel = (next: number) => {
+    const lv = clampLevel(next);
+    if (lv === level) return;
+    setLevel(lv);
+    if (!species) return;
+    const legal = new Set(availableMoveNames(catalog, species, lv));
+    setSelectedMoves((prev) => prev.filter((name) => legal.has(name)));
+    // Guided mode re-picks legal moves automatically; manual mode keeps the
+    // user's choices but refreshes the recommendations for the new level.
+    void fetchRecommendation(species, style, mode === "guided", false, lv);
+  };
+
   const changeMode = (m: "guided" | "manual") => {
     setMode(m);
     if (m === "guided" && species && !recommended.length) {
@@ -215,13 +238,22 @@ export function PokemonBuilder({
   useEffect(() => {
     if (!species) return;
     let cancelled = false;
+    const request = {
+      name: species,
+      nature,
+      randomize_ivs: nature !== "custom" && randomizeIvs,
+      custom_stats: nature === "custom" ? customStats : null,
+      seed: nature !== "custom" ? seed : null,
+    };
+    if (level !== DEFAULT_BUILD_LEVEL) {
+      // The legacy backend preview has no level input; compute locally so the
+      // displayed stats and the built Pokémon always agree at any level.
+      setStatsPreview(offlineStatsPreview(catalog, { ...request, level }));
+      return;
+    }
     api
       .statsPreview({
-        name: species,
-        nature,
-        randomize_ivs: nature !== "custom" && randomizeIvs,
-        custom_stats: nature === "custom" ? customStats : null,
-        seed: nature !== "custom" ? seed : null,
+        ...request,
       })
       .then((res) => {
         if (!cancelled) setStatsPreview(res);
@@ -230,11 +262,8 @@ export function PokemonBuilder({
         if (!cancelled) {
           setStatsPreview(
             offlineStatsPreview(catalog, {
-              name: species,
-              nature,
-              randomize_ivs: nature !== "custom" && randomizeIvs,
-              custom_stats: nature === "custom" ? customStats : null,
-              seed: nature !== "custom" ? seed : null,
+              ...request,
+              level,
             })
           );
         }
@@ -242,7 +271,7 @@ export function PokemonBuilder({
     return () => {
       cancelled = true;
     };
-  }, [species, nature, randomizeIvs, seed, customStats, catalog]);
+  }, [species, nature, randomizeIvs, seed, customStats, catalog, level]);
 
   const refreshIndividual = () => {
     if (!profile) return;
@@ -330,7 +359,14 @@ export function PokemonBuilder({
     }
   };
 
-  const learnableNames = useMemo(() => profile?.move_names ?? [], [profile]);
+  const learnableNames = useMemo(
+    () => (species ? availableMoveNames(catalog, species, level) : []),
+    [catalog, species, level]
+  );
+  const growth = useMemo(
+    () => (species ? growthCurveForSpecies(catalog, species, level) : null),
+    [catalog, species, level]
+  );
   const filteredLearnable = useMemo(() => {
     const q = moveSearch.trim().toLowerCase();
     return learnableNames.filter((name) => {
@@ -349,6 +385,49 @@ export function PokemonBuilder({
   );
 
   const primaryColor = typeColor(profile?.types[0] ?? "normal");
+  const levelControl = (
+    <div
+      className="card"
+      style={{
+        marginBottom: 12,
+        padding: "10px 14px",
+        display: "flex",
+        alignItems: "center",
+        gap: 10,
+        flexWrap: "wrap",
+      }}
+    >
+      <label className="muted" style={{ fontWeight: 800 }} htmlFor="builder-level-range">
+        {t("builder.levelLabel")}
+      </label>
+      <input
+        id="builder-level-range"
+        type="range"
+        min={1}
+        max={100}
+        value={level}
+        onChange={(e) => changeLevel(Number(e.target.value))}
+        style={{ flex: 1, minWidth: 120, padding: 0 }}
+      />
+      <input
+        type="number"
+        min={1}
+        max={100}
+        value={levelDraft}
+        onChange={(e) => {
+          const raw = e.target.value;
+          setLevelDraft(raw);
+          if (raw !== "" && Number.isFinite(Number(raw))) changeLevel(Number(raw));
+        }}
+        onBlur={() => setLevelDraft(String(level))}
+        aria-label={t("builder.levelLabel")}
+        style={{ width: 72 }}
+      />
+      <span className="muted" style={{ fontSize: "0.78rem", flexBasis: "100%" }}>
+        {t("builder.levelHint", { level, count: learnableNames.length })}
+      </span>
+    </div>
+  );
 
   return (
     <div className="modal-backdrop" onClick={onCancel}>
@@ -561,6 +640,8 @@ export function PokemonBuilder({
                   <span>{t("builder.moveBuild")}</span>
                 </div>
 
+                {levelControl}
+
                 <div className="seg" style={{ marginBottom: 14 }}>
                   <button
                     type="button"
@@ -683,6 +764,8 @@ export function PokemonBuilder({
                   </button>
                 </div>
 
+                {levelControl}
+
                 <label className="muted" style={{ display: "block", marginBottom: 12 }}>
                   {t("builder.nicknameLabel")}
                   <input
@@ -791,6 +874,15 @@ export function PokemonBuilder({
                       ))}
                     </div>
                     <div className="muted">{t("builder.actualTotal", { total: statsPreview.total })}</div>
+                    {growth && (
+                      <div className="muted" style={{ marginTop: 4 }}>
+                        {t("builder.growthInfo", {
+                          curve: titleCase(growth.name.replace(/-/g, " ")),
+                          exp: growth.experienceForLevel.toLocaleString(),
+                          level,
+                        })}
+                      </div>
+                    )}
                   </div>
                 )}
               </>

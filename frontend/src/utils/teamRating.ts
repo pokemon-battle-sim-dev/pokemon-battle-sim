@@ -15,6 +15,7 @@
 import { ALL_TYPES } from "./format";
 import { analyzeTeam, rateTeam, type Grade } from "./typeCoverage";
 import { offlineBuildRandomPokemon, offlineBuildStandardPokemon } from "./offlineBuilder";
+import { clampLevel, DEFAULT_BUILD_LEVEL } from "./levelData";
 import type { BuiltPokemon, PokedexCatalog, PokemonProfile, TeamEntryInput } from "../types";
 
 type Chart = Record<string, Record<string, number>>;
@@ -83,27 +84,48 @@ function gradeForScore(score: number): Grade {
  * IV spreads (+10%) noticeably boost the rating and lower spreads (-10%) reduce it.
  */
 export function ratePokemon(pokemon: BuiltPokemon, chart: Chart): IndividualRating {
-  const level = pokemon.level ?? 50;
+  const level = clampLevel(pokemon.level ?? DEFAULT_BUILD_LEVEL);
   const stats = pokemon.stats ?? {};
   const actualTotal = STAT_KEYS.reduce((sum, k) => sum + Number(stats[k] ?? 80), 0);
+  const keyMap: Record<keyof BuiltPokemon["stats"], string> = {
+    hp: "hp",
+    attack: "attack",
+    defense: "defense",
+    sp_attack: "special-attack",
+    sp_defense: "special-defense",
+    speed: "speed",
+  };
+
+  // Normalize the stat total to the reference level 50 so low-level squads are
+  // judged on their base-stat quality instead of always landing on the floor.
+  // At level 50 the factor is exactly 1, leaving all existing ratings unchanged.
+  let statReferenceTotal = actualTotal;
+  if (pokemon.base_stats) {
+    const baseAt = (targetLevel: number): number =>
+      STAT_KEYS.reduce((sum, k) => {
+        const rawBase = Number(
+          (pokemon.base_stats as Record<string, number>)[keyMap[k]] ??
+            (pokemon.base_stats as Record<string, number>)[k] ??
+            80
+        );
+        return sum + expectedStatAtLevel(rawBase, targetLevel, k === "hp");
+      }, 0);
+    const expectedAtLevel = baseAt(level);
+    const expectedAtReference = baseAt(DEFAULT_BUILD_LEVEL);
+    if (expectedAtLevel > 0) {
+      statReferenceTotal = actualTotal * (expectedAtReference / expectedAtLevel);
+    }
+  }
 
   // Calibrated so weak early-stage (~195 BST) land around 35-48 (D/C),
   // balanced mid-tier (~350-430) around 62-75 (B/A), strong competitive
   // (~490-550) around 80-92 (A/S), and elite +10% IVs reach 94-100 (S).
-  const statNorm = (actualTotal - 410) / 430;
+  const statNorm = (statReferenceTotal - 410) / 430;
   const statScore = Math.max(18, Math.min(68, 28 + statNorm * 40));
 
   // Explicit IV/spread delta bonus vs neutral level-50 baseline from `base_stats`.
   let ivBonus = 0;
   if (pokemon.base_stats) {
-    const keyMap: Record<keyof BuiltPokemon["stats"], string> = {
-      hp: "hp",
-      attack: "attack",
-      defense: "defense",
-      sp_attack: "special-attack",
-      sp_defense: "special-defense",
-      speed: "speed",
-    };
     const expectedTotal = STAT_KEYS.reduce((sum, k) => {
       const rawBase = Number(
         (pokemon.base_stats as Record<string, number>)[keyMap[k]] ??
@@ -253,7 +275,8 @@ export function recommendStandardAdditions(
   chart: Chart,
   pokemonIndex: Record<string, PokemonProfile>,
   catalogLike?: PokedexCatalog,
-  limit = 5
+  limit = 5,
+  level: number = DEFAULT_BUILD_LEVEL
 ): StandardRecommendation[] {
   const alreadyPresent = new Set(team.map((e) => e.pokemon.name));
   const current = rateSquadWithDistribution(team, chart);
@@ -273,7 +296,7 @@ export function recommendStandardAdditions(
     const types = profile.types ?? [];
     if (types.length === 0) continue;
 
-    const stdMon = offlineBuildStandardPokemon(catalog, name);
+    const stdMon = offlineBuildStandardPokemon(catalog, name, level);
     const stdScore = ratePokemon(stdMon, chart).score;
     const nextRating = rateSquadWithDistribution([...team, { pokemon: stdMon }], chart);
     const gain = nextRating.overallScore - current.overallScore;
@@ -299,12 +322,14 @@ function buildPokemonWithIvRange(
   ivMin: number,
   ivMax: number,
   rng: () => number,
-  preferStrongMoves: boolean
+  preferStrongMoves: boolean,
+  level: number = DEFAULT_BUILD_LEVEL
 ): BuiltPokemon {
   return offlineBuildRandomPokemon(catalog, species, rng, {
     ivMin,
     ivMax,
     preferStrongMoves,
+    level,
   });
 }
 
@@ -312,6 +337,13 @@ function bstOf(species: string, catalog: PokedexCatalog): number {
   const s = catalog.pokemon[species]?.stats;
   if (!s) return 400;
   return Object.values(s).reduce((sum, v) => sum + Number(v ?? 0), 0);
+}
+
+/** Mean squad level rounded to the nearest integer; 50 for an empty squad. */
+export function averageTeamLevel(team: { pokemon: { level?: number } }[]): number {
+  if (team.length === 0) return DEFAULT_BUILD_LEVEL;
+  const mean = team.reduce((sum, entry) => sum + clampLevel(entry.pokemon.level), 0) / team.length;
+  return clampLevel(Math.round(mean));
 }
 
 /**
@@ -322,9 +354,11 @@ export function generateOpponentByTier(
   tier: Exclude<OpponentTeamTier, "custom">,
   playerTeam: TeamEntryInput[],
   catalog: PokedexCatalog,
-  rng: () => number = Math.random
+  rng: () => number = Math.random,
+  level?: number
 ): { entries: TeamEntryInput[]; rating: SquadDistributionRating } {
   const size = Math.max(1, Math.min(6, playerTeam.length || 3));
+  const targetLevel = clampLevel(level ?? averageTeamLevel(playerTeam));
   const sortedByBst = [...catalog.names].sort((a, b) => bstOf(a, catalog) - bstOf(b, catalog));
   const n = sortedByBst.length;
 
@@ -342,20 +376,28 @@ export function generateOpponentByTier(
   if (tier === "underdog") {
     const lowPool = sortedByBst.slice(0, Math.max(1, Math.floor(n * 0.4)));
     for (let i = 0; i < size; i += 1) {
-      built.push(buildPokemonWithIvRange(pickUnique(lowPool, used), catalog, 0.88, 0.96, rng, false));
+      built.push(
+        buildPokemonWithIvRange(pickUnique(lowPool, used), catalog, 0.88, 0.96, rng, false, targetLevel)
+      );
     }
   } else if (tier === "ace-carry") {
     const bossPool = sortedByBst.slice(Math.floor(n * 0.82));
     const weakPool = sortedByBst.slice(0, Math.max(1, Math.floor(n * 0.32)));
     // Lead slot is the high-IV Boss Ace; remaining slots are noticeably weaker support.
-    built.push(buildPokemonWithIvRange(pickUnique(bossPool, used), catalog, 1.05, 1.1, rng, true));
+    built.push(
+      buildPokemonWithIvRange(pickUnique(bossPool, used), catalog, 1.05, 1.1, rng, true, targetLevel)
+    );
     for (let i = 1; i < size; i += 1) {
-      built.push(buildPokemonWithIvRange(pickUnique(weakPool, used), catalog, 0.86, 0.95, rng, false));
+      built.push(
+        buildPokemonWithIvRange(pickUnique(weakPool, used), catalog, 0.86, 0.95, rng, false, targetLevel)
+      );
     }
   } else if (tier === "elite") {
     const elitePool = sortedByBst.slice(Math.floor(n * 0.72));
     for (let i = 0; i < size; i += 1) {
-      built.push(buildPokemonWithIvRange(pickUnique(elitePool, used), catalog, 1.03, 1.1, rng, true));
+      built.push(
+        buildPokemonWithIvRange(pickUnique(elitePool, used), catalog, 1.03, 1.1, rng, true, targetLevel)
+      );
     }
   } else {
     // "balanced-match": match the player's mean individual rating with tight variance.
@@ -375,7 +417,8 @@ export function generateOpponentByTier(
           Math.max(0.88, ivBase - 0.04),
           Math.min(1.1, ivBase + 0.05),
           rng,
-          playerRating.meanIndividual >= 60
+          playerRating.meanIndividual >= 60,
+          targetLevel
         )
       );
     }

@@ -6,6 +6,7 @@ import { titleCase } from "../utils/format";
 import { generateScoredRandomAdditions } from "../utils/randomTeam";
 import { offlineBuildRandomPokemon } from "../utils/offlineBuilder";
 import {
+  averageTeamLevel,
   generateOpponentByTier,
   ratePokemon,
   type OpponentTeamTier,
@@ -136,8 +137,13 @@ export function TeamBuilderPage({
     );
   }
 
+  // Random additions and generated opponents follow the squad's current
+  // average level (default 50 for an empty squad); every built Pokémon can
+  // still be edited to its own level in the builder.
+  const generatedLevel = averageTeamLevel(team);
+
   const buildOneSafe = async (species: string): Promise<BuiltPokemon> =>
-    offlineBuildRandomPokemon(catalog, species);
+    offlineBuildRandomPokemon(catalog, species, undefined, { level: generatedLevel });
 
   const quickAddRecommended = (species: string, side: TeamSide) => {
     const list = side === "opponent" ? opponentTeam : team;
@@ -145,7 +151,9 @@ export function TeamBuilderPage({
       setNotice(t("team.teamFull", { max: MAX_TEAM_SIZE }));
       return;
     }
-    const randomized = offlineBuildRandomPokemon(catalog, species);
+    const randomized = offlineBuildRandomPokemon(catalog, species, undefined, {
+      level: generatedLevel,
+    });
     const added = addToTeam(randomized, side);
     if (added) {
       const ind = ratePokemon(randomized, catalog.type_chart);
@@ -183,6 +191,7 @@ export function TeamBuilderPage({
         existing: list,
         catalog,
         buildOne: buildOneSafe,
+        level: generatedLevel,
       });
       if (result.added.length > 0) {
         replaceTeam([...list, ...result.added].slice(0, MAX_TEAM_SIZE), side);
@@ -240,6 +249,7 @@ export function TeamBuilderPage({
           existing: [],
           catalog,
           buildOne: buildOneSafe,
+          level: generatedLevel,
         });
         opp = result.added;
       }
@@ -453,6 +463,7 @@ export function TeamBuilderPage({
           catalog={catalog}
           initial={builder.initial}
           initialSpecies={builder.species}
+          initialLevel={generatedLevel}
           onBuilt={onBuilt}
           onCancel={closeBuilder}
         />

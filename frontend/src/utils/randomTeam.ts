@@ -6,6 +6,7 @@
 
 import { analyzeTeam, rateTeam } from "./typeCoverage";
 import { offlineBuildRandomPokemon } from "./offlineBuilder";
+import { clampLevel, DEFAULT_BUILD_LEVEL } from "./levelData";
 import type { BuiltPokemon, PokedexCatalog, TeamEntryInput } from "../types";
 
 export const MAX_TEAM_SIZE = 6;
@@ -21,6 +22,8 @@ export interface BuildRandomOptions {
   buildOne?: (species: string) => Promise<BuiltPokemon>;
   /** Random source returning [0, 1); injectable for deterministic tests. */
   rng?: () => number;
+  /** Level for the default local builder; ignored when `buildOne` is supplied. */
+  level?: number;
   /** @deprecated Full-catalog greedy scan now evaluates every unused candidate. */
   attemptsPerSlot?: number;
 }
@@ -30,8 +33,13 @@ export interface BuildRandomResult {
   score: number;
 }
 
-function buildLocalPokemon(species: string, catalog: PokedexCatalog, rng: () => number): BuiltPokemon {
-  return offlineBuildRandomPokemon(catalog, species, rng);
+function buildLocalPokemon(
+  species: string,
+  catalog: PokedexCatalog,
+  rng: () => number,
+  level: number
+): BuiltPokemon {
+  return offlineBuildRandomPokemon(catalog, species, rng, { level });
 }
 
 /**
@@ -48,7 +56,8 @@ export async function generateScoredRandomAdditions(
 ): Promise<BuildRandomResult> {
   const { catalog, existing, count } = opts;
   const rng = opts.rng ?? Math.random;
-  const buildOne = opts.buildOne ?? (async (sp: string) => buildLocalPokemon(sp, catalog, rng));
+  const level = clampLevel(opts.level ?? DEFAULT_BUILD_LEVEL);
+  const buildOne = opts.buildOne ?? (async (sp: string) => buildLocalPokemon(sp, catalog, rng, level));
 
   const toAdd = clampAddCount(existing.length, count);
   const working: TeamEntryInput[] = [...existing];
