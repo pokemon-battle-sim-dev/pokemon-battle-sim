@@ -1,17 +1,41 @@
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { DailyChallengeState, DailyInfo, DailyWinReward } from "../../utils/dailyChallenge";
 import { seasonRankOf } from "../../utils/dailyChallenge";
 import { formatCopy, getDailyCopy } from "../../utils/dailyCopy";
 import { DAILY_STREAK_MILESTONES } from "../../utils/dailyChallengeConstants";
-import { ArrowRightIcon, CheckIcon, RefreshIcon, ShieldIcon, SparklesIcon, TrophyIcon } from "../Icons";
+import { formatDailyShareText, type DailyShareCopy } from "../../utils/dailyShare";
+import { titleCase } from "../../utils/format";
+import { useTeamBuilder } from "../../store/teamBuilder";
+import {
+  ArrowRightIcon,
+  CheckIcon,
+  CopyIcon,
+  RefreshIcon,
+  ShieldIcon,
+  SparklesIcon,
+  TrophyIcon,
+} from "../Icons";
 import {
   badgeName,
   dayUnit,
   nextRankOf,
   rankColorClass,
   rankName,
+  tierLabel,
   titleName,
 } from "./dailyUi";
+
+type ShareStatus = "idle" | "shared" | "copied" | "failed";
+
+function isShareAbort(error: unknown): boolean {
+  return (
+    typeof error === "object" &&
+    error !== null &&
+    "name" in error &&
+    (error as { name?: unknown }).name === "AbortError"
+  );
+}
 
 /**
  * Post-battle settlement for the Daily Challenge. It replaces the shared
@@ -40,7 +64,9 @@ export function DailySettlementCard({
   onBack: () => void;
   onHome: () => void;
 }) {
-  const { i18n } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const { team } = useTeamBuilder();
+  const [shareStatus, setShareStatus] = useState<ShareStatus>("idle");
   const copy = getDailyCopy(i18n.language);
   const lang = i18n.language;
   const practice = won && reward === null;
@@ -61,6 +87,81 @@ export function DailySettlementCard({
   const nextRank = nextRankOf(rank.id);
   const firstWinDone = Boolean(state.days[info.dayKey]?.won);
   const allTitleCount = DAILY_STREAK_MILESTONES.length;
+  const shareCopy: DailyShareCopy = {
+    header: t("daily.share.header"),
+    win: t("daily.share.win"),
+    loss: t("daily.share.loss"),
+    timeout: t("daily.share.timeout"),
+    tier: t("daily.share.tier"),
+    team: t("daily.share.team"),
+    streak: t("daily.share.streak"),
+    teamSeparator: t("daily.share.teamSeparator"),
+    unknownTeam: t("daily.share.unknownTeam"),
+  };
+  // The snapshot caps the player's team to today's Boss size; mirror that cap
+  // here so the shared result names exactly the Pokémon that entered battle.
+  const shareTeamNames = team
+    .slice(0, info.tier.teamSize)
+    .map((entry) => entry.pokemon.nickname?.trim() || titleCase(entry.pokemon.name));
+  const shareText = formatDailyShareText({
+    copy: shareCopy,
+    date: info.dayKey,
+    won,
+    timedOut,
+    turns,
+    tierName: tierLabel(info.tier, copy),
+    tierId: info.tier.id,
+    teamNames: shareTeamNames,
+    streak: state.currentStreak,
+    url:
+      typeof window === "undefined"
+        ? ""
+        : `${window.location.origin}${window.location.pathname}#/daily-challenge`,
+  });
+  const shareFeedback =
+    shareStatus === "shared"
+      ? t("daily.share.shared")
+      : shareStatus === "copied"
+        ? t("daily.share.copied")
+        : shareStatus === "failed"
+          ? t("daily.share.failed")
+          : "";
+
+  const handleShare = async () => {
+    setShareStatus("idle");
+
+    // Prefer the native share sheet when the browser supports it.
+    if (typeof navigator !== "undefined" && typeof navigator.share === "function") {
+      try {
+        await navigator.share({ title: shareCopy.header, text: shareText });
+        setShareStatus("shared");
+        return;
+      } catch (error) {
+        // A dismissed share sheet is not a failure; don't fall back to the clipboard.
+        if (isShareAbort(error)) {
+          setShareStatus("idle");
+          return;
+        }
+        // Other Web Share failures fall through to the clipboard fallback.
+      }
+    }
+
+    if (
+      typeof navigator !== "undefined" &&
+      navigator.clipboard &&
+      typeof navigator.clipboard.writeText === "function"
+    ) {
+      try {
+        await navigator.clipboard.writeText(shareText);
+        setShareStatus("copied");
+        return;
+      } catch {
+        // Clipboard access can be denied in insecure or restricted contexts.
+      }
+    }
+
+    setShareStatus("failed");
+  };
 
   return (
     <section
@@ -261,6 +362,14 @@ export function DailySettlementCard({
           <button
             type="button"
             className="inline-flex items-center gap-2 rounded-xl border border-border bg-surface px-4 py-2.5 text-sm font-semibold text-fg transition-colors hover:bg-surface-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+            onClick={() => void handleShare()}
+          >
+            <CopyIcon size={15} />
+            <span>{t("daily.share.button")}</span>
+          </button>
+          <button
+            type="button"
+            className="inline-flex items-center gap-2 rounded-xl border border-border bg-surface px-4 py-2.5 text-sm font-semibold text-fg transition-colors hover:bg-surface-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
             onClick={onBack}
           >
             <span>{copy.settlement.backToHub}</span>
@@ -273,6 +382,17 @@ export function DailySettlementCard({
             <span>{copy.settlement.home}</span>
           </button>
         </div>
+
+        <p
+          role="status"
+          aria-live="polite"
+          aria-atomic="true"
+          className={`m-0 min-h-5 text-xs font-medium ${
+            shareStatus === "failed" ? "text-danger" : "text-success"
+          }`}
+        >
+          {shareFeedback}
+        </p>
 
         <p className="m-0 text-xs text-muted">
           {copy.settlement.streakNow}: {state.currentStreak} ·{" "}

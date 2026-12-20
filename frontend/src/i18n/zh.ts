@@ -687,6 +687,23 @@ const zh: Translation = {
     trainerTitle: "训练家",
     trainerDesc: "创建账号",
   },
+  daily: {
+    share: {
+      button: "分享战绩",
+      header: "宝可梦对战模拟器 — 每日挑战",
+      win: "获胜 · {{turns}} 回合",
+      loss: "落败 · {{turns}} 回合",
+      timeout: "落败 · 达到 {{turns}} 回合上限",
+      tier: "{{name}}（{{id}}）",
+      team: "出战队伍：{{team}}",
+      streak: "当前连胜：{{streak}} 天",
+      teamSeparator: "、",
+      unknownTeam: "未知队伍",
+      shared: "战绩已分享。",
+      copied: "战绩已复制到剪贴板。",
+      failed: "分享失败，请稍后重试。",
+    },
+  },
 };
 
 export default zh;

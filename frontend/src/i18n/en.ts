@@ -689,6 +689,23 @@ const en = {
     trainerTitle: "Trainer",
     trainerDesc: "Create an account",
   },
+  daily: {
+    share: {
+      button: "Share result",
+      header: "Pokémon Battle Simulator — Daily Challenge",
+      win: "WIN · Turns: {{turns}}",
+      loss: "LOSS · Turns: {{turns}}",
+      timeout: "LOSS · turn limit reached ({{turns}} turns)",
+      tier: "{{name}} ({{id}})",
+      team: "Team: {{team}}",
+      streak: "Streak: {{streak}}",
+      teamSeparator: ", ",
+      unknownTeam: "Unknown team",
+      shared: "Result shared.",
+      copied: "Result copied to clipboard.",
+      failed: "Couldn't share the result. Please try again.",
+    },
+  },
 };
 
 export default en;
