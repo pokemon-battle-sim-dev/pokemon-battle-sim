@@ -1,6 +1,5 @@
 import React from "react";
 import ReactDOM from "react-dom/client";
-import "@fontsource-variable/fredoka";
 import "./i18n";
 import "./theme";
 import App from "./App";
@@ -10,6 +9,11 @@ import "./styles/polish.css";
 import "./styles/arena.css";
 import "./styles/responsive.css";
 import "./styles/design-upgrade.css";
+// Design-system foundation: Tailwind layers + token overrides + self-hosted
+// fonts. Imported LAST so the new tokens win over the legacy Deep-Sea Naval
+// palette without touching the 4.5k lines that still read the old var names.
+import "./index.css";
+import "./styles/fonts.css";
 
 ReactDOM.createRoot(document.getElementById("root")!).render(
   <React.StrictMode>

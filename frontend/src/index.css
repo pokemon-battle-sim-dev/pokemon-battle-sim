@@ -1,0 +1,301 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* ============================================================
+   POKÉMON BATTLE SIMULATOR — DESIGN SYSTEM
+   Token foundation (motion / spacing / radius / type) adapted
+   from the pokemonbuilder.app reference. The palette is the
+   "Neon Sticker" night: void ground, violet-ink surfaces, Volt
+   as the one accent, gold for what is earned.
+   ============================================================ */
+
+:root {
+    /* Easing curves */
+    --ease-smooth: cubic-bezier(0.4, 0, 0.2, 1);
+    --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+    --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+    --ease-bounce: cubic-bezier(0.34, 1.56, 0.64, 1);
+    --ease-spring: cubic-bezier(0.175, 0.885, 0.32, 1.275);
+    --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+    --ease-glide: cubic-bezier(0.22, 1.18, 0.36, 1);
+    --ease-pop: cubic-bezier(0.34, 1.56, 0.64, 1);
+
+    /* Durations */
+    --duration-press: 100ms;
+    --duration-fast: 150ms;
+    --duration-slow: 250ms;
+    --duration-entrance: 350ms;
+    --duration-glide: 520ms;
+    --duration-pop: 690ms;
+    --duration-reveal: 560ms;
+
+    /* Press sink */
+    --press-scale: 0.97;
+
+    /* Control heights */
+    --control-h-sm: 1.75rem;
+    --control-h-md: 2.25rem;
+    --control-h-lg: 2.75rem;
+
+    /* Spacing scale — strict 2px grid */
+    --space-0_5: 0.125rem;
+    --space-1:   0.25rem;
+    --space-1_5: 0.375rem;
+    --space-2:   0.5rem;
+    --space-2_5: 0.625rem;
+    --space-3:   0.75rem;
+    --space-3_5: 0.875rem;
+    --space-4:   1rem;
+    --space-5:   1.25rem;
+    --space-6:   1.5rem;
+    --space-8:   2rem;
+    --space-10:  2.5rem;
+    --space-12:  3rem;
+    --space-16:  4rem;
+
+    /* Border radius scale */
+    --radius-sm: 0.375rem;
+    --radius-md: 0.625rem;
+    --radius-lg: 1rem;
+    --radius-xl: 1.375rem;
+    --radius-full: 9999px;
+
+    /* Type scale (11px floor) */
+    --text-2xs:  0.6875rem;
+    --text-xs:   0.75rem;
+    --text-sm:   0.8125rem;
+    --text-base: 0.875rem;
+    --text-md:   1rem;
+    --text-lg:   1.125rem;
+    --text-xl:   1.375rem;
+    --text-2xl:  1.75rem;
+    --text-3xl:  clamp(2rem, 1.4rem + 3vw, 3rem);
+
+    /* Three weights — 600 is the heaviest */
+    --weight-regular:  400;
+    --weight-medium:   500;
+    --weight-semibold: 600;
+
+    --leading-tight:  1.2;
+    --leading-snug:   1.35;
+    --leading-normal: 1.5;
+
+    --tracking-display: -0.04em;
+    --tracking-heading: -0.025em;
+    --tracking-body:    -0.011em;
+    --tracking-caps:    0.06em;
+
+    /* Z-index stack */
+    --z-content: 10;
+    --z-dropdown: 20;
+    --z-sticky: 25;
+    --z-overlay: 30;
+    --z-sidebar: 40;
+    --z-modal: 50;
+    --z-tooltip: 110;
+
+    /* Pokémon canonical stat colours (game-accurate) */
+    --stat-hp:  #FF5959;
+    --stat-atk: #F5AC78;
+    --stat-def: #FAE078;
+    --stat-spa: #9DB7F5;
+    --stat-spd: #A7DB8D;
+    --stat-spe: #FA92B2;
+
+    /* Font families */
+    --font-heading: 'Unbounded', 'Space Grotesk', system-ui, sans-serif;
+    --font-display-mono: 'JetBrains Mono', ui-monospace, monospace;
+    --font-body: 'Space Grotesk', 'Inter', system-ui, sans-serif;
+
+    /* Brand layer (Neon Sticker) */
+    --brand-ink: #1B0A3D;
+    --brand-gold: #FFD23F;
+    --brand-live: #FF3D9A;
+
+    /* Mascot tokens */
+    --mascot-brand: #B860F8;
+    --mascot-white: #F8F4FF;
+    --mascot-shiny: #5CC8FF;
+}
+
+@supports (transition-timing-function: linear(0, 1)) {
+    :root {
+        --ease-glide: linear(0, 0.038, 0.128, 0.245, 0.377, 0.503, 0.619, 0.722, 0.808, 0.878, 0.933, 0.974, 1.002, 1.021, 1.032, 1.037, 1.038, 1.036, 1.032, 1.027, 1.023, 1.018, 1.014, 1.01, 1.007, 1.004, 1.002, 1.001, 1);
+        --ease-pop: linear(0, 0.063, 0.22, 0.42, 0.633, 0.836, 1, 1.12, 1.197, 1.23, 1.228, 1.2, 1.158, 1.109, 1.059, 1.017, 0.984, 0.961, 0.949, 0.946, 0.95, 0.958, 0.969, 0.981, 0.992, 1, 1.007, 1.011, 1.013, 1.012, 1.011, 1.008, 1.006, 1.003, 1.001, 0.999, 1);
+    }
+}
+
+/* ---- Theme palettes ------------------------------------------------------ */
+
+/* `dark` — Neon Sticker night. Default. */
+:root,
+:root[data-theme='dark'] {
+    --color-primary: #7C3AFF;
+    --color-primary-soft: rgba(124, 58, 255, 0.16);
+    --color-on-primary: #FFFFFF;
+    --color-primary-text: #A47BFF;
+    --color-primary-lip: #4A1FB8;
+    --color-accent: #FFD23F;
+    --color-accent-soft: rgba(255, 210, 63, 0.14);
+    --color-bg: #0C0816;
+    --color-surface: #161024;
+    --color-surface-raised: #20173A;
+    --color-surface-hover: #241B3E;
+    --color-surface-active: #2A2048;
+    --color-surface-elevated: #251B42;
+    --color-fg: #F4F1FA;
+    --color-fg-secondary: #CDC4E8;
+    --color-muted: #B9A7E6;
+    --color-inverse: #F4F1FA;
+    --color-on-inverse: #0C0816;
+    --color-border: #2E2448;
+    --color-border-strong: #4A3A75;
+    --color-success: #2DD4BF;
+    --color-danger: #FF5C61;
+    --color-warning: #FBBF24;
+    --color-info: #60A5FA;
+
+    --elevation-1: 0 1px 2px rgba(0,0,0,0.4);
+    --elevation-2: 0 4px 16px -4px rgba(0,0,0,0.55), 0 2px 4px rgba(0,0,0,0.25);
+    --elevation-3: 0 12px 32px -8px rgba(0,0,0,0.65);
+    --elevation-4: 0 20px 48px -12px rgba(0,0,0,0.75);
+}
+
+:root[data-theme='light'] {
+    --color-primary: #6A2BF0;
+    --color-primary-soft: rgba(106, 43, 240, 0.1);
+    --color-on-primary: #ffffff;
+    --color-primary-text: #6A2BF0;
+    --color-primary-lip: #4A1BB5;
+    --color-accent: #8A5A00;
+    --color-accent-soft: rgba(255, 210, 63, 0.24);
+    --color-bg: #F7F5FC;
+    --color-surface: #ffffff;
+    --color-surface-raised: #F1ECFB;
+    --color-surface-hover: #ECE5F9;
+    --color-surface-active: #E5DBF6;
+    --color-surface-elevated: #F4EFFB;
+    --color-fg: #170F2B;
+    --color-fg-secondary: #3B3354;
+    --color-muted: #5B4F78;
+    --color-inverse: #170F2B;
+    --color-on-inverse: #F7F5FC;
+    --color-border: #E4DCF5;
+    --color-border-strong: #CDBFEC;
+    --color-success: #047857;
+    --color-danger: #B91C1C;
+    --color-warning: #B45309;
+    --color-info: #1D4ED8;
+
+    --elevation-1: 0 1px 2px rgba(23,15,43,0.06), 0 1px 3px rgba(23,15,43,0.04);
+    --elevation-2: 0 1px 2px rgba(23,15,43,0.04), 0 6px 16px -4px rgba(23,15,43,0.10);
+    --elevation-3: 0 2px 6px -2px rgba(23,15,43,0.06), 0 14px 32px -10px rgba(23,15,43,0.14);
+    --elevation-4: 0 4px 10px -4px rgba(23,15,43,0.08), 0 24px 52px -16px rgba(23,15,43,0.20);
+}
+
+/* ============================================================
+   LEGACY REMAP
+   The existing 4.5k-line CSS reads these variable names. Point
+   them at the new design system so every legacy component picks
+   up the palette, type and radius without being rewritten.
+   ============================================================ */
+:root {
+    --bg: var(--color-bg);
+    --bg2: #120D20;
+    --bg-panel: var(--color-surface);
+    --bg-elevated: var(--color-surface-raised);
+    --bg-input: #0A0614;
+
+    --surface: var(--color-surface);
+    --surface-2: var(--color-surface-raised);
+    --surface-3: #241A40;
+    --surface-4: #2A2147;
+    --surface-5: #20173A;
+    --surface-6: #2E2448;
+    --surface-deep: #0A0614;
+    --surface-deeper: #080510;
+
+    --border: var(--color-border);
+    --border-strong: var(--color-border-strong);
+    --line-2: var(--color-border);
+
+    --bg-grad:
+        radial-gradient(ellipse at 50% -18%, rgba(124, 58, 255, 0.20), transparent 50%),
+        radial-gradient(1200px 620px at 84% -10%, #1B0F38 0%, transparent 56%),
+        radial-gradient(900px 520px at -10% 110%, #170B2E 0%, transparent 52%);
+
+    --text: var(--color-fg);
+    --text-dim: var(--color-muted);
+    --text-faint: #7C6BA6;
+
+    --accent: var(--color-primary);
+    --accent-2: var(--color-info);
+    --accent-3: var(--color-accent);
+    --danger: var(--color-danger);
+    --success: var(--color-success);
+    --warn: var(--color-warning);
+    --info: var(--color-info);
+
+    --panel-grad: linear-gradient(148deg, rgba(32, 23, 58, 0.96), rgba(12, 8, 22, 0.98));
+    --card-grad: linear-gradient(145deg, #20173A, #161024);
+    --card-grad-2: linear-gradient(142deg, #251B42, #1A1330);
+    --elev-grad: linear-gradient(145deg, #221A3D, #181129);
+    --arena-grad: linear-gradient(180deg, #231A3E 0%, #1D1534 48%, #140E26 100%);
+    --hero-grad:
+        radial-gradient(ellipse at 76% 18%, rgba(124, 58, 255, 0.38), transparent 36%),
+        radial-gradient(ellipse at 86% 92%, rgba(255, 61, 154, 0.22), transparent 38%),
+        linear-gradient(120deg, #1C1038 0%, #241740 48%, #2E1B52 100%);
+    --hud-grad: linear-gradient(140deg, rgba(24, 17, 42, 0.93), rgba(12, 8, 22, 0.96));
+
+    --topbar-bg: rgba(12, 8, 22, 0.84);
+    --btn-sec-bg: #20173A;
+    --btn-sec-border: #3A2C63;
+    --btn-sec-text: #E9E3F7;
+    --btn-hover-bg: #2A2147;
+    --btn-hover-border: #5B4A8E;
+    --chip-bg: #251B42;
+    --chip-border: #3F3170;
+    --chip-text: #E3DBF5;
+
+    --gold: var(--color-accent);
+    --gold-soft: var(--color-accent);
+    --gold-text: var(--color-accent);
+
+    --radius: var(--radius-lg);
+    --radius-sm: var(--radius-md);
+    --shadow: var(--elevation-4);
+    --shadow-soft: var(--elevation-2);
+
+    --font: var(--font-body);
+    --font-display: var(--font-heading);
+}
+
+/* Primary actions: Volt instead of the legacy danger-red gradient. */
+button.primary,
+.nav-btn-primary {
+    background: linear-gradient(135deg, #8B5CF6, #7C3AFF);
+    border-color: rgba(255, 255, 255, 0.16);
+    color: #ffffff;
+    box-shadow: 0 8px 22px rgba(124, 58, 255, 0.28);
+}
+
+button.primary:hover:not(:disabled),
+.nav-btn-primary:hover:not(:disabled) {
+    background: linear-gradient(135deg, #9D6BFF, #8B5CF6);
+    box-shadow: 0 10px 26px rgba(124, 58, 255, 0.38);
+}
+
+html,
+body,
+#root {
+    background: var(--color-bg);
+    background-image: var(--bg-grad);
+    color: var(--color-fg);
+    font-family: var(--font-body);
+    -webkit-font-smoothing: antialiased;
+}
+
+h1, h2, h3, h4 {
+    font-family: var(--font-heading);
+}
