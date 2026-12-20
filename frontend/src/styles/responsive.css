@@ -86,6 +86,67 @@
   }
 }
 
+/* ---- Persistent top bar: keep every control inside the viewport ---- */
+/* Below the 1320px content cap the full brand + labels + actions no longer
+   fit together. The theme/language switches become icon-only pills; their
+   title/aria-label still describes the action. */
+@media (max-width: 1340px) {
+  .naval-topbar .header-toggle > span {
+    display: none;
+  }
+}
+
+/* The wordmark steps aside before the navigation labels do, so the brand
+   mark stays anchored while the primary tabs remain readable. */
+@media (max-width: 1279px) {
+  .naval-topbar .brand > span:not(.brand-mark) {
+    display: none;
+  }
+}
+
+/* Compact nav (icons only) when the wordmark is already hidden. */
+@media (max-width: 1023px) {
+  .naval-topbar .nav {
+    gap: 2px;
+  }
+  .naval-topbar .nav button {
+    padding: 6px 8px;
+    min-inline-size: 36px;
+  }
+  .naval-topbar .nav button > span:not(.nav-live-dot) {
+    display: none;
+  }
+}
+
+/* Phones: the account pill is icon-only below 560px, so it must not be
+   shrunk below its avatar. Narrow phones use tighter controls to fit. */
+@media (max-width: 560px) {
+  .naval-topbar .acct-menu-wrap {
+    flex: 0 0 auto;
+  }
+}
+
+@media (max-width: 380px) {
+  .naval-topbar .topbar-inner {
+    padding: 0 6px;
+    gap: 4px;
+  }
+  .naval-topbar .nav {
+    gap: 0;
+  }
+  .naval-topbar .nav button {
+    min-inline-size: 32px;
+    padding: 6px;
+  }
+  .naval-topbar .top-actions {
+    gap: 2px;
+  }
+  .naval-topbar .header-toggle {
+    min-inline-size: 30px;
+    padding: 6px;
+  }
+}
+
 /* Runtime device-mode hooks driven by useDeviceMode() (<html data-device="...">) */
 :root[data-device="mobile"] .nav-btn,
 :root[data-device="mobile"] .vault-tab,

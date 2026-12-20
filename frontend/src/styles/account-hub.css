@@ -6,6 +6,8 @@
 /* ---- Header Dropdown Trigger & Menu ---- */
 .acct-menu-wrap {
   position: relative;
+  flex: 0 1 auto;
+  min-width: 0;
 }
 
 .acct-avatar-trigger {
@@ -21,6 +23,8 @@
   font-weight: 700;
   cursor: pointer;
   white-space: nowrap;
+  max-width: 100%;
+  min-width: 0;
   transition: border-color 0.18s ease, background 0.18s ease;
 }
 
@@ -36,6 +40,17 @@
   background: radial-gradient(circle, color-mix(in srgb, var(--color-primary) 30%, transparent), var(--color-surface));
   border: 1px solid var(--border-strong);
   object-fit: contain;
+  flex-shrink: 0;
+}
+
+.acct-trigger-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.acct-trigger-caret {
   flex-shrink: 0;
 }
 
