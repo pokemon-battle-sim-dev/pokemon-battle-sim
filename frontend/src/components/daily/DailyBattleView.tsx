@@ -300,7 +300,7 @@ export function DailyBattleView({
 
       {settlement && (
         <div
-          className="daily-settlement-overlay fixed inset-0 z-50 overflow-y-auto bg-black/70 px-3 py-6 backdrop-blur-sm sm:px-6 sm:py-10"
+          className="daily-settlement-overlay fixed inset-0 z-[110] overflow-y-auto bg-black/70 px-3 py-6 backdrop-blur-sm sm:px-6 sm:py-10"
           role="dialog"
           aria-modal="true"
           aria-label={i18n.language.toLowerCase().startsWith("zh") ? "每日挑战结算" : "Daily Challenge result"}

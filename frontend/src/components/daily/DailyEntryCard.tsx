@@ -5,6 +5,7 @@ import { useTodayKey } from "../../hooks/useTodayKey";
 import { ensureEvaluated, getDailyBoss, loadDailyState } from "../../utils/dailyChallenge";
 import { getDailyCopy, formatCopy } from "../../utils/dailyCopy";
 import { getPokemonSprite } from "../../utils/pokemonAssets";
+import { titleCase } from "../../utils/format";
 import { dayUnit, formatDateLabel, tierLabel } from "./dailyUi";
 import { ArrowRightIcon, CheckIcon, ShieldIcon, SparklesIcon } from "../Icons";
 
@@ -124,7 +125,7 @@ export function DailyEntryCard({
                 <span className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-full bg-bg/60">
                   <img
                     src={getPokemonSprite(entry.pokemon.name, "front")}
-                    alt={entry.pokemon.name}
+                    alt={titleCase(entry.pokemon.name)}
                     loading="lazy"
                     className="h-10 w-10 object-contain"
                     onError={(event) => {
@@ -134,7 +135,7 @@ export function DailyEntryCard({
                 </span>
                 <span className="min-w-0">
                   <span className="block font-display text-2xs text-muted">#{String(index + 1).padStart(2, "0")}</span>
-                  <span className="block truncate text-xs font-semibold text-fg">{entry.pokemon.name}</span>
+                  <span className="block truncate text-xs font-semibold text-fg">{titleCase(entry.pokemon.name)}</span>
                 </span>
               </li>
             ))}
