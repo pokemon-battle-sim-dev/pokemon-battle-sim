@@ -57,4 +57,6 @@ pokemon-battle-sim-stable.tar
 # Local code-metrics tooling (scc binary, not committed)
 .tools/
 
+# RAG semantic-search index (local derived data, rebuild with tools/rag/rag.py index)
+tools/rag/store/
 
