@@ -1,7 +1,7 @@
 import { useState, type CSSProperties } from "react";
 import { useTranslation } from "react-i18next";
 import type { MoveInfo } from "../../types";
-import type { MoveWinRateEvaluation } from "../../battle/engine/mcts";
+import type { CoachAction, MoveWinRateEvaluation } from "../../battle/engine/mcts";
 import { moveClassName, titleCase, typeColor } from "../../utils/format";
 import { TYPE_CHART } from "../../battle/engine/typeChart";
 import { MoveTooltip } from "../MoveTooltip";
@@ -30,6 +30,7 @@ export function MoveSelector({
   opponentAbility = "",
   typeChart,
   coachEvals,
+  bestAction = null,
   bestMoveIndex,
   onUse,
   onBack,
@@ -40,6 +41,7 @@ export function MoveSelector({
   opponentAbility?: string;
   typeChart?: Record<string, Record<string, number>>;
   coachEvals?: MoveWinRateEvaluation[];
+  bestAction?: CoachAction | null;
   bestMoveIndex?: number;
   onUse: (index: number) => void;
   onBack: () => void;
@@ -57,7 +59,14 @@ export function MoveSelector({
       <div className="command-head">
         <div>
           <div className="command-eyebrow">{t("battle.moveEyebrow")}</div>
-          <h2>{t("battle.chooseMove")}</h2>
+          <h2>
+            {t("battle.chooseMove")}
+            {bestAction?.kind === "switch" && (
+              <span className="coach-delta-pill pos" style={{ marginLeft: 8, fontSize: "0.7rem" }}>
+                Tip: Switch → {titleCase(bestAction.label)} ({Math.round(bestAction.winRate * 100)}%)
+              </span>
+            )}
+          </h2>
         </div>
         <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
           <button
@@ -88,7 +97,14 @@ export function MoveSelector({
           const accent = typeColor(m.move_type);
           const eff = computeEffectiveness(m, opponentTypes, opponentAbility, chart);
           const ev = coachEvals?.find((e) => e.moveIndex === i);
-          const isBest = coachEvals != null && bestMoveIndex === i;
+          const isBest =
+            coachEvals != null &&
+            bestMoveIndex === i &&
+            bestAction?.kind !== "switch";
+          const isBestMoveOnly =
+            coachEvals != null &&
+            bestMoveIndex === i &&
+            bestAction?.kind === "switch";
           const pct = ev ? Math.round(ev.winRate * 100) : null;
           const deltaPct = ev ? Math.round(ev.delta * 100) : null;
           return (
@@ -115,6 +131,7 @@ export function MoveSelector({
                 <strong>
                   {titleCase(m.name)}
                   {isBest && <span className="coach-best-tag">★ BEST</span>}
+                  {isBestMoveOnly && <span className="coach-best-tag" style={{ opacity: 0.72 }}>TOP MOVE</span>}
                 </strong>
                 <small>
                   {moveClassName(m.damage_class)} ·{" "}

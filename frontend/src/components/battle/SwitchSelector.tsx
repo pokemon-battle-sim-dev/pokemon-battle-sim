@@ -1,6 +1,7 @@
 import type { CSSProperties } from "react";
 import { useTranslation } from "react-i18next";
 import type { TeamMemberInfo } from "../../types";
+import type { SwitchWinRateEvaluation } from "../../battle/engine/mcts";
 import { titleCase, typeColor } from "../../utils/format";
 import { getPokemonImage } from "../../utils/pokemonAssets";
 import { StatusChips } from "../StatusChips";
@@ -14,6 +15,8 @@ export function SwitchSelector({
   onSwitch,
   onBack,
   busy,
+  coachSwitchEvals,
+  bestSwitchIndex = null,
 }: {
   team: TeamMemberInfo[];
   activeIdx: number;
@@ -21,6 +24,8 @@ export function SwitchSelector({
   onSwitch: (index: number) => void;
   onBack?: () => void;
   busy: boolean;
+  coachSwitchEvals?: SwitchWinRateEvaluation[];
+  bestSwitchIndex?: number | null;
 }) {
   const { t } = useTranslation();
   return (
@@ -50,6 +55,10 @@ export function SwitchSelector({
         {team.map((member, idx) => {
           const fainted = member.fainted || member.current_hp <= 0;
           const active = idx === activeIdx;
+          const swEv = coachSwitchEvals?.find((e) => e.targetIndex === idx);
+          const isBestSw = swEv != null && bestSwitchIndex === idx;
+          const swPct = swEv ? Math.round(swEv.winRate * 100) : null;
+          const swDelta = swEv ? Math.round(swEv.delta * 100) : null;
           return (
             <div
               key={member.id ?? idx}
@@ -68,6 +77,15 @@ export function SwitchSelector({
                   <span className="slot-pill">Lv.{member.level}</span>
                   {active && <span className="slot-pill lead">{t("battle.onField")}</span>}
                   {fainted && <span className="slot-pill">{t("battle.faintedTag")}</span>}
+                  {isBestSw && <span className="coach-best-tag">★ BEST</span>}
+                  {swEv && swPct !== null && swDelta !== null && (
+                    <span
+                      className={`coach-delta-pill ${swDelta > 0 ? "pos" : swDelta < 0 ? "neg" : "flat"}`}
+                      style={{ marginTop: 0 }}
+                    >
+                      {swPct}% ({swDelta >= 0 ? `+${swDelta}%` : `${swDelta}%`})
+                    </span>
+                  )}
                 </div>
                 <HealthBar current={member.current_hp} max={member.max_hp} />
                 <StatusChips

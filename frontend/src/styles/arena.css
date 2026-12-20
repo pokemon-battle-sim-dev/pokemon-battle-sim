@@ -197,6 +197,23 @@
   padding: 5px 12px;
 }
 
+.coach-call-pill {
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 0.69rem;
+  font-weight: 800;
+  white-space: nowrap;
+  background: rgba(59, 130, 246, 0.22);
+  color: #bfdbfe;
+  border: 1px solid rgba(59, 130, 246, 0.45);
+}
+
+.coach-call-pill.switch {
+  background: rgba(16, 185, 129, 0.22);
+  color: #a7f3d0;
+  border-color: rgba(16, 185, 129, 0.5);
+}
+
 .arena-local-select {
   padding: 4px 8px;
   border-radius: 999px;
