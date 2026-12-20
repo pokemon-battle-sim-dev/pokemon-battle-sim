@@ -59,7 +59,10 @@ function profile(name: string, overrides: Partial<PokemonProfile> = {}): Pokemon
 }
 
 const CHARIZARD: PokemonProfile = {
-  id: 6,
+  // Synthetic fixture: this ID is absent from the bundled learnset, so these
+  // tests keep exercising the legacy move_names pool. Real-data level gating
+  // and the default gated builder are covered in levelData.test.ts.
+  id: 9001,
   name: "charizard",
   weight: 90.5,
   height: 1.7,
@@ -83,7 +86,7 @@ const CHARIZARD: PokemonProfile = {
 
 const DITTO: PokemonProfile = {
   ...profile("ditto"),
-  id: 132,
+  id: 9002,
   abilities: ["limber"],
   // Water typing: none of the three moves below gets STAB, so the two plain
   // status moves tie on score and must keep their original order.

@@ -462,6 +462,11 @@ const en = {
     moveBuild: "Move Architecture",
     buildTab: "Moves & Strategy",
     statsTab: "Attributes & Stats",
+    levelLabel: "Level",
+    levelHint:
+      "Lv.{{level}} · {{count}} level-up moves unlocked. Moves and stats update with the level.",
+    growthInfo:
+      "Growth curve: {{curve}} · {{exp}} EXP to reach Lv.{{level}} (XP pacing only; stats use level scaling)",
     guided: "Guided Strategy",
     manual: "Full Learnset",
     recommendedMoves: "Recommended Move Set · click to toggle",
