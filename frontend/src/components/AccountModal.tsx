@@ -45,6 +45,7 @@ export function AccountModal() {
         await login(username, password);
       }
       setPassword("");
+      closeModal();
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
     } finally {

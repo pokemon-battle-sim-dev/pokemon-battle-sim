@@ -5,21 +5,30 @@ import { LandingPage } from "./pages/LandingPage";
 import { LocalBattlePage } from "./pages/LocalBattlePage";
 import { PokedexPage } from "./pages/PokedexPage";
 import { TeamBuilderPage } from "./pages/TeamBuilderPage";
+import { AccountPage } from "./pages/AccountPage";
 import { useBootstrap } from "./hooks/useBootstrap";
 import { useImagePreload } from "./hooks/useImagePreload";
 import { TeamBuilderProvider, useTeamBuilder } from "./store/teamBuilder";
 import { AccountProvider } from "./store/account";
 import { AccountModal } from "./components/AccountModal";
+import type { AccountHubTab } from "./components/account/AccountDropdown";
 import { AppHeader, type HeaderPage } from "./components/AppHeader";
 import { RefreshIcon, SwordsIcon } from "./components/Icons";
 
-type Page = "landing" | "team" | "pokedex" | "battle" | "local";
+type Page = "landing" | "team" | "pokedex" | "battle" | "local" | "account";
 
 function toHeaderPage(page: Page): HeaderPage {
   if (page === "battle" || page === "local") return "battle";
   if (page === "pokedex") return "pokedex";
   if (page === "landing") return "landing";
+  if (page === "account") return "account";
   return "team";
+}
+
+function accountTabFromHash(): AccountHubTab | null {
+  const m = window.location.hash.match(/^#\/account(?:\/(overview|teams|pokemon|history))?$/);
+  if (!m) return null;
+  return (m[1] as AccountHubTab) || "overview";
 }
 
 function battleIdFromHash(): string | null {
@@ -47,7 +56,16 @@ function AppInner() {
   const imagePreload = useImagePreload(catalog);
   const { openNewBuilder } = useTeamBuilder();
   const [page, setPage] = useState<Page>(() =>
-    battleIdFromHash() ? "battle" : isLocalBattleHash() ? "local" : "landing"
+    battleIdFromHash()
+      ? "battle"
+      : isLocalBattleHash()
+        ? "local"
+        : accountTabFromHash()
+          ? "account"
+          : "landing"
+  );
+  const [accountTab, setAccountTab] = useState<AccountHubTab>(
+    () => accountTabFromHash() ?? "overview"
   );
   const [battleId, setBattleId] = useState<string | null>(battleIdFromHash);
 
@@ -57,11 +75,17 @@ function AppInner() {
         setPage("local");
         return;
       }
+      const acctTab = accountTabFromHash();
+      if (acctTab) {
+        setAccountTab(acctTab);
+        setPage("account");
+        return;
+      }
       const id = battleIdFromHash();
       if (id) {
         setBattleId(id);
         setPage("battle");
-      } else if (page === "battle" || page === "local") {
+      } else if (page === "battle" || page === "local" || page === "account") {
         setBattleId(null);
         setPage("team");
       }
@@ -69,6 +93,12 @@ function AppInner() {
     window.addEventListener("hashchange", onHashChange);
     return () => window.removeEventListener("hashchange", onHashChange);
   }, [page]);
+
+  const openAccountHub = (tab: AccountHubTab) => {
+    setAccountTab(tab);
+    setPage("account");
+    window.location.hash = `#/account/${tab}`;
+  };
 
   const startBattle = (id: string) => {
     setBattleId(id);
@@ -146,6 +176,25 @@ function AppInner() {
         onLocalBattle={launchLocalBattle}
       />
     );
+  } else if (page === "account") {
+    content = (
+      <AccountPage
+        catalog={catalog}
+        initialTab={accountTab}
+        onTabChange={(tName) => {
+          setAccountTab(tName);
+          window.location.hash = `#/account/${tName}`;
+        }}
+        onOpenBuilder={() => {
+          setPage("team");
+          window.location.hash = "";
+        }}
+        onBack={() => {
+          setPage("landing");
+          window.location.hash = "";
+        }}
+      />
+    );
   } else if (page === "pokedex") {
     content = catalog ? (
       <PokedexPage catalog={catalog} onBack={() => setPage("team")} onBuild={buildFromPokedex} />
@@ -191,6 +240,7 @@ function AppInner() {
         currentPage={toHeaderPage(page)}
         hasActiveBattle={Boolean(battleId)}
         onNavigate={navigate}
+        onOpenAccountHub={openAccountHub}
       />
       <AccountModal />
       {content}
