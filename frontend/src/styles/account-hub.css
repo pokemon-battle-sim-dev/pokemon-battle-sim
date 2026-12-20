@@ -33,7 +33,7 @@
   width: 24px;
   height: 24px;
   border-radius: 999px;
-  background: radial-gradient(circle, rgba(91, 158, 245, 0.25), rgba(15, 23, 42, 0.85));
+  background: radial-gradient(circle, color-mix(in srgb, var(--color-primary) 30%, transparent), var(--color-surface));
   border: 1px solid var(--border-strong);
   object-fit: contain;
   flex-shrink: 0;
@@ -46,7 +46,7 @@
   width: 268px;
   border-radius: 14px;
   border: 1px solid var(--border-strong);
-  background: var(--surface, #0f1c2e);
+  background: var(--surface, var(--color-surface));
   box-shadow: 0 20px 54px rgba(0, 0, 0, 0.55);
   z-index: 200;
   overflow: hidden;
@@ -60,7 +60,7 @@
   gap: 10px;
   padding: 14px 14px 12px;
   border-bottom: 1px solid var(--border);
-  background: linear-gradient(135deg, rgba(91, 158, 245, 0.1), transparent 70%);
+  background: linear-gradient(135deg, color-mix(in srgb, var(--color-primary) 14%, transparent), transparent 70%);
 }
 
 .acct-dd-avatar {
@@ -141,7 +141,7 @@
 .acct-dd-count {
   padding: 1px 7px;
   border-radius: 999px;
-  background: var(--surface-3, rgba(255, 255, 255, 0.08));
+  background: var(--surface-3, var(--color-surface-raised));
   color: var(--text-dim);
   font-size: 0.68rem;
   font-weight: 700;
@@ -155,11 +155,11 @@
 }
 
 .acct-dd-item.danger {
-  color: #fca5a5;
+  color: var(--color-danger);
 }
 
 .acct-dd-item.danger:hover {
-  background: rgba(239, 68, 68, 0.14);
+  background: color-mix(in srgb, var(--color-danger) 14%, transparent);
 }
 
 /* ---- Title Badges ---- */
@@ -174,12 +174,12 @@
   letter-spacing: 0.02em;
   white-space: nowrap;
 }
-.title-badge.tone-slate { background: rgba(148, 163, 184, 0.2); color: #e2e8f0; border: 1px solid rgba(148, 163, 184, 0.35); }
-.title-badge.tone-blue { background: rgba(59, 130, 246, 0.22); color: #93c5fd; border: 1px solid rgba(59, 130, 246, 0.4); }
-.title-badge.tone-emerald { background: rgba(16, 185, 129, 0.22); color: #6ee7b7; border: 1px solid rgba(16, 185, 129, 0.4); }
-.title-badge.tone-gold { background: rgba(245, 158, 11, 0.22); color: #fde68a; border: 1px solid rgba(245, 158, 11, 0.45); }
-.title-badge.tone-violet { background: rgba(139, 92, 246, 0.24); color: #ddd6fe; border: 1px solid rgba(139, 92, 246, 0.42); }
-.title-badge.tone-crimson { background: rgba(244, 63, 94, 0.22); color: #fecdd3; border: 1px solid rgba(244, 63, 94, 0.42); }
+.title-badge.tone-slate { background: color-mix(in srgb, var(--color-muted) 20%, transparent); color: var(--color-fg-secondary); border: 1px solid color-mix(in srgb, var(--color-muted) 35%, transparent); }
+.title-badge.tone-blue { background: color-mix(in srgb, var(--color-info) 22%, transparent); color: var(--color-info); border: 1px solid color-mix(in srgb, var(--color-info) 40%, transparent); }
+.title-badge.tone-emerald { background: color-mix(in srgb, var(--color-success) 22%, transparent); color: var(--color-success); border: 1px solid color-mix(in srgb, var(--color-success) 40%, transparent); }
+.title-badge.tone-gold { background: color-mix(in srgb, var(--color-accent) 22%, transparent); color: var(--color-accent); border: 1px solid color-mix(in srgb, var(--color-accent) 45%, transparent); }
+.title-badge.tone-violet { background: color-mix(in srgb, var(--color-primary) 26%, transparent); color: var(--color-primary-text); border: 1px solid color-mix(in srgb, var(--color-primary) 45%, transparent); }
+.title-badge.tone-crimson { background: color-mix(in srgb, var(--color-danger) 22%, transparent); color: var(--color-danger); border: 1px solid color-mix(in srgb, var(--color-danger) 42%, transparent); }
 
 /* ---- Full-Page Account Hub ---- */
 .acct-hub-page {
@@ -196,7 +196,7 @@
   justify-content: space-between;
   gap: 12px;
   overflow: hidden;
-  border: 1px solid rgba(255, 255, 255, 0.14);
+  border: 1px solid color-mix(in srgb, var(--color-fg) 14%, transparent);
   box-shadow: 0 18px 42px rgba(0, 0, 0, 0.3);
 }
 
@@ -204,7 +204,7 @@
   content: "";
   position: absolute;
   inset: 0;
-  background-image: radial-gradient(rgba(255, 255, 255, 0.16) 1px, transparent 1px);
+  background-image: radial-gradient(color-mix(in srgb, var(--color-fg) 16%, transparent) 1px, transparent 1px);
   background-size: 20px 20px;
   opacity: 0.25;
   pointer-events: none;
@@ -216,10 +216,10 @@
 }
 
 .acct-banner .title-badge {
-  background: rgba(15, 23, 42, 0.62);
+  background: color-mix(in srgb, var(--color-bg) 64%, transparent);
   backdrop-filter: blur(8px);
-  border-color: rgba(255, 255, 255, 0.28);
-  color: #fff;
+  border-color: color-mix(in srgb, var(--color-fg) 28%, transparent);
+  color: var(--color-fg);
 }
 
 .acct-hub-layout {
@@ -239,7 +239,7 @@
   top: 78px;
   border-radius: 20px;
   border: 1px solid var(--border-strong);
-  background: var(--surface, rgba(15, 28, 46, 0.94));
+  background: var(--surface, var(--color-surface));
   padding: 20px;
   display: flex;
   flex-direction: column;
@@ -257,8 +257,8 @@
   width: 96px;
   height: 96px;
   border-radius: 24px;
-  background: radial-gradient(circle at 50% 40%, rgba(255, 255, 255, 0.14), rgba(15, 23, 42, 0.9));
-  border: 3px solid var(--surface, #0f1c2e);
+  background: radial-gradient(circle at 50% 40%, color-mix(in srgb, var(--color-fg) 14%, transparent), var(--color-surface));
+  border: 3px solid var(--surface, var(--color-surface));
   box-shadow: 0 10px 28px rgba(0, 0, 0, 0.35);
   display: grid;
   place-items: center;
@@ -345,7 +345,7 @@
 .acct-progress-fill {
   height: 100%;
   border-radius: 999px;
-  background: linear-gradient(90deg, #3b82f6, #10b981);
+  background: linear-gradient(90deg, var(--color-primary), var(--color-success));
   transition: width 0.35s ease;
 }
 
@@ -391,7 +391,7 @@
 }
 
 .acct-swatch.active {
-  border-color: #fff;
+  border-color: var(--color-fg);
   box-shadow: 0 0 0 2px var(--accent-2);
 }
 
@@ -437,7 +437,7 @@
 
 .acct-hub-tab.active {
   color: var(--text);
-  border-bottom-color: var(--accent, #ef4444);
+  border-bottom-color: var(--accent);
 }
 
 .acct-filter-bar {
@@ -468,7 +468,7 @@
 .acct-filter-pill.active {
   background: var(--accent-2);
   border-color: var(--accent-2);
-  color: #fff;
+  color: var(--color-on-primary);
 }
 
 /* ---- Titles / Achievement Showcase Grid ---- */
@@ -497,7 +497,7 @@
 
 .acct-title-card.equipped {
   border-color: var(--accent-2);
-  box-shadow: 0 0 0 1px rgba(91, 158, 245, 0.3);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--color-info) 30%, transparent);
 }
 
 .acct-title-card small {
@@ -516,8 +516,8 @@
   border-radius: 20px;
   border: 1px solid var(--border-strong);
   background:
-    radial-gradient(ellipse at 0% 0%, color-mix(in srgb, var(--deck-accent, #3b82f6) 18%, transparent), transparent 55%),
-    var(--surface, rgba(15, 28, 46, 0.92));
+    radial-gradient(ellipse at 0% 0%, color-mix(in srgb, var(--deck-accent, var(--color-primary)) 18%, transparent), transparent 55%),
+    var(--surface, var(--color-surface));
   padding: 18px;
   display: flex;
   flex-direction: column;
@@ -555,8 +555,8 @@
   letter-spacing: 0.05em;
   text-transform: uppercase;
 }
-.pb-side-pill.player { background: rgba(16, 185, 129, 0.2); color: #6ee7b7; }
-.pb-side-pill.opponent { background: rgba(244, 63, 94, 0.2); color: #fda4af; }
+.pb-side-pill.player { background: color-mix(in srgb, var(--color-success) 20%, transparent); color: var(--color-success); }
+.pb-side-pill.opponent { background: color-mix(in srgb, var(--color-danger) 20%, transparent); color: var(--color-danger); }
 
 .pb-score-pill {
   display: inline-flex;
@@ -583,8 +583,8 @@
   border-radius: 14px;
   border: 1px solid var(--border);
   background:
-    radial-gradient(circle at 50% 35%, color-mix(in srgb, var(--slot-accent, #64748b) 22%, transparent), transparent 70%),
-    var(--surface-2, rgba(255, 255, 255, 0.04));
+    radial-gradient(circle at 50% 35%, color-mix(in srgb, var(--slot-accent, var(--color-muted)) 22%, transparent), transparent 70%),
+    var(--surface-2, var(--color-surface-raised));
   padding: 10px 8px;
   display: flex;
   flex-direction: column;
@@ -631,7 +631,7 @@
   font-weight: 800;
   padding: 1px 6px;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.08);
+  background: color-mix(in srgb, var(--color-fg) 8%, transparent);
   color: var(--text-dim);
 }
 
@@ -732,8 +732,8 @@
 .acct-pts-pill {
   padding: 2px 8px;
   border-radius: 999px;
-  background: rgba(245, 158, 11, 0.18);
-  color: #fde68a;
+  background: color-mix(in srgb, var(--color-accent) 18%, transparent);
+  color: var(--color-accent);
   font-size: 0.7rem;
   font-weight: 800;
   font-variant-numeric: tabular-nums;

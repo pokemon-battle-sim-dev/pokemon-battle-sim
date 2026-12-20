@@ -7,7 +7,7 @@ export function StatStages({ stages }: { stages: Record<string, number> }) {
     const stage = Number(stages?.[key] ?? 0);
     if (stage === 0) return null;
     const positive = stage > 0;
-    const color = positive ? "#34d399" : "#f87171";
+    const color = positive ? "var(--color-success)" : "var(--color-danger)";
     const text = positive ? `+${stage}` : String(stage);
     return { key, label: statName(key), text, color };
   }).filter((x): x is NonNullable<typeof x> => x !== null);

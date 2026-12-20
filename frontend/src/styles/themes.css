@@ -72,98 +72,85 @@
 
 [data-theme="light"] .hp-bar-track,
 [data-theme="light"] .hp-track-pro {
-  background: rgba(15, 32, 56, 0.1);
-  border-color: rgba(15, 32, 56, 0.14);
+  background: var(--color-border);
+  border-color: var(--color-border-strong);
 }
 [data-theme="light"] .stat-bar .track {
-  background: rgba(15, 32, 56, 0.09);
+  background: var(--color-border);
 }
 [data-theme="light"] .hp-num {
-  color: #122033;
+  color: var(--color-fg);
 }
 [data-theme="light"] .arena-divider {
-  background: rgba(255, 255, 255, 0.86);
-  border-color: rgba(20, 42, 74, 0.18);
+  background: var(--color-surface);
+  border-color: var(--color-border-strong);
 }
 [data-theme="light"] .arena-divider span {
-  color: #36506e;
+  color: var(--color-fg-secondary);
 }
 [data-theme="light"] .arena-vignette {
-  background: radial-gradient(ellipse at center, transparent 48%, rgba(28, 56, 92, 0.12) 100%);
+  background: radial-gradient(ellipse at center, transparent 48%, color-mix(in srgb, var(--color-fg) 14%, transparent) 100%);
 }
 [data-theme="light"] .arena-bottom-shade {
-  background: linear-gradient(180deg, transparent, rgba(164, 188, 214, 0.22));
+  background: linear-gradient(180deg, transparent, color-mix(in srgb, var(--color-fg) 18%, transparent));
 }
 [data-theme="light"] .arena-pro::before {
   background:
-    radial-gradient(ellipse at 76% 30%, rgba(84, 138, 206, 0.16), transparent 36%),
-    radial-gradient(ellipse at 22% 74%, rgba(62, 168, 136, 0.14), transparent 38%);
+    radial-gradient(ellipse at 76% 30%, color-mix(in srgb, var(--color-primary) 18%, transparent), transparent 36%),
+    radial-gradient(ellipse at 22% 74%, color-mix(in srgb, var(--color-accent) 14%, transparent), transparent 38%);
 }
 [data-theme="light"] .arena-side-label {
-  color: #2b435d;
+  color: var(--color-fg-secondary);
 }
 [data-theme="light"] .fighter-hud {
-  border-color: rgba(24, 50, 88, 0.16);
-  box-shadow: 0 12px 28px rgba(22, 46, 82, 0.12);
+  border-color: var(--color-border-strong);
+  box-shadow: 0 12px 28px color-mix(in srgb, var(--color-fg) 14%, transparent);
 }
 [data-theme="light"] .hud-name strong {
-  color: #112238;
+  color: var(--color-fg);
 }
 [data-theme="light"] .hud-name small,
 [data-theme="light"] .ability-label,
 [data-theme="light"] .hud-hp > div:first-child,
 [data-theme="light"] .hud-hp b i {
-  color: #4b617a;
+  color: var(--color-muted);
 }
 [data-theme="light"] .hud-hp b {
-  color: #112238;
+  color: var(--color-fg);
 }
 [data-theme="light"] .level-pill {
-  background: #e5edf7;
-  border-color: #c5d4e7;
-  color: #243b57;
+  background: var(--color-surface-raised);
+  border-color: var(--color-border-strong);
+  color: var(--color-fg);
 }
 [data-theme="light"] .command-card {
-  background: linear-gradient(145deg, #ffffff, #f2f6fb);
-  border-color: #cfdbe9;
+  background: var(--color-surface);
+  border-color: var(--color-border-strong);
 }
 [data-theme="light"] .command-card:hover {
-  background: linear-gradient(145deg, #ffffff, #e8f0fa);
-  border-color: #7ea3cc;
+  background: var(--color-surface-raised);
+  border-color: var(--color-primary);
 }
 [data-theme="light"] .command-copy strong {
-  color: #13253b;
+  color: var(--color-fg);
 }
 [data-theme="light"] .command-copy small {
-  color: #546a82;
+  color: var(--color-muted);
 }
 [data-theme="light"] .command-fight {
-  background: linear-gradient(145deg, #fff5f5, #fde9eb);
-  border-color: #ebb7bc;
+  background: linear-gradient(145deg, color-mix(in srgb, var(--color-primary) 10%, var(--color-surface)), var(--color-surface));
+  border-color: color-mix(in srgb, var(--color-primary) 40%, var(--color-border-strong));
 }
 [data-theme="light"] .command-fight:hover {
-  background: linear-gradient(145deg, #fff0f1, #fadadd);
-  border-color: #df848d;
+  background: linear-gradient(145deg, color-mix(in srgb, var(--color-primary) 16%, var(--color-surface)), var(--color-surface-raised));
+  border-color: var(--color-primary);
 }
 [data-theme="light"] .mode-switch-pro {
-  background: #e8eef6;
-  border-color: #c8d6e6;
+  background: var(--color-surface-raised);
+  border-color: var(--color-border-strong);
 }
 [data-theme="light"] .mode-switch-pro button {
-  color: #4e637b;
-}
-[data-theme="light"] .mode-switch-pro button.active {
-  background: linear-gradient(135deg, #2b6cb0, #1f538c);
-  color: #ffffff;
-}
-[data-theme="light"] .exit-pro {
-  background: #fdf2f3;
-  border-color: #eabec2;
-  color: #b9323d;
-}
-[data-theme="light"] .exit-pro:hover {
-  background: #fbe3e5;
-  border-color: #d97c84;
+  color: var(--color-muted);
 }
 
 [data-theme="ocean"] {

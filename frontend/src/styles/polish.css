@@ -8,7 +8,7 @@
 .mon-card {
   position: relative;
   overflow: hidden;
-  border-color: color-mix(in srgb, var(--mon-accent, #3d7bff) 28%, var(--border-strong));
+  border-color: color-mix(in srgb, var(--mon-accent, var(--color-primary)) 28%, var(--border-strong));
   transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
 }
 
@@ -43,10 +43,10 @@
 
 .mon-card:hover {
   transform: translateY(-2px);
-  border-color: color-mix(in srgb, var(--mon-accent, #3d7bff) 58%, var(--border-strong));
+  border-color: color-mix(in srgb, var(--mon-accent, var(--color-primary)) 58%, var(--border-strong));
   box-shadow:
     0 12px 28px rgba(0, 0, 0, 0.24),
-    0 0 0 1px color-mix(in srgb, var(--mon-accent, #3d7bff) 22%, transparent);
+    0 0 0 1px color-mix(in srgb, var(--mon-accent, var(--color-primary)) 22%, transparent);
 }
 
 .mon-art img {
@@ -65,7 +65,7 @@
 }
 
 .mon-move-pill:hover {
-  border-color: color-mix(in srgb, var(--mon-accent, #3d7bff) 45%, var(--border-strong));
+  border-color: color-mix(in srgb, var(--mon-accent, var(--color-primary)) 45%, var(--border-strong));
 }
 
 .slot-empty-slot {
@@ -141,7 +141,7 @@
 }
 
 .ai-tier-btn.active {
-  color: #fff;
+  color: var(--color-on-primary);
   background: linear-gradient(135deg, var(--accent), var(--accent-2));
   border-color: color-mix(in srgb, var(--accent-2) 60%, transparent);
   box-shadow: 0 2px 10px color-mix(in srgb, var(--accent) 32%, transparent);
@@ -259,7 +259,7 @@
   font-weight: 800;
   padding: 1px 6px;
   border-radius: 999px;
-  background: rgba(148, 163, 184, 0.2);
+  background: color-mix(in srgb, var(--color-muted) 20%, transparent);
   color: var(--text-dim);
 }
 
@@ -285,7 +285,7 @@
 }
 
 .opp-tier-chip.active {
-  color: #fff;
+  color: var(--color-on-primary);
   background: linear-gradient(135deg, var(--accent), var(--accent-2));
   border-color: transparent;
 }
@@ -302,11 +302,11 @@
   border: 1px solid transparent;
 }
 
-.mon-rating-pill.tier-s { background: rgba(245, 197, 66, 0.2); color: #fde047; border-color: rgba(245, 197, 66, 0.45); }
-.mon-rating-pill.tier-a { background: rgba(52, 211, 153, 0.18); color: #6ee7b7; border-color: rgba(52, 211, 153, 0.4); }
-.mon-rating-pill.tier-b { background: rgba(56, 189, 248, 0.18); color: #7dd3fc; border-color: rgba(56, 189, 248, 0.38); }
-.mon-rating-pill.tier-c { background: rgba(251, 191, 36, 0.16); color: #fcd34d; border-color: rgba(251, 191, 36, 0.35); }
-.mon-rating-pill.tier-d { background: rgba(248, 113, 113, 0.16); color: #fca5a5; border-color: rgba(248, 113, 113, 0.35); }
+.mon-rating-pill.tier-s { background: color-mix(in srgb, var(--color-accent) 20%, transparent); color: var(--color-accent); border-color: color-mix(in srgb, var(--color-accent) 45%, transparent); }
+.mon-rating-pill.tier-a { background: color-mix(in srgb, var(--color-success) 18%, transparent); color: var(--color-success); border-color: color-mix(in srgb, var(--color-success) 40%, transparent); }
+.mon-rating-pill.tier-b { background: color-mix(in srgb, var(--color-info) 18%, transparent); color: var(--color-info); border-color: color-mix(in srgb, var(--color-info) 38%, transparent); }
+.mon-rating-pill.tier-c { background: color-mix(in srgb, var(--color-warning) 16%, transparent); color: var(--color-warning); border-color: color-mix(in srgb, var(--color-warning) 35%, transparent); }
+.mon-rating-pill.tier-d { background: color-mix(in srgb, var(--color-danger) 16%, transparent); color: var(--color-danger); border-color: color-mix(in srgb, var(--color-danger) 35%, transparent); }
 
 /* Distribution-aware rating breakdown inside TeamCoveragePanel */
 .rating-breakdown-grid {
@@ -337,9 +337,9 @@
   color: var(--text);
 }
 
-.arch-tag.arch-ace-carry { color: #fde047; }
-.arch-tag.arch-skewed { color: #fca5a5; }
-.arch-tag.arch-balanced { color: #6ee7b7; }
+.arch-tag.arch-ace-carry { color: var(--color-accent); }
+.arch-tag.arch-skewed { color: var(--color-danger); }
+.arch-tag.arch-balanced { color: var(--color-success); }
 
 @media (prefers-reduced-motion: reduce) {
   .mon-card,

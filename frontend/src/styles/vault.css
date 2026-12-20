@@ -13,7 +13,7 @@
   border-radius: 16px;
   border: 1px solid var(--border-strong);
   background:
-    linear-gradient(135deg, rgba(91, 158, 245, 0.1), rgba(15, 28, 46, 0.82) 55%);
+    linear-gradient(135deg, color-mix(in srgb, var(--color-primary) 16%, transparent), var(--color-surface) 55%);
   flex-wrap: wrap;
 }
 
@@ -30,8 +30,8 @@
   border-radius: 10px;
   display: grid;
   place-items: center;
-  background: rgba(91, 158, 245, 0.18);
-  color: #93c5fd;
+  background: color-mix(in srgb, var(--color-primary) 20%, transparent);
+  color: var(--color-primary-text);
   flex-shrink: 0;
 }
 
@@ -59,7 +59,7 @@
   padding: 0;
   border: 1px solid var(--border-strong);
   border-radius: 22px;
-  background: var(--surface, #0c1726);
+  background: var(--surface, var(--color-surface));
   color: var(--text);
   width: min(920px, calc(100dvw - 24px));
   max-height: min(820px, calc(100dvh - 36px));
@@ -68,7 +68,7 @@
 }
 
 .vault-dialog::backdrop {
-  background: rgba(2, 6, 23, 0.72);
+  background: color-mix(in srgb, var(--color-bg) 78%, transparent);
   backdrop-filter: blur(8px);
 }
 
@@ -85,7 +85,7 @@
   gap: 12px;
   padding: 16px 20px;
   border-bottom: 1px solid var(--border);
-  background: linear-gradient(135deg, rgba(59, 130, 246, 0.12), transparent 65%);
+  background: linear-gradient(135deg, color-mix(in srgb, var(--color-primary) 16%, transparent), transparent 65%);
 }
 
 .vault-head h2 {
@@ -120,7 +120,7 @@
 
 .vault-tab.active {
   color: var(--text);
-  border-bottom-color: var(--accent, #ef4444);
+  border-bottom-color: var(--accent);
 }
 
 .vault-body {
@@ -143,7 +143,7 @@
   border-radius: 12px;
   border: 1px solid var(--border-strong);
   background:
-    radial-gradient(circle at 50% 35%, color-mix(in srgb, var(--chip-accent, #64748b) 24%, transparent), transparent 72%),
+    radial-gradient(circle at 50% 35%, color-mix(in srgb, var(--chip-accent, var(--color-muted)) 24%, transparent), transparent 72%),
     var(--surface-2, rgba(255, 255, 255, 0.04));
   padding: 8px 6px 6px;
   display: flex;
@@ -281,7 +281,7 @@
   padding: 14px;
   border-radius: 16px;
   border: 1px solid var(--border-strong);
-  background: rgba(11, 20, 35, 0.96);
+  background: color-mix(in srgb, var(--color-surface) 96%, transparent);
   backdrop-filter: blur(14px);
   box-shadow: 0 22px 54px rgba(0, 0, 0, 0.65);
   color: var(--text);
@@ -326,14 +326,14 @@
 .vault-stat-bar {
   height: 5px;
   border-radius: 999px;
-  background: rgba(148, 163, 184, 0.22);
+  background: var(--color-border-strong);
   overflow: hidden;
 }
 
 .vault-stat-fill {
   height: 100%;
   border-radius: 999px;
-  background: linear-gradient(90deg, #3b82f6, #10b981);
+  background: linear-gradient(90deg, var(--color-primary), var(--color-success));
 }
 
 .vault-hover-moves {
@@ -348,7 +348,7 @@
   gap: 5px;
   padding: 4px 7px;
   border-radius: 8px;
-  background: rgba(255, 255, 255, 0.06);
+  background: color-mix(in srgb, var(--color-fg) 7%, transparent);
   font-size: 0.68rem;
   overflow: hidden;
   text-overflow: ellipsis;
