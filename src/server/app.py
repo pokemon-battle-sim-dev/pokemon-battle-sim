@@ -20,12 +20,22 @@ from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
+from src.server.account_db import AccountError, init_db
+from src.server.routes.accounts import router as accounts_router
 from src.server.routes.battles import router as battles_router
 from src.server.routes.pokedex import router as pokedex_router
 from src.server.schemas import HealthResponse
 from src.server.session_manager import BattleSessionManager
 
 logger = logging.getLogger("pokemon.server")
+
+_ACCOUNT_ERROR_STATUS = {
+    "USERNAME_EXISTS": 409,
+    "ACCOUNT_NOT_FOUND": 404,
+    "INCORRECT_PASSWORD": 401,
+    "USERNAME_TOO_SHORT": 422,
+    "PASSWORD_TOO_SHORT": 422,
+}
 
 
 def create_app(manager: BattleSessionManager | None = None) -> FastAPI:
@@ -52,6 +62,7 @@ def create_app(manager: BattleSessionManager | None = None) -> FastAPI:
             {"name": "pokedex", "description": "Pokédex catalog and its cache lifecycle."},
             {"name": "team-building", "description": "Build battle-ready Pokémon and preview stats."},
             {"name": "battle-planning", "description": "Move and ability recommendations."},
+            {"name": "account", "description": "Trainer accounts, auth and cross-device saved data."},
         ],
     )
     app.state.manager = manager if manager is not None else BattleSessionManager()
@@ -81,6 +92,15 @@ def create_app(manager: BattleSessionManager | None = None) -> FastAPI:
         """Health-check endpoint returning ``{"status": "ok"}``."""
         return {"status": "ok"}
 
+    @app.exception_handler(AccountError)
+    async def _account_error_handler(request: Request, exc: AccountError):
+        """Map an expected account failure to a typed HTTP error envelope."""
+        status = _ACCOUNT_ERROR_STATUS.get(exc.code, 400)
+        return JSONResponse(
+            status_code=status,
+            content={"detail": {"code": exc.code, "message": exc.message}},
+        )
+
     @app.exception_handler(Exception)
     async def _unexpected_exception_handler(request: Request, exc: Exception):
         # Unexpected program errors: log the full traceback server-side, return
@@ -99,6 +119,10 @@ def create_app(manager: BattleSessionManager | None = None) -> FastAPI:
 
     app.include_router(battles_router, prefix="/api/v1")
     app.include_router(pokedex_router, prefix="/api/v1")
+    app.include_router(accounts_router, prefix="/api/v1")
+
+    # Ensure the accounts SQLite schema exists (idempotent; honours ACCOUNT_DB_PATH).
+    init_db()
     return app
 
 

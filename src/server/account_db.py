@@ -1,0 +1,477 @@
+"""SQLite persistence for trainer accounts, teams, and battle history.
+
+The battle API is intentionally in-memory, but accounts must survive a backend
+restart and sync across devices, so they live in a small SQLite database.
+
+Schema: ``users`` (credentials + profile), ``saved_pokemon``, ``saved_teams``,
+``battle_history`` — all keyed by a UUID user id with cascading deletes.
+
+Functions return dicts shaped exactly like the frontend ``PublicAccountProfile``
+(camelCase keys) so no extra mapping layer is needed on either side. Expected
+business failures raise :class:`AccountError` with a stable machine-readable
+``code``.
+
+"""
+
+from __future__ import annotations
+
+import json
+import logging
+import os
+import sqlite3
+import threading
+import time
+import uuid
+from pathlib import Path
+from typing import Any, Dict, List, Optional
+
+from src.server.auth import hash_password, new_salt, verify_password
+
+logger = logging.getLogger("pokemon.server.accounts")
+
+_DEFAULT_DB_PATH = str(Path.home() / ".pokemon_battle_sim_accounts.db")
+
+# Caps mirror the frontend local store so behaviour is identical server-side.
+_MAX_SAVED_POKEMON = 100
+_MAX_SAVED_TEAMS = 50
+_MAX_BATTLE_HISTORY = 50
+_MAX_TEAM_ENTRIES = 6
+_MAX_TEAM_NAME = 48
+_MAX_DISPLAY_NAME = 32
+_MAX_BIO = 160
+
+_SCHEMA = """
+CREATE TABLE IF NOT EXISTS users (
+    id TEXT PRIMARY KEY,
+    username TEXT NOT NULL UNIQUE,
+    display_name TEXT NOT NULL,
+    bio TEXT NOT NULL DEFAULT '',
+    avatar_species TEXT,
+    banner_color TEXT,
+    favorite_type TEXT,
+    equipped_title TEXT,
+    salt TEXT NOT NULL,
+    password_hash TEXT NOT NULL,
+    created_at INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS saved_pokemon (
+    id TEXT PRIMARY KEY,
+    user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    label TEXT NOT NULL,
+    side TEXT NOT NULL,
+    pokemon TEXT NOT NULL,
+    saved_at INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS saved_teams (
+    id TEXT PRIMARY KEY,
+    user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    name TEXT NOT NULL,
+    side TEXT NOT NULL,
+    entries TEXT NOT NULL,
+    saved_at INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS battle_history (
+    id TEXT PRIMARY KEY,
+    user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    ended_at INTEGER NOT NULL,
+    winner TEXT NOT NULL,
+    turn_count INTEGER NOT NULL,
+    mode TEXT NOT NULL,
+    ai_difficulty TEXT,
+    player_team_names TEXT NOT NULL,
+    opponent_team_names TEXT NOT NULL,
+    summary_snapshot TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_pokemon_user ON saved_pokemon(user_id);
+CREATE INDEX IF NOT EXISTS idx_teams_user ON saved_teams(user_id);
+CREATE INDEX IF NOT EXISTS idx_history_user ON battle_history(user_id);
+"""
+
+_lock = threading.Lock()
+
+
+class AccountError(Exception):
+    """Expected account failure carrying a stable error code + message."""
+
+    def __init__(self, code: str, message: str):
+        super().__init__(message)
+        self.code = code
+        self.message = message
+
+
+def db_path() -> str:
+    return os.environ.get("ACCOUNT_DB_PATH", _DEFAULT_DB_PATH)
+
+
+def _connect() -> sqlite3.Connection:
+    path = db_path()
+    Path(path).parent.mkdir(parents=True, exist_ok=True)
+    conn = sqlite3.connect(path, timeout=15)
+    conn.row_factory = sqlite3.Row
+    conn.execute("PRAGMA journal_mode=WAL")
+    conn.execute("PRAGMA foreign_keys=ON")
+    return conn
+
+
+def init_db() -> None:
+    """Create the schema if needed (idempotent, safe to call on startup)."""
+    with _lock:
+        conn = _connect()
+        try:
+            conn.executescript(_SCHEMA)
+            conn.commit()
+        finally:
+            conn.close()
+
+
+def _profile_dict(user_id: str, conn: sqlite3.Connection) -> Dict[str, Any]:
+    """Build the full public profile dict (camelCase) for ``user_id``."""
+    user = conn.execute("SELECT * FROM users WHERE id = ?", (user_id,)).fetchone()
+    if user is None:
+        raise AccountError("ACCOUNT_NOT_FOUND", "Account not found.")
+
+    pokemon_rows = conn.execute(
+        "SELECT id, label, side, pokemon, saved_at FROM saved_pokemon "
+        "WHERE user_id = ? ORDER BY saved_at DESC, rowid DESC",
+        (user_id,),
+    ).fetchall()
+    team_rows = conn.execute(
+        "SELECT id, name, side, entries, saved_at FROM saved_teams "
+        "WHERE user_id = ? ORDER BY saved_at DESC, rowid DESC",
+        (user_id,),
+    ).fetchall()
+    history_rows = conn.execute(
+        "SELECT id, ended_at, winner, turn_count, mode, ai_difficulty, "
+        "player_team_names, opponent_team_names, summary_snapshot "
+        "FROM battle_history WHERE user_id = ? ORDER BY ended_at DESC, rowid DESC",
+        (user_id,),
+    ).fetchall()
+
+    history: List[Dict[str, Any]] = []
+    for r in history_rows:
+        item: Dict[str, Any] = {
+            "id": r["id"],
+            "endedAt": r["ended_at"],
+            "winner": r["winner"],
+            "turnCount": r["turn_count"],
+            "mode": r["mode"],
+            "aiDifficulty": r["ai_difficulty"],
+            "playerTeamNames": json.loads(r["player_team_names"]),
+            "opponentTeamNames": json.loads(r["opponent_team_names"]),
+        }
+        if r["summary_snapshot"]:
+            item["summarySnapshot"] = json.loads(r["summary_snapshot"])
+        history.append(item)
+
+    return {
+        "username": user["username"],
+        "displayName": user["display_name"],
+        "bio": user["bio"] or "",
+        "avatarSpecies": user["avatar_species"],
+        "bannerColor": user["banner_color"],
+        "favoriteType": user["favorite_type"],
+        "equippedTitle": user["equipped_title"],
+        "createdAt": user["created_at"],
+        "savedPokemon": [
+            {
+                "id": r["id"],
+                "label": r["label"],
+                "side": r["side"],
+                "pokemon": json.loads(r["pokemon"]),
+                "savedAt": r["saved_at"],
+            }
+            for r in pokemon_rows
+        ],
+        "savedTeams": [
+            {
+                "id": r["id"],
+                "name": r["name"],
+                "side": r["side"],
+                "entries": json.loads(r["entries"]),
+                "savedAt": r["saved_at"],
+            }
+            for r in team_rows
+        ],
+        "battleHistory": history,
+    }
+
+
+def _normalize_username(username: str) -> str:
+    return username.strip().lower()
+
+
+def _trim_entries(entries: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    return entries[: _MAX_TEAM_ENTRIES]
+
+
+def _cap_and_return(
+    user_id: str, conn: sqlite3.Connection, table: str, limit: int, order_col: str = "saved_at"
+) -> Dict[str, Any]:
+    """Delete oldest rows beyond ``limit`` for ``table``, then return the profile."""
+    conn.execute(
+        f"DELETE FROM {table} WHERE user_id = ? AND rowid NOT IN ("
+        f"SELECT rowid FROM {table} WHERE user_id = ? ORDER BY {order_col} DESC, rowid DESC LIMIT ?"
+        ")",
+        (user_id, user_id, limit),
+    )
+    conn.commit()
+    return _profile_dict(user_id, conn)
+
+
+# ---------------------------------------------------------------------------
+# Public API
+# ---------------------------------------------------------------------------
+def register(username: str, password: str, display_name: Optional[str]) -> str:
+    """Create an account and return its id (raises AccountError on failure)."""
+    key = _normalize_username(username)
+    if len(key) < 2:
+        raise AccountError("USERNAME_TOO_SHORT", "Username must be at least 2 characters.")
+    if len(password) < 4:
+        raise AccountError("PASSWORD_TOO_SHORT", "Password must be at least 4 characters.")
+    with _lock:
+        conn = _connect()
+        try:
+            if conn.execute("SELECT 1 FROM users WHERE username = ?", (key,)).fetchone():
+                raise AccountError("USERNAME_EXISTS", "Username already exists.")
+            user_id = str(uuid.uuid4())
+            salt = new_salt()
+            name = (display_name or "").strip() or key
+            conn.execute(
+                "INSERT INTO users (id, username, display_name, salt, password_hash, created_at) "
+                "VALUES (?, ?, ?, ?, ?, ?)",
+                (user_id, key, name, salt, hash_password(password, salt), int(time.time() * 1000)),
+            )
+            conn.commit()
+            return user_id
+        finally:
+            conn.close()
+
+
+def authenticate(username: str, password: str) -> str:
+    """Verify credentials and return the user id (raises AccountError on failure)."""
+    key = _normalize_username(username)
+    with _lock:
+        conn = _connect()
+        try:
+            row = conn.execute("SELECT * FROM users WHERE username = ?", (key,)).fetchone()
+            if row is None:
+                raise AccountError("ACCOUNT_NOT_FOUND", "Account not found.")
+            if not verify_password(password, row["salt"], row["password_hash"]):
+                raise AccountError("INCORRECT_PASSWORD", "Incorrect password.")
+            return row["id"]
+        finally:
+            conn.close()
+
+
+def user_exists(user_id: str) -> bool:
+    with _lock:
+        conn = _connect()
+        try:
+            return conn.execute("SELECT 1 FROM users WHERE id = ?", (user_id,)).fetchone() is not None
+        finally:
+            conn.close()
+
+
+def get_profile(user_id: str) -> Dict[str, Any]:
+    with _lock:
+        conn = _connect()
+        try:
+            return _profile_dict(user_id, conn)
+        finally:
+            conn.close()
+
+
+def update_profile(user_id: str, patch: Dict[str, Any]) -> Dict[str, Any]:
+    with _lock:
+        conn = _connect()
+        try:
+            user = conn.execute("SELECT * FROM users WHERE id = ?", (user_id,)).fetchone()
+            if user is None:
+                raise AccountError("ACCOUNT_NOT_FOUND", "Account not found.")
+
+            if "displayName" in patch and patch["displayName"] is not None:
+                name = str(patch["displayName"]).strip()
+                if name:
+                    conn.execute(
+                        "UPDATE users SET display_name = ? WHERE id = ?",
+                        (name[:_MAX_DISPLAY_NAME], user_id),
+                    )
+            if "bio" in patch and patch["bio"] is not None:
+                conn.execute(
+                    "UPDATE users SET bio = ? WHERE id = ?",
+                    (str(patch["bio"]).strip()[:_MAX_BIO], user_id),
+                )
+            for field, column in (
+                ("avatarSpecies", "avatar_species"),
+                ("bannerColor", "banner_color"),
+                ("favoriteType", "favorite_type"),
+                ("equippedTitle", "equipped_title"),
+            ):
+                if field in patch and patch[field] is not None:
+                    conn.execute(
+                        f"UPDATE users SET {column} = ? WHERE id = ?",
+                        (patch[field], user_id),
+                    )
+            conn.commit()
+            return _profile_dict(user_id, conn)
+        finally:
+            conn.close()
+
+
+def add_pokemon(user_id: str, label: str, pokemon: Dict[str, Any], side: str) -> Dict[str, Any]:
+    with _lock:
+        conn = _connect()
+        try:
+            _ensure_user(conn, user_id)
+            record_id = str(uuid.uuid4())
+            final_label = label.strip() or str(pokemon.get("name", "Pokémon"))
+            conn.execute(
+                "INSERT INTO saved_pokemon (id, user_id, label, side, pokemon, saved_at) "
+                "VALUES (?, ?, ?, ?, ?, ?)",
+                (record_id, user_id, final_label, side, json.dumps(pokemon), int(time.time() * 1000)),
+            )
+            return _cap_and_return(user_id, conn, "saved_pokemon", _MAX_SAVED_POKEMON)
+        finally:
+            conn.close()
+
+
+def delete_pokemon(user_id: str, pokemon_id: str) -> Dict[str, Any]:
+    with _lock:
+        conn = _connect()
+        try:
+            _ensure_user(conn, user_id)
+            conn.execute(
+                "DELETE FROM saved_pokemon WHERE id = ? AND user_id = ?", (pokemon_id, user_id)
+            )
+            conn.commit()
+            return _profile_dict(user_id, conn)
+        finally:
+            conn.close()
+
+
+def add_team(user_id: str, name: str, entries: List[Dict[str, Any]], side: str) -> Dict[str, Any]:
+    with _lock:
+        conn = _connect()
+        try:
+            _ensure_user(conn, user_id)
+            record_id = str(uuid.uuid4())
+            final_name = name.strip()[:_MAX_TEAM_NAME] or f"{side} team ({len(entries)})"
+            conn.execute(
+                "INSERT INTO saved_teams (id, user_id, name, side, entries, saved_at) "
+                "VALUES (?, ?, ?, ?, ?, ?)",
+                (record_id, user_id, final_name, side, json.dumps(_trim_entries(entries)), int(time.time() * 1000)),
+            )
+            return _cap_and_return(user_id, conn, "saved_teams", _MAX_SAVED_TEAMS)
+        finally:
+            conn.close()
+
+
+def update_team(user_id: str, team_id: str, patch: Dict[str, Any]) -> Dict[str, Any]:
+    with _lock:
+        conn = _connect()
+        try:
+            _ensure_user(conn, user_id)
+            row = conn.execute(
+                "SELECT * FROM saved_teams WHERE id = ? AND user_id = ?", (team_id, user_id)
+            ).fetchone()
+            if row is None:
+                return _profile_dict(user_id, conn)
+
+            next_name = row["name"]
+            if patch.get("name") is not None and str(patch["name"]).strip():
+                next_name = str(patch["name"]).strip()[:_MAX_TEAM_NAME]
+            next_entries = row["entries"]
+            if patch.get("entries") is not None:
+                next_entries = json.dumps(_trim_entries(patch["entries"]))
+            next_side = patch.get("side") if patch.get("side") is not None else row["side"]
+
+            conn.execute(
+                "UPDATE saved_teams SET name = ?, side = ?, entries = ?, saved_at = ? "
+                "WHERE id = ? AND user_id = ?",
+                (next_name, next_side, next_entries, int(time.time() * 1000), team_id, user_id),
+            )
+            conn.commit()
+            return _profile_dict(user_id, conn)
+        finally:
+            conn.close()
+
+
+def duplicate_team(user_id: str, team_id: str) -> Dict[str, Any]:
+    with _lock:
+        conn = _connect()
+        try:
+            _ensure_user(conn, user_id)
+            row = conn.execute(
+                "SELECT * FROM saved_teams WHERE id = ? AND user_id = ?", (team_id, user_id)
+            ).fetchone()
+            if row is None:
+                return _profile_dict(user_id, conn)
+            entries = json.loads(row["entries"])
+            new_entries = [
+                {"id": str(uuid.uuid4()), "pokemon": e.get("pokemon")} for e in entries
+            ]
+            conn.execute(
+                "INSERT INTO saved_teams (id, user_id, name, side, entries, saved_at) "
+                "VALUES (?, ?, ?, ?, ?, ?)",
+                (
+                    str(uuid.uuid4()),
+                    user_id,
+                    f"{row['name']} (Copy)",
+                    row["side"],
+                    json.dumps(new_entries),
+                    int(time.time() * 1000),
+                ),
+            )
+            return _cap_and_return(user_id, conn, "saved_teams", _MAX_SAVED_TEAMS)
+        finally:
+            conn.close()
+
+
+def rename_team(user_id: str, team_id: str, name: str) -> Dict[str, Any]:
+    return update_team(user_id, team_id, {"name": name})
+
+
+def delete_team(user_id: str, team_id: str) -> Dict[str, Any]:
+    with _lock:
+        conn = _connect()
+        try:
+            _ensure_user(conn, user_id)
+            conn.execute("DELETE FROM saved_teams WHERE id = ? AND user_id = ?", (team_id, user_id))
+            conn.commit()
+            return _profile_dict(user_id, conn)
+        finally:
+            conn.close()
+
+
+def add_battle(user_id: str, entry: Dict[str, Any]) -> Dict[str, Any]:
+    with _lock:
+        conn = _connect()
+        try:
+            _ensure_user(conn, user_id)
+            record_id = str(uuid.uuid4())
+            snapshot = entry.get("summarySnapshot")
+            conn.execute(
+                "INSERT INTO battle_history (id, user_id, ended_at, winner, turn_count, mode, "
+                "ai_difficulty, player_team_names, opponent_team_names, summary_snapshot) "
+                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                (
+                    record_id,
+                    user_id,
+                    int(entry["endedAt"]),
+                    entry["winner"],
+                    int(entry["turnCount"]),
+                    entry["mode"],
+                    entry.get("aiDifficulty"),
+                    json.dumps(entry.get("playerTeamNames", [])),
+                    json.dumps(entry.get("opponentTeamNames", [])),
+                    json.dumps(snapshot) if snapshot is not None else None,
+                ),
+            )
+            return _cap_and_return(user_id, conn, "battle_history", _MAX_BATTLE_HISTORY, order_col="ended_at")
+        finally:
+            conn.close()
+
+
+def _ensure_user(conn: sqlite3.Connection, user_id: str) -> None:
+    if conn.execute("SELECT 1 FROM users WHERE id = ?", (user_id,)).fetchone() is None:
+        raise AccountError("ACCOUNT_NOT_FOUND", "Account not found.")

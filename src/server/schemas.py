@@ -226,3 +226,60 @@ class StatsPreviewResponse(BaseModel):
     stats: Dict[str, int] = Field(description="Six in-battle stat values.")
     total: int = Field(description="Sum of the six stats.")
     max_hp: int = Field(description="HP stat value.")
+
+
+# ---------------------------------------------------------------------------
+# Accounts / auth
+# ---------------------------------------------------------------------------
+class RegisterRequest(BaseModel):
+    username: str
+    password: str
+    displayName: Optional[str] = None
+
+
+class LoginRequest(BaseModel):
+    username: str
+    password: str
+
+
+class AuthResponse(BaseModel):
+    token: str = Field(description="Short-lived HS256 JWT for the authenticated session.")
+    profile: Dict[str, Any] = Field(description="Full public account profile (camelCase).")
+
+
+class ProfilePatchRequest(BaseModel):
+    displayName: Optional[str] = None
+    bio: Optional[str] = None
+    avatarSpecies: Optional[str] = None
+    bannerColor: Optional[str] = None
+    favoriteType: Optional[str] = None
+    equippedTitle: Optional[str] = None
+
+
+class SavePokemonRequest(BaseModel):
+    label: Optional[str] = None
+    side: str = "any"
+    pokemon: Dict[str, Any]
+
+
+class SaveTeamRequest(BaseModel):
+    name: str
+    side: str = "any"
+    entries: List[TeamEntry] = []
+
+
+class TeamPatchRequest(BaseModel):
+    name: Optional[str] = None
+    side: Optional[str] = None
+    entries: Optional[List[TeamEntry]] = None
+
+
+class RecordBattleRequest(BaseModel):
+    endedAt: int
+    winner: str
+    turnCount: int
+    mode: str
+    aiDifficulty: Optional[str] = None
+    playerTeamNames: List[str] = []
+    opponentTeamNames: List[str] = []
+    summarySnapshot: Optional[Dict[str, Any]] = None
