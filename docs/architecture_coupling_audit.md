@@ -22,7 +22,7 @@ Measured snapshot of module sizes and coupling boundaries across `pokemon-battle
 
 ## Cross-Engine Parity Contract
 
-Online (Python `src/damage.py` + `src/effects.py`) and Offline (TypeScript `frontend/src/battle/engine/damage.ts` + `typeChart.ts`) engines now share a single canonical fixture: **`tests/fixtures/parity_vectors.json`**.
+Online (Python `src/damage.py` + `src/effects.py`) and Offline (TypeScript `frontend/src/battle/engine/damage.ts` + `typeChart.ts`) engines now share a single canonical fixture: **`frontend/src/battle/engine/parity_vectors.json`** (co-located inside `frontend/` so Docker frontend builds can typecheck tests cleanly while keeping `tests/` excluded from `.dockerignore`).
 
 - Python CI (`pytest tests/test_engine_parity_vectors.py`) asserts every vector matches online math.
 - Frontend CI (`vitest run src/battle/engine/parityVectors.test.ts`) asserts the exact same vectors match offline math.

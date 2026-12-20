@@ -1,8 +1,10 @@
 """Cross-engine parity tests verifying Python matches canonical JSON fixtures.
 
-The exact same fixture file (`tests/fixtures/parity_vectors.json`) is executed
-by Vitest in `frontend/src/battle/engine/parityVectors.test.ts` so online and
-offline battle engines stay strictly locked together.
+The exact same fixture file (`frontend/src/battle/engine/parity_vectors.json`)
+is executed by Vitest in `frontend/src/battle/engine/parityVectors.test.ts` so
+online and offline battle engines stay strictly locked together. It lives inside
+`frontend/src/battle/engine/` so Docker frontend builds can typecheck tests
+without sending `tests/` into the build context.
 """
 
 from __future__ import annotations
@@ -17,9 +19,14 @@ from src.effects import end_of_turn_status_damage
 from src.models import Move, PokemonBattleData, Stats
 
 FIXTURES = json.loads(
-    (Path(__file__).resolve().parent / "fixtures" / "parity_vectors.json").read_text(
-        encoding="utf-8"
-    )
+    (
+        Path(__file__).resolve().parents[1]
+        / "frontend"
+        / "src"
+        / "battle"
+        / "engine"
+        / "parity_vectors.json"
+    ).read_text(encoding="utf-8")
 )
 
 

@@ -4,7 +4,7 @@
 // stay mathematically identical.
 
 import { describe, expect, it } from "vitest";
-import fixtures from "../../../../tests/fixtures/parity_vectors.json";
+import fixtures from "./parity_vectors.json";
 import { calculateDamage, type EngineMove, type EnginePokemon } from "./damage";
 import { fixedRng } from "./rng";
 import { typeEffectiveness } from "./typeChart";
