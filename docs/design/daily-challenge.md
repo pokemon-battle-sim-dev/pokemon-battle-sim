@@ -125,11 +125,13 @@ tierIndex = Math.min(5, WEEKDAY_BASE_TIER[weekday] + weekInSeason + Math.min(sea
 
 | 用途 | 种子字符串 | 算法 |
 | --- | --- | --- |
-| 档位池赛季洗牌 | `pbs-daily-v1\|season:${seasonIndex}\|tier:${tierId}` | `createRng(fnv1a32(s))`，Fisher-Yates（`for i=n-1..1: j=floor(rng.next()*(i+1)); swap`） |
+| 档位池赛季洗牌 | `pbs-daily-v1\|season:${seasonIndex}\|tier:${tierIndex}` | `createRng(fnv1a32(s))`，Fisher-Yates（`for i=n-1..1: j=floor(rng.next()*(i+1)); swap`）。**`tierIndex` 是数字下标 0–5**（T0→`0`、T1→`1`、…、T5→`5`），不是字符串 id `"T0"` |
 | 单只 Boss 个体 | `pbs-daily-v1\|boss\|${dayKey}\|${slot}\|${species}` | `createRng(fnv1a32(s))`，把 `() => rng.next()` 传给 `offlineBuildRandomPokemon` |
 | 对战随机源 | `pbs-daily-v1\|battle\|${dayKey}` | `createBattleEngine(fnv1a32(s), tier.ai)` |
 
 同一日期这些种子恒定；不同日期、不同档位互不相同。
+
+> **实现注意（t26 实测踩坑，必须照此写）**：洗牌种子里拼的是档位数字下标 `tierIndex`（`TIERS.indexOf(tier)` / `TIER_INDEX[tierId]`，取值为 `0..5`），得到 `pbs-daily-v1|season:0|tier:0` 这样的串。若写成 `tier:T0`（字符串 id），洗牌结果完全不同：T0 会变成 `[stunky, croagunk, sinistea]`，T3 变成 `[alakazam, staraptor, drampa, tauros]`，T5 变成 `[groudon, latios, archaludon, suicune, terrakion, regieleki]`，第 2 赛季首日 T1 变成 `[minun, thwackey, marshtomp]`——这些是**错误种子**的产物，不是本文的黄金向量。单只 Boss 种子、对战种子不含档位，不受影响（四行 `battleSeed` 两种写法下都相同）。
 
 ### 3.5 黄金测试向量（用于单测断言，已用本文算法实跑）
 
@@ -150,7 +152,8 @@ tierIndex = Math.min(5, WEEKDAY_BASE_TIER[weekday] + weekInSeason + Math.min(sea
 - **2026-01-25 / T5**：`iron-thorns, sandy-shocks, iron-bundle, arceus, celebi, victini`
 - **2026-02-02 / T1（第 2 赛季首日）**：`watchog, dunsparce, lairon`
 
-> 实现建议：把上表 4 行做成 `dailyChallenge.test.ts` 的快照。若实现与表不一致，先查 `catalog.names` 的排序（见 §4.2）与 `offlineBuildRandomPokemon` 的 rng 消耗顺序。
+> 以上阵容与 `frigibax/shinx/toedscool` 的个体细项均由标定脚本实跑输出（脚本已删除，黄金向量可用本节种子复现；`battleSeed` 四行与阵容、个体三者互相独立校验）。
+> 实现建议：把上表 4 行做成 `dailyChallenge.test.ts` 的快照。若实现与表不一致，按顺序查：① 洗牌种子里档位是数字下标而不是 `"T0"`（见 §3.4 注意）；② `catalog.names` 的排序（见 §4.2）；③ `offlineBuildRandomPokemon` 的 rng 消耗顺序（必须把 `() => rng.next()` 作为 rng 传入）。
 
 ---
 
@@ -182,7 +185,7 @@ pool(tier) = catalog.names
   .filter(n => minBst <= bst(n) <= maxBst)
   .sort((a, b) => bst(a) - bst(b) || a.localeCompare(b));   // 必须先按 BST 升序、再按名字字典序，保证跨设备一致
 
-perm(tier, season) = fisherYates(pool(tier), createRng(fnv1a32(`pbs-daily-v1|season:${season}|tier:${tierId}`)))
+perm(tier, season) = fisherYates(pool(tier), createRng(fnv1a32(`pbs-daily-v1|season:${season}|tier:${tierIndex}`)))  // tierIndex = 0..5（数字），不是 "T0"
 
 cursor(tier, season, cycleDay) =
   Σ over d in [0, cycleDay) with tierOf(season, floor(d/7), d%7) === tier : teamSize(tier)
@@ -190,7 +193,7 @@ cursor(tier, season, cycleDay) =
 species(tier, season, cycleDay, slot) = perm(tier, season)[(cursor + slot) % pool.length]
 ```
 
-- **不重复保证**：同一赛季内每个档位最多发 `天数 × teamSize` 只；本赛季上限为 T0 30 / T1 30 / T2 40 / T3 40 / T4 35 / T5 54，均小于对应池大小（320/103/113/202/99/122）→ 同一赛季同一档位**不会出现重复 species**，更不会在同一天内重复。赛季切换后重新洗牌，跨赛季可能重复。
+- **不重复保证**：同一赛季内每个档位最多发 `天数 × teamSize` 只。各档位一个 28 天赛季内的发牌只数（全赛季取最大）：T0 **6**（仅第 1 赛季）/ T1 **12** / T2 **24** / T3 **28** / T4 **35** / T5 **54**，均小于对应池大小（320/103/113/202/99/122）→ 同一赛季同一档位**不会出现重复 species**，更不会在同一天内重复。赛季切换后重新洗牌，跨赛季可能重复。
 - **顺序即出场顺序**：`slot 0` 为对方首发，`slot size-1` 为最后一只。发牌顺序本身是随机排列，不额外指定「王牌」。
 - **单只构建**（`slot = 0..size-1`）：
   ```
@@ -200,6 +203,7 @@ species(tier, season, cycleDay, slot) = perm(tier, season)[(cursor + slot) % poo
   });
   ```
   `TeamEntryInput = { id: `daily-${dayKey}-${slot}`, pokemon: BuiltPokemon }`。
+  标定脚本里的临时 id 是 `boss-${dayKey}-${slot}`；`id` 不进入任何种子或随机数消耗，两种前缀的阵容、个体与胜率完全一致，实现统一用 `daily-` 即可。
 - **玩家可预览**：`BuiltPokemon` 里 `moves/ability/nature/stats` 齐全，可直接展示「今日阵容」；`id` 带 `daily-` 前缀避免与存档队伍冲突。
 
 ### 4.3 玩家侧规则（与 Boss 可及强度对照的前提）
