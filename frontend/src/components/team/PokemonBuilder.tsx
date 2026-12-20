@@ -242,7 +242,7 @@ export function PokemonBuilder({
     return () => {
       cancelled = true;
     };
-  }, [species, nature, randomizeIvs, seed, customStats]);
+  }, [species, nature, randomizeIvs, seed, customStats, catalog]);
 
   const refreshIndividual = () => {
     if (!profile) return;

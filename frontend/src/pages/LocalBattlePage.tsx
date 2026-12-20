@@ -6,7 +6,6 @@
 // locally in TypeScript with zero network dependency.
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useTranslation } from "react-i18next";
 import { createBattleEngine } from "../battle/engine/battleEngine";
 import { analyzePositionMcts } from "../battle/engine/mcts";
 import { buildDefaultOpponentTeam } from "../battle/engine/teamSetup";
@@ -272,7 +271,6 @@ export function LocalBattlePage({
   onExit: () => void;
   onProgressChange?: (inProgress: boolean) => void;
 }) {
-  const { t } = useTranslation();
   const { team, opponentTeam: customOpponentTeam, aiDifficulty } = useTeamBuilder();
   const { recordBattle } = useAccount();
   const recordedBattleIds = useRef<Set<string>>(new Set());

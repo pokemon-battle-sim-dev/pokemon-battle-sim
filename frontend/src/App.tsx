@@ -304,12 +304,7 @@ function AppInner() {
     );
   } else if (page === "types") {
     content = (
-      <TypeChartPage
-        onBack={() => {
-          setPage("team");
-          window.location.hash = "";
-        }}
-      />
+      <TypeChartPage />
     );
   } else if (page === "pokedex") {
     content = catalog ? (

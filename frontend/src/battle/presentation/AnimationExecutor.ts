@@ -36,15 +36,6 @@ export function createTask(
   };
 }
 
-interface RunOptions {
-  element: HTMLElement | null;
-  effect: SpriteEffect;
-  direction: 1 | -1;
-  attackColor: string | null;
-  /** Override the duration (ms); falls back to the effect's own duration. */
-  duration?: number;
-}
-
 /** Run a single effect (Web Animations API) with a reliable completion signal. */
 function runEffect(
   element: HTMLElement | null,

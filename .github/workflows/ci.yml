@@ -28,8 +28,51 @@ jobs:
       - name: Install dependencies
         run: pip install -r requirements.txt
 
-      - name: Run tests
-        run: python -m pytest tests/ -q
+      - name: Run tests with coverage
+        run: >-
+          python -m pytest tests/ -q
+          --cov=src --cov-branch
+          --cov-report=term-missing
+          --cov-report=xml:coverage.xml
+          --cov-report=html:htmlcov
+
+      - name: Add backend coverage summary to job summary
+        if: always()
+        run: |
+          if [ -f coverage.xml ]; then
+            python - <<'PY'
+          import os
+          import xml.etree.ElementTree as ET
+
+          root = ET.parse("coverage.xml").getroot()
+
+          def pct(attr: str) -> str:
+              return f"{float(root.attrib.get(attr, 0)) * 100:.2f}%"
+
+          lines = [
+              "### Backend coverage (pytest-cov)",
+              "",
+              "| Metric | Coverage |",
+              "| --- | --- |",
+              f"| Lines | {pct('line-rate')} |",
+              f"| Branches | {pct('branch-rate')} |",
+              "",
+          ]
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as summary:
+              summary.write("\n".join(lines))
+          PY
+          fi
+
+      - name: Upload backend coverage report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: backend-coverage
+          path: |
+            coverage.xml
+            htmlcov/
+          if-no-files-found: error
+          retention-days: 14
 
   frontend:
     name: Frontend (Node 20 + build)
@@ -47,10 +90,51 @@ jobs:
         working-directory: frontend
         run: npm ci
 
+      - name: Lint (ESLint zero-warning baseline)
+        working-directory: frontend
+        run: npm run lint
+
       - name: Build (typecheck + vite build)
         working-directory: frontend
         run: npm run build
 
-      - name: Run Vitest unit tests
+      - name: Run Vitest unit tests with coverage
         working-directory: frontend
-        run: npm test
+        run: npm run test:coverage
+
+      - name: Add frontend coverage summary to job summary
+        if: always()
+        working-directory: frontend
+        run: |
+          if [ -f coverage/coverage-summary.json ]; then
+            node --input-type=module - <<'NODE'
+          import fs from "node:fs";
+
+          const { total } = JSON.parse(
+            fs.readFileSync("coverage/coverage-summary.json", "utf8"),
+          );
+          const row = (label, key) =>
+            `| ${label} | ${total[key].pct}% (${total[key].covered}/${total[key].total}) |`;
+          const lines = [
+            "### Frontend coverage (Vitest v8)",
+            "",
+            "| Metric | Coverage |",
+            "| --- | --- |",
+            row("Statements", "statements"),
+            row("Branches", "branches"),
+            row("Functions", "functions"),
+            row("Lines", "lines"),
+            "",
+          ];
+          fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, lines.join("\n"));
+          NODE
+          fi
+
+      - name: Upload frontend coverage report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: frontend-coverage
+          path: frontend/coverage/
+          if-no-files-found: error
+          retention-days: 14

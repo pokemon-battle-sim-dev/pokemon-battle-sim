@@ -43,6 +43,9 @@ Please run the tests before submitting a pull request:
 # Offline unit tests (no PokéAPI needed)
 python -m pytest tests/test_battle_mechanics.py tests/test_correctness.py -q
 
+# Backend unit tests with coverage (as run by CI)
+python -m pytest tests/ -q --cov=src --cov-branch --cov-report=term-missing
+
 # Full suite (requires a local PokéAPI)
 RUN_LOCAL_POKEAPI_TESTS=1 python -m pytest tests/ -q
 ```
@@ -53,8 +56,13 @@ For frontend changes, also verify the TypeScript build and coverage check:
 cd frontend
 npm ci
 npm run build
-npm run verify:coverage
+npm run lint
+npm run test:coverage
 ```
+
+CI uploads the backend and frontend coverage reports as workflow artifacts and
+adds their summaries to the job summary. The lint step must stay at zero errors
+and zero warnings.
 
 ## Pull request process
 

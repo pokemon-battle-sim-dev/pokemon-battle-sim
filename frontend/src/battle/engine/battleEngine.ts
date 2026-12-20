@@ -10,9 +10,9 @@
 // `species_*`), monotonic `sequence`, and explicit `waiting_for_switch` /
 // `waiting_for_action` / `finished` lifecycle states.
 
-import type { BattleEvent, BattleStateResponse, TeamEntryInput } from "../../types";
+import type { BattleEvent } from "../../types";
 import type { BattleSnapshot, BattleEngine, PlayerCommand } from "../runtime/contracts";
-import { calculateDamage, type EnginePokemon, type EngineMove } from "./damage";
+import { calculateDamage, type EngineMove } from "./damage";
 import { pickAiMove, pickAiSwitch, type AiDifficulty } from "./ai";
 import {
   DRAIN_HALF_MOVES,
@@ -28,11 +28,9 @@ import {
   canActCheck,
   createStruggleMove,
   effectiveMovePriority,
-  emptyField,
   isAilmentImmune,
   isGrounded,
   rollHitCount,
-  type FieldState,
 } from "./moveEffects";
 import {
   activeOf,

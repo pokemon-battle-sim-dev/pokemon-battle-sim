@@ -119,7 +119,8 @@ export function useBattlePlayback(): BattlePlayback {
 
   // Reset playback whenever the hook is (re)mounted for a different battle.
   useEffect(() => {
-    return () => controllerRef.current.reset();
+    const controller = controllerRef.current;
+    return () => controller.reset();
   }, []);
 
   return {

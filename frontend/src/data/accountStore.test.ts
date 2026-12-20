@@ -21,15 +21,13 @@ const sampleMon: BuiltPokemon = {
 };
 
 describe("accountStore", () => {
-  let api: ReturnType<typeof installMockAccountApi>;
-
   beforeEach(() => {
     try {
       localStorage.clear();
     } catch {
       // jsdom not available; in-memory token state is reset by createAccountStore
     }
-    api = installMockAccountApi();
+    installMockAccountApi();
   });
 
   afterEach(() => {

@@ -57,7 +57,7 @@ function withAlpha(hex: string, alpha: number): string {
  * a row header highlights that type's offence (its row) and defence (its
  * column) so a trainer can read both "what X hits" and "what hits X" at once.
  */
-export function TypeChartPage({ onBack }: { onBack: () => void }) {
+export function TypeChartPage() {
   const { t } = useTranslation();
   const [selected, setSelected] = useState<TypeName | null>(null);
 
