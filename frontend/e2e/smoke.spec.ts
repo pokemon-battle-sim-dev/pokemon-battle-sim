@@ -29,6 +29,15 @@ test.describe("deterministic happy path", () => {
       );
       localStorage.setItem("pokemon-battle:lang", "en");
     });
+
+    // CI serves the production bundle standalone, with no FastAPI behind
+    // Vite's /api proxy (which would answer 500 and emit a browser console
+    // error). The app is offline-first: a 204 on background API probes is the
+    // clean equivalent of "backend unavailable" and does not mask any real
+    // frontend console error. Everything under test still comes from the build.
+    await page.route("**/api/**", (route) =>
+      route.fulfill({ status: 204, body: "" }),
+    );
   });
 
   test.afterEach(() => {
