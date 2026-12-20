@@ -100,3 +100,16 @@ jobs:
           grep -q "BATTLE_NOT_FOUND" "$BODY_FILE"
           rm -f "$BODY_FILE"
           echo "nginx -> FastAPI reverse proxy: OK"
+
+          # 5. Create a battle end-to-end through nginx -> FastAPI (expect 201 + battle_id)
+          PAYLOAD='{"player_team":[{"id":"p1","pokemon":{"name":"bulbasaur","level":50,"types":["grass","poison"],"ability":"overgrow","stats":{"hp":300,"attack":100,"defense":100,"sp_attack":100,"sp_defense":100,"speed":100},"max_hp":300,"current_hp":300,"moves":[{"name":"tackle","power":40,"accuracy":100,"pp":20,"current_pp":20,"move_type":"normal","damage_class":"physical","effect_chance":null}]}}],"opponent_team":[{"id":"o1","pokemon":{"name":"charmander","level":50,"types":["fire"],"ability":"blaze","stats":{"hp":300,"attack":100,"defense":100,"sp_attack":100,"sp_defense":100,"speed":100},"max_hp":300,"current_hp":300,"moves":[{"name":"splash","power":0,"accuracy":100,"pp":40,"current_pp":40,"move_type":"normal","damage_class":"status","effect_chance":null}]}}],"mode":"fast"}'
+          CREATE_BODY="$(mktemp)"
+          CREATE_CODE="$(curl -sS -o "$CREATE_BODY" -w '%{http_code}' -X POST http://127.0.0.1:8080/api/v1/battles -H 'Content-Type: application/json' -d "$PAYLOAD")"
+          echo "POST /api/v1/battles -> HTTP $CREATE_CODE"
+          cat "$CREATE_BODY"
+          echo
+          test "$CREATE_CODE" -eq 201
+          grep -q '"battle_id"' "$CREATE_BODY"
+          grep -q '"waiting_for_action"' "$CREATE_BODY"
+          rm -f "$CREATE_BODY"
+          echo "battle create (end-to-end): OK"
