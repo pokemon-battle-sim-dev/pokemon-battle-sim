@@ -1,4 +1,6 @@
-# One-command deployment: db + cache + pokeapi + backend + frontend + streamlit.
+# One-command deployment: db + cache + pokeapi + backend + frontend (React).
+# The legacy Streamlit UI is gated behind the optional `legacy` profile:
+#   docker compose --profile legacy up -d
 #
 # The PokéAPI data volumes are reused by exact name ("pokeapi_pg_data",
 # "pokeapi_redis_data") so a machine that already ran the official PokéAPI
@@ -68,6 +70,7 @@ services:
     restart: always
 
   streamlit:
+    profiles: ["legacy"]
     build:
       context: .
       dockerfile: backend/Dockerfile
