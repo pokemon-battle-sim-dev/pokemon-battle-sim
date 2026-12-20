@@ -25,7 +25,7 @@ The project **began as a two-week course project** and has been continuously eng
 | **Browser-First Runtime** | Pure TS local battle engine locked to Python via shared parity vectors (`parity_vectors.json`), seeded PRNG, pre-baked full National Dex catalog (1,025 species · 937 moves · 18-type chart, ~1.9 MB) + IndexedDB cache, 4,100 local visual assets (artwork, thumbnails, front/back sprites; throttled `4/4/4/3` concurrency), and Service Worker (`pbs-offline-v4`) |
 | **Tactical AI & Coach** | 5 pre-battle AI tiers (`easy` / `normal` / `hard` / `expert` / `mcts`); upgraded **PUCT Simultaneous-Move MCTS** with calibrated sigmoid win-rate deltas ranking **both Moves and Reserve Switches** (including forced switches) |
 | **UX & Trainer Hub** | 4-Step Setup Wizard, **dedicated Squad Vault** with hover stat/moveset cards, **GitHub-style Trainer Hub** (customizable avatar/banner/bio, RPG points & unlockable titles, `pokemonbuilder.app`-inspired 6-slot team decks), unified zero-scroll Desktop + Mobile Arena, **Your MVP + Enemy MVP** summary screen; **Neon Sticker** design-token refresh (Tailwind + CSS variables), interactive 18×18 Type Chart, Ditto boot splash & mascot, first-run onboarding, and trainer journey badges |
-| **Quality & Release Factory** | pytest (`685+`) + Vitest (`301`) + automated 27-check responsive & image-decode audits + `cd-verify` smoke tests (BuildKit layer-cached images) + **green-PR auto-merge** + **post-merge `main` CI dispatch** + **pre-release effective SLOC tracking** (`scripts/code_metrics.py`) + release-only `publish-monolith.yml` & K3s/Helm charts |
+| **Quality & Release Factory** | pytest (`734`) + Vitest (`302`) + automated 27-check responsive & image-decode audits + `cd-verify` smoke tests (BuildKit layer-cached images) + **green-PR auto-merge** + **post-merge `main` CI dispatch** + **pre-release effective SLOC tracking** (`scripts/code_metrics.py`) + release-only `publish-monolith.yml` & K3s/Helm charts |
 
 ### Origin & Evolution
 
@@ -42,19 +42,19 @@ The project **began as a two-week course project** and has been continuously eng
 
 ## Product Preview
 
-All screenshots are captured directly from the live React + TypeScript client running **100% offline** (bundled static catalog + preloaded local artwork & sprites).
+All screenshots are captured from the live React + TypeScript client on the current `main` build, rendered against the bundled static catalog and preloaded local artwork & sprites.
 
-### Overview & Live Telemetry
+### Overview & Featured Matchup
 
 <p align="center">
-  <img src="docs/assets/screenshot-landing.png" alt="Landing overview and live telemetry" width="100%">
+  <img src="docs/assets/screenshot-landing.png" alt="Landing overview with player-facing hero, featured matchup preview, and Ditto tip" width="100%">
 </p>
 
-### Team Builder (Pre-Battle AI Picker) & Interactive Pokédex
+### Team Builder & Interactive Pokédex
 
 | Team Builder & Defensive Coverage | Interactive 1025-Species Pokédex |
 |---|---|
-| <img src="docs/assets/screenshot-team-builder.png" alt="Team Builder with pre-battle AI difficulty selector and 100/100 type coverage matrix" width="100%"> | <img src="docs/assets/screenshot-pokedex.png" alt="Interactive National Dex Pokédex with type filters and base stat totals" width="100%"> |
+| <img src="docs/assets/screenshot-team-builder.png" alt="Team Builder showing a three-Pokémon squad, team rating, and live defensive type-coverage matrix" width="100%"> | <img src="docs/assets/screenshot-pokedex.png" alt="Interactive National Dex Pokédex with type filters and base stat totals" width="100%"> |
 
 ### Unified Zero-Scroll Battle Arena — Desktop & Mobile
 
@@ -121,9 +121,9 @@ The project is a **full-stack software engineering project built around a mechan
 
 **Design decision** — A React + TypeScript SPA organized as *pages → components → hooks → store → api client*, with battle playback driven by replaying backend event lists rather than re-simulating.
 
-**Implementation** — A drag-and-drop team builder (`@dnd-kit`), a rule-based type-coverage scoring panel (offensive coverage, shared weaknesses, resistances, species recommendations), a Chinese/English i18n layer, and the **Neon Sticker** design system: Tailwind CSS mapped onto semantic CSS variables in `frontend/src/index.css` (colors, type scale, radii, elevation, motion). Tailwind's preflight is disabled so the legacy stylesheets keep working while pages migrate; the default `classic` theme renders the dark token set and `light` switches to the light one. New pages include the interactive 18×18 Type Chart (`Types` in the top navigation); first-run onboarding and journey badges are tracked per device in `localStorage`. "Normal" speed is a pure playback of backend events, so client and server can never disagree on an outcome.
+**Implementation** — A drag-and-drop team builder (`@dnd-kit`), a rule-based type-coverage scoring panel (offensive coverage, shared weaknesses, resistances, species recommendations), a Chinese/English i18n layer, and the **Neon Sticker** design system: Tailwind CSS mapped onto semantic CSS variables in `frontend/src/index.css` (colors, type scale, radii, elevation, motion). Tailwind's preflight is disabled so the legacy stylesheets keep working while pages migrate; the default `classic` theme renders the dark token set and `light` switches to the light one. New pages include the interactive 18×18 Type Chart (`Type Chart` in the top navigation); first-run onboarding and journey badges are tracked per device in `localStorage`. "Normal" speed is a pure playback of backend events, so client and server can never disagree on an outcome.
 
-**Verification** — `tsc --noEmit` type checking, a Vite production build, and 301 Vitest tests covering the scoring algorithm, local engine parity, type chart, journeys, onboarding, mascot and theming.
+**Verification** — `tsc --noEmit` type checking, a Vite production build, and 302 Vitest tests covering the scoring algorithm, local engine parity, type chart, journeys, onboarding, mascot and theming.
 
 ### E. DevOps & Deployment
 
@@ -197,9 +197,9 @@ The backend is layered with a strict dependency direction — **engine → sessi
 - **Status & stat mechanics** — burn, poison, paralysis, sleep, freeze, confusion, flinch; end-of-turn residual damage; stat stages capped at ±6.
 - **Battle presentation** — Live activity feed, collapsible full log, normal/fast playback, end screen with replay.
 - **Internationalization** — Chinese/English UI toggle (default English); Pokémon/move/ability data names stay in English.
-- **Type Chart page** — interactive 18×18 attacking (rows) × defending (columns) matrix showing `0`, `½`, `×2` or neutral for every pairing; hovering or selecting a row header highlights that type's offensive row and defensive column. Reachable from the top navigation as the `Types` view.
+- **Type Chart page** — interactive 18×18 attacking (rows) × defending (columns) matrix showing `0`, `½`, `×2` or neutral for every pairing; hovering or selecting a row header highlights that type's offensive row and defensive column. Reachable from the top navigation as the `Type Chart` view.
 - **Ditto mascot & boot splash** — a reusable inline-SVG Ditto (`idle`, `happy`, `think`, `celebrate` moods) greets first-time visitors on a short boot splash that plays once per device (~2 s, click to skip, honours `prefers-reduced-motion`), and reappears in onboarding.
-- **First-run onboarding** — a four-step modal (welcome → play-style interest → starter choice → summary) shown once per device on the landing page; finishing it saves the choices locally and opens the team builder with the chosen starter.
+- **First-run onboarding** — a three-step modal (welcome → choose your starter → summary) shown once per device on the landing page; finishing it stores the chosen starter locally and opens the Team Builder with that starter pre-selected.
 - **Trainer journey badges** — four badges on the landing page (first steps, type master, battler, trainer) unlocked by on-device facts: finishing onboarding, viewing the Type Chart, playing a battle and having an account. Progress is stored per device in `localStorage`, not on the account.
 - **Trainer accounts** — register/login against the FastAPI backend (`/api/v1/auth/register`, `/api/v1/auth/login`); the UI shows register/login errors inline. Saved Pokémon, saved teams (including duplicate/rename/delete) and battle history are stored per user in SQLite, so they survive backend restarts and sync across devices. Passwords are hashed with PBKDF2-HMAC-SHA256; sessions use HS256 JWT bearer tokens valid for 30 days, mirrored to `localStorage` for rehydration.
 - **Theming & design tokens** — Tailwind CSS mapped onto semantic CSS variables (`--color-*`, type scale, radii, elevation, motion) in `frontend/src/index.css` with the **Neon Sticker** palette; the default `classic` theme renders the dark token set and `light` switches to the light set. The classic/light/ocean/meadow theme cycler and the bilingual toggle are retained in the header.
