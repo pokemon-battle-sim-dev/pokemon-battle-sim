@@ -10,12 +10,15 @@ interface TierInfo {
   badge: string;
 }
 
-const AI_TIERS: TierInfo[] = [
+export const AI_TIERS: TierInfo[] = [
   { id: "easy", stars: 1, descKey: "wizard.aiEasyDesc", badge: "Casual" },
   { id: "normal", stars: 2, descKey: "wizard.aiNormalDesc", badge: "Balanced" },
   { id: "hard", stars: 3, descKey: "wizard.aiHardDesc", badge: "Tactical" },
   { id: "expert", stars: 4, descKey: "wizard.aiExpertDesc", badge: "Heuristic+" },
-  { id: "mcts", stars: 5, descKey: "wizard.aiMctsDesc", badge: "PUCT Search" },
+  // MCTS is an alternative search style, not a stronger tier above Expert
+  // (docs/design/mcts.md §7-8). Keep its rating equal to Expert rather than
+  // advertising it as the strongest opponent.
+  { id: "mcts", stars: 4, descKey: "wizard.aiMctsDesc", badge: "PUCT · Experimental" },
 ];
 
 export function AiDifficultyStepPage({

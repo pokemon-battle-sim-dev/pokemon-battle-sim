@@ -13,6 +13,13 @@
 //   3. Tactical switch & move priors: strongly favors super-effective attacks,
 //      priority KO finishers, and safe pivot switches out of bad matchups.
 //   4. Deeper expert-vs-expert horizon playouts (`maxDepth = 4`).
+//
+// Tuning (docs/design/mcts.md §6): every knob introduced for AI-tier tuning
+// lives in `MctsTuning` and defaults to the historical coach/analysis behaviour.
+// The `mcts` AI tier opts into `MCTS_TIER_OPTIONS`; other tiers never reach this
+// search and are unchanged. In particular, `forceRootReply` fixes the sim AI
+// tier so the PUCT-selected opponent reply is actually applied on the root turn
+// (the picker is consulted only when the simulation's AI difficulty is "mcts").
 
 import type { BattleSnapshot } from "../runtime/contracts";
 import { scoreAiMove, type AiCombatantView } from "./ai";
@@ -66,6 +73,69 @@ export interface MctsAnalysis {
   switchEvaluations: SwitchWinRateEvaluation[];
 }
 
+/**
+ * Knobs validated in the t28 balance study (docs/design/mcts.md §6).
+ *
+ * Defaults intentionally reproduce the pre-tuning product behaviour. Only the
+ * `mcts` AI tier passes the validated values via `MCTS_TIER_TUNING`.
+ */
+export interface MctsTuning {
+  /** Apply the PUCT-selected opponent reply on the root turn of each simulation. */
+  forceRootReply: boolean;
+  /** Include reserve switches in the MCTS root action set (forced switches always remain). */
+  includeSwitches: boolean;
+  /** Blend root priors toward uniform: p * (1 - floor) + floor / k. Root actions only. */
+  priorFloor: number;
+  /** Softmax temperature used for root and opponent move priors. */
+  priorTemp: number;
+  /** PUCT exploration constant. */
+  puctC: number;
+  /** HP-difference weight in `evaluateSnapshot`. */
+  hpW: number;
+  /** Alive-count-difference weight in `evaluateSnapshot`. */
+  aliveW: number;
+}
+
+export const DEFAULT_MCTS_TUNING: MctsTuning = {
+  forceRootReply: false,
+  includeSwitches: true,
+  priorFloor: 0,
+  priorTemp: 24,
+  puctC: 1.05,
+  hpW: 0.55,
+  aliveW: 0.34,
+};
+
+/** Validated reference configuration for the `mcts` AI tier (docs/design/mcts.md §6). */
+export const MCTS_TIER_TUNING: MctsTuning = {
+  forceRootReply: true,
+  includeSwitches: false,
+  priorFloor: 0.25,
+  priorTemp: 48,
+  puctC: 0.8,
+  hpW: 0.25,
+  aliveW: 0.75,
+};
+
+export interface MctsOptions {
+  perspective?: "player" | "opponent";
+  iterations?: number;
+  maxDepth?: number;
+  seed?: number;
+  tuning?: Partial<MctsTuning>;
+}
+
+/**
+ * Shared options for every `mcts` AI-tier call site (move picker and forced
+ * switches). The iteration floor `max(rootActions.length * 10, 96)` still
+ * applies inside `analyzePositionMcts`.
+ */
+export const MCTS_TIER_OPTIONS = {
+  iterations: 96,
+  maxDepth: 2,
+  tuning: MCTS_TIER_TUNING,
+} as const satisfies MctsOptions;
+
 interface ActionStats {
   visits: number;
   totalValue: number;
@@ -76,7 +146,6 @@ type RootAction =
   | { kind: "move"; index: number; name: string }
   | { kind: "switch"; index: number; name: string };
 
-const PUCT_C = 1.05;
 const WORST_COUNTER_BLEND = 0.24;
 const EVAL_SIGMOID_K = 4.8;
 
@@ -233,7 +302,8 @@ function matchupAdvantage(
  */
 export function evaluateSnapshot(
   snapshot: BattleSnapshot,
-  perspective: "player" | "opponent" = "player"
+  perspective: "player" | "opponent" = "player",
+  tuning: Pick<MctsTuning, "hpW" | "aliveW"> = DEFAULT_MCTS_TUNING
 ): number {
   if (snapshot.winner === perspective) return 1.0;
   if (snapshot.winner && snapshot.winner !== "draw") return 0.0;
@@ -247,8 +317,8 @@ export function evaluateSnapshot(
     pActive && oActive ? matchupAdvantage(toEngineView(pActive), toEngineView(oActive)) : 0;
 
   const rawAdv =
-    0.55 * (p.hpFrac - o.hpFrac) +
-    0.34 * (p.aliveFrac - o.aliveFrac) +
+    tuning.hpW * (p.hpFrac - o.hpFrac) +
+    tuning.aliveW * (p.aliveFrac - o.aliveFrac) +
     1.15 * (o.statusPenalty - p.statusPenalty) +
     1.1 * (p.stageBonus - o.stageBonus) +
     1.05 * (p.volatileBonus - o.volatileBonus) +
@@ -305,7 +375,8 @@ function scoreSwitchHeuristic(
 
 function computeRootPriors(
   snapshot: BattleSnapshot,
-  actions: RootAction[]
+  actions: RootAction[],
+  tuning: MctsTuning
 ): number[] {
   if (actions.length <= 1) return actions.map(() => 1);
   const ownEntry = snapshot.player_team[snapshot.player_idx] ?? snapshot.player_team[0];
@@ -329,18 +400,21 @@ function computeRootPriors(
   });
 
   const maxScore = Math.max(...scores);
-  // Sharper softmax temperature (24) concentrates search on real contenders
-  // while keeping non-trivial alternatives explored.
-  const temp = 24;
+  const temp = tuning.priorTemp;
   const exps = scores.map((s) => Math.exp(Math.max(-14, (s - maxScore) / temp)));
   const sum = exps.reduce((a, b) => a + b, 0) || 1;
-  return exps.map((e) => e / sum);
+  const normalized = exps.map((e) => e / sum);
+  // Root-only floor blended toward uniform so every root action keeps a
+  // meaningful share of PUCT exploration (docs/design/mcts.md §6).
+  const floor = Math.max(0, Math.min(1, tuning.priorFloor));
+  return normalized.map((p) => p * (1 - floor) + floor / actions.length);
 }
 
 function computeMovePriors(
   snapshot: BattleSnapshot,
   side: "player" | "opponent",
-  actions: Array<{ index: number; name: string }>
+  actions: Array<{ index: number; name: string }>,
+  tuning: MctsTuning
 ): number[] {
   const ownTeam = side === "player" ? snapshot.player_team : snapshot.opponent_team;
   const foeTeam = side === "player" ? snapshot.opponent_team : snapshot.player_team;
@@ -358,7 +432,8 @@ function computeMovePriors(
     return scoreAiMove(ownView, foeView, move, field, {}, "expert");
   });
   const maxScore = Math.max(...scores);
-  const temp = 24;
+  // Opponent priors share the temperature knob but are NEVER floored.
+  const temp = tuning.priorTemp;
   const exps = scores.map((s) => Math.exp(Math.max(-14, (s - maxScore) / temp)));
   const sum = exps.reduce((a, b) => a + b, 0) || 1;
   return exps.map((e) => e / sum);
@@ -430,14 +505,14 @@ function cloneSnapshotForSim(snapshot: BattleSnapshot): BattleSnapshot {
   };
 }
 
-function selectPuct(stats: ActionStats[], totalVisits: number): number {
+function selectPuct(stats: ActionStats[], totalVisits: number, puctC: number): number {
   const sqrtTotal = Math.sqrt(Math.max(1, totalVisits));
   let best = 0;
   let bestScore = -Infinity;
   for (let i = 0; i < stats.length; i += 1) {
     const s = stats[i];
     const q = s.visits > 0 ? s.totalValue / s.visits : 0.5;
-    const score = q + PUCT_C * s.prior * (sqrtTotal / (1 + s.visits));
+    const score = q + puctC * s.prior * (sqrtTotal / (1 + s.visits));
     if (score > bestScore) {
       bestScore = score;
       best = i;
@@ -452,16 +527,12 @@ function selectPuct(stats: ActionStats[], totalVisits: number): number {
  */
 export function analyzePositionMcts(
   snapshot: BattleSnapshot,
-  options: {
-    perspective?: "player" | "opponent";
-    iterations?: number;
-    maxDepth?: number;
-    seed?: number;
-  } = {}
+  options: MctsOptions = {}
 ): MctsAnalysis {
   const perspective = options.perspective ?? "player";
   const maxDepth = options.maxDepth ?? 4;
   const rng = createRng(options.seed ?? 2026);
+  const tuning: MctsTuning = { ...DEFAULT_MCTS_TUNING, ...options.tuning };
   const workingSnap =
     perspective === "player"
       ? snapshot
@@ -476,15 +547,20 @@ export function analyzePositionMcts(
   const forcedSwitch = workingSnap.status === "waiting_for_switch";
   const moveActions = forcedSwitch ? [] : usableMovesOf(workingSnap, "player");
   const switchActions = aliveReservesOf(workingSnap, "player");
+  // Moves-only search when `includeSwitches` is off, except on a forced-switch
+  // turn where reserve switches are the only legal root actions.
+  const includeSwitchRoots = tuning.includeSwitches || forcedSwitch;
   const rootActions: RootAction[] = [
     ...moveActions.map((m) => ({ kind: "move" as const, index: m.index, name: m.name })),
-    ...switchActions.map((s) => ({ kind: "switch" as const, index: s.index, name: s.name })),
+    ...(includeSwitchRoots
+      ? switchActions.map((s) => ({ kind: "switch" as const, index: s.index, name: s.name }))
+      : []),
   ];
   const oppActions = usableMovesOf(workingSnap, "opponent");
   const iterations = Math.max(rootActions.length * 10, options.iterations ?? 96);
 
   if (workingSnap.winner || workingSnap.status === "finished" || rootActions.length === 0) {
-    const base = evaluateSnapshot(workingSnap, "player");
+    const base = evaluateSnapshot(workingSnap, "player", tuning);
     return {
       currentWinRate: base,
       bestMoveIndex: 0,
@@ -497,8 +573,8 @@ export function analyzePositionMcts(
     };
   }
 
-  const priors = computeRootPriors(workingSnap, rootActions);
-  const oppPriors = computeMovePriors(workingSnap, "opponent", oppActions);
+  const priors = computeRootPriors(workingSnap, rootActions, tuning);
+  const oppPriors = computeMovePriors(workingSnap, "opponent", oppActions, tuning);
   const stats: ActionStats[] = rootActions.map((_, i) => ({
     visits: 0,
     totalValue: 0,
@@ -513,12 +589,19 @@ export function analyzePositionMcts(
   }));
 
   for (let iter = 0; iter < iterations; iter += 1) {
-    const pSlot = selectPuct(stats, iter + 1);
-    const oSlot = selectPuct(oppStats, iter + 1);
+    const pSlot = selectPuct(stats, iter + 1, tuning.puctC);
+    const oSlot = selectPuct(oppStats, iter + 1, tuning.puctC);
     const chosen = rootActions[pSlot];
     const chosenOppMove = oppActions[oSlot];
 
-    const sim = createBattleEngine(rng.nextInt(1, 0x7fffffff), "expert");
+    // battleEngine only consults `opponentMovePicker` when its own difficulty is
+    // "mcts". With "expert" the PUCT-selected root reply would be ignored, so
+    // `forceRootReply` selects the "mcts" tier for the simulation; later turns
+    // return null from the picker and fall back to the expert heuristic.
+    const sim = createBattleEngine(
+      rng.nextInt(1, 0x7fffffff),
+      tuning.forceRootReply ? "mcts" : "expert"
+    );
     sim.setOpponentMovePicker((snap) => {
       if (snap.turn_count === workingSnap.turn_count + 1) {
         return chosenOppMove.index;
@@ -549,7 +632,7 @@ export function analyzePositionMcts(
     }
 
     const endSnap = sim.snapshot();
-    const playerVal = evaluateSnapshot(endSnap, "player");
+    const playerVal = evaluateSnapshot(endSnap, "player", tuning);
     stats[pSlot].visits += 1;
     stats[pSlot].totalValue += playerVal;
     oppStats[oSlot].visits += 1;
@@ -587,7 +670,7 @@ export function analyzePositionMcts(
   const currentWinRate =
     totalVisits > 0
       ? scored.reduce((sum, e) => sum + e.winRate * e.visits, 0) / totalVisits
-      : evaluateSnapshot(workingSnap, "player");
+      : evaluateSnapshot(workingSnap, "player", tuning);
 
   const evaluations: MoveWinRateEvaluation[] = [];
   const switchEvaluations: SwitchWinRateEvaluation[] = [];

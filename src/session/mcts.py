@@ -17,7 +17,12 @@ from src.battle import apply_end_of_turn_effects, execute_turn
 from src.models import BattleState, Move, PokemonBattleData
 from src.rng import rng_scope
 
+# Decoupled-UCB1 exploration constant. This is intentionally NOT the PUCT_C
+# used by the TypeScript search: UCB1 has no prior term, so the two searches
+# cannot be aligned by copying a single number (docs/design/mcts.md §9.2).
 _EXPLORATION_C = 1.1
+DEFAULT_ITERATIONS = 96
+DEFAULT_MAX_DEPTH = 2
 
 
 @dataclass
@@ -87,8 +92,8 @@ def analyze_position_mcts(
     *,
     opponent_hp: Optional[int] = None,
     player_hp: Optional[int] = None,
-    iterations: int = 48,
-    max_depth: int = 2,
+    iterations: int = DEFAULT_ITERATIONS,
+    max_depth: int = DEFAULT_MAX_DEPTH,
     rng: Optional[random.Random] = None,
 ) -> MctsResult:
     """Run Decoupled-UCB1 MCTS from ``opponent``'s perspective."""

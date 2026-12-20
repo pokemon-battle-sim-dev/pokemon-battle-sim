@@ -7,7 +7,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createBattleEngine } from "../battle/engine/battleEngine";
-import { analyzePositionMcts } from "../battle/engine/mcts";
+import { analyzePositionMcts, MCTS_TIER_OPTIONS } from "../battle/engine/mcts";
 import { buildDefaultOpponentTeam } from "../battle/engine/teamSetup";
 import type { BattleSnapshot } from "../battle/runtime/contracts";
 import type {
@@ -295,8 +295,7 @@ export function LocalBattlePage({
     engine.setOpponentMovePicker((snap) =>
       analyzePositionMcts(snap, {
         perspective: "opponent",
-        iterations: 48,
-        maxDepth: 2,
+        ...MCTS_TIER_OPTIONS,
         seed: 2026 + snap.turn_count * 31,
       }).bestMoveIndex
     );
