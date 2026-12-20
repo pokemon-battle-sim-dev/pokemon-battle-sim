@@ -102,6 +102,46 @@
   gap: 10px;
 }
 
+.acct-intro {
+  margin: 2px 0 0;
+  color: var(--text-dim);
+  font-size: 0.84rem;
+  line-height: 1.5;
+}
+
+.acct-benefits {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 2px;
+  color: var(--text-dim);
+  font-size: 0.8rem;
+  line-height: 1.4;
+}
+
+.acct-benefits span {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.acct-benefits svg {
+  flex-shrink: 0;
+  color: var(--color-accent);
+}
+
+.acct-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 2px;
+}
+
+.acct-actions .nav-btn {
+  flex: 1 1 auto;
+  justify-content: center;
+}
+
 .acct-form label {
   display: flex;
   flex-direction: column;

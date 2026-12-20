@@ -6,20 +6,11 @@ import { typeName } from "../../utils/format";
 import { typeColor } from "../../utils/typeColors";
 import { ArrowRightIcon, CheckIcon } from "../Icons";
 
-export type TrainerInterest = "competitive" | "collector" | "casual";
-
 const STARTERS = ["bulbasaur", "charmander", "squirtle"] as const;
-
-const INTERESTS: { id: TrainerInterest; icon: string }[] = [
-  { id: "competitive", icon: "⚔" },
-  { id: "collector", icon: "✦" },
-  { id: "casual", icon: "☾" },
-];
 
 const STORAGE_KEY = "pokemon-battle:onboarding";
 
 export interface OnboardingResult {
-  interest: TrainerInterest;
   starter: string;
 }
 
@@ -44,7 +35,7 @@ export function saveOnboarding(result: OnboardingResult): void {
 
 /**
  * First-run onboarding (a compact "Primeira Jornada"): the Ditto mascot walks
- * the trainer through welcome → interest → starter, then hands off to the app.
+ * the trainer through welcome → starter, then hands off to the app.
  * Shown once per device; the result is a device record, never account data.
  */
 export function OnboardingModal({
@@ -54,7 +45,6 @@ export function OnboardingModal({
 }) {
   const { t } = useTranslation();
   const [step, setStep] = useState(0);
-  const [interest, setInterest] = useState<TrainerInterest | null>(null);
   const [starter, setStarter] = useState<string | null>(null);
   const [visible, setVisible] = useState(false);
 
@@ -65,8 +55,8 @@ export function OnboardingModal({
   }, []);
 
   const finish = () => {
-    if (!interest || !starter) return;
-    onDone({ interest, starter });
+    if (!starter) return;
+    onDone({ starter });
   };
 
   return (
@@ -74,7 +64,7 @@ export function OnboardingModal({
       <div className="ob-panel" role="dialog" aria-modal="true" aria-label={t("onboarding.title")}>
         {/* Progress dots */}
         <div className="ob-progress" aria-hidden="true">
-          {[0, 1, 2, 3].map((i) => (
+          {[0, 1, 2].map((i) => (
             <span key={i} className={`ob-dot${i <= step ? " ob-dot-on" : ""}${i === step ? " ob-dot-now" : ""}`} />
           ))}
         </div>
@@ -92,36 +82,6 @@ export function OnboardingModal({
         )}
 
         {step === 1 && (
-          <div className="ob-step">
-            <h2>{t("onboarding.interestTitle")}</h2>
-            <p className="ob-sub">{t("onboarding.interestBody")}</p>
-            <div className="ob-grid ob-grid-3">
-              {INTERESTS.map((it) => (
-                <button
-                  key={it.id}
-                  type="button"
-                  className={`ob-card${interest === it.id ? " ob-card-on" : ""}`}
-                  onClick={() => setInterest(it.id)}
-                >
-                  <span className="ob-card-icon" aria-hidden="true">{it.icon}</span>
-                  <b>{t(`onboarding.interest.${it.id}`)}</b>
-                  <small>{t(`onboarding.interest.${it.id}Desc`)}</small>
-                </button>
-              ))}
-            </div>
-            <button
-              type="button"
-              className="nav-btn nav-btn-primary ob-cta"
-              disabled={!interest}
-              onClick={() => setStep(2)}
-            >
-              <span>{t("onboarding.next")}</span>
-              <ArrowRightIcon size={15} />
-            </button>
-          </div>
-        )}
-
-        {step === 2 && (
           <div className="ob-step">
             <h2>{t("onboarding.starterTitle")}</h2>
             <p className="ob-sub">{t("onboarding.starterBody")}</p>
@@ -143,7 +103,7 @@ export function OnboardingModal({
               type="button"
               className="nav-btn nav-btn-primary ob-cta"
               disabled={!starter}
-              onClick={() => setStep(3)}
+              onClick={() => setStep(2)}
             >
               <span>{t("onboarding.next")}</span>
               <ArrowRightIcon size={15} />
@@ -151,16 +111,12 @@ export function OnboardingModal({
           </div>
         )}
 
-        {step === 3 && (
+        {step === 2 && (
           <div className="ob-step">
             <Mascot size={84} mood="happy" />
             <h2>{t("onboarding.doneTitle")}</h2>
             <p className="ob-sub">{t("onboarding.doneBody")}</p>
             <div className="ob-summary">
-              <span>
-                <CheckIcon size={13} />
-                {t(`onboarding.interest.${interest}`)}
-              </span>
               <span>
                 <CheckIcon size={13} />
                 {t(`onboarding.starter.${starter}`)}

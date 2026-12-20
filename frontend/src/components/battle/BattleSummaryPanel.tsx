@@ -8,7 +8,8 @@ import type { BattleEvent, TeamMemberInfo } from "../../types";
 import { computeBattleSummary, type PokemonBattleStats } from "../../utils/battleStats";
 import { eventText, hpColor, titleCase } from "../../utils/format";
 import { getPokemonImage } from "../../utils/pokemonAssets";
-import { BookIcon, RefreshIcon, TrophyIcon } from "../Icons";
+import { JOURNEYS, readJourneyFacts } from "../../utils/journeys";
+import { ArrowRightIcon, BookIcon, CheckIcon, RefreshIcon, TrophyIcon } from "../Icons";
 
 type LogFilter = "all" | "damage" | "status" | "switch";
 
@@ -135,6 +136,8 @@ export function BattleSummaryPanel({
   isLocal = false,
   onPlayAgain,
   onReturn,
+  newBattleBadge = false,
+  showRewards = true,
 }: {
   winner: string;
   turnCount: number;
@@ -145,6 +148,8 @@ export function BattleSummaryPanel({
   isLocal?: boolean;
   onPlayAgain?: () => void;
   onReturn: () => void;
+  newBattleBadge?: boolean;
+  showRewards?: boolean;
 }) {
   const { t } = useTranslation();
   const [filter, setFilter] = useState<LogFilter>("all");
@@ -179,6 +184,15 @@ export function BattleSummaryPanel({
     }
     return out;
   }, [filteredEvents]);
+
+  const rewardProgress = useMemo(() => {
+    if (winner !== "player") return null;
+    const facts = readJourneyFacts();
+    return {
+      badge: JOURNEYS.find((journey) => journey.id === "battler") ?? null,
+      next: JOURNEYS.find((journey) => !journey.unlocked(facts)) ?? null,
+    };
+  }, [winner]);
 
   const outcomeCls = winner === "player" ? "win" : winner === "opponent" ? "lose" : "draw";
   const heading =
@@ -220,6 +234,42 @@ export function BattleSummaryPanel({
           </button>
         </div>
       </div>
+
+      {showRewards && rewardProgress?.badge && (
+        <section className="summary-rewards" aria-label={t("summary.rewardsTitle")}>
+          <div className="summary-reward-card summary-reward-earned">
+            <span className="summary-reward-icon" aria-hidden="true">
+              <CheckIcon size={16} />
+            </span>
+            <div>
+              <small>{newBattleBadge ? t("summary.unlockedBadge") : t("summary.battleBadge")}</small>
+              <strong>{t(`journeys.${rewardProgress.badge.titleKey}`)}</strong>
+              <p>{t(`journeys.${rewardProgress.badge.descKey}`)}</p>
+            </div>
+          </div>
+          <div className="summary-reward-card summary-reward-next">
+            <div>
+              <small>{t("summary.nextGoal")}</small>
+              {rewardProgress.next ? (
+                <>
+                  <strong>{t(`journeys.${rewardProgress.next.titleKey}`)}</strong>
+                  <p>{t(`journeys.${rewardProgress.next.descKey}`)}</p>
+                </>
+              ) : (
+                <strong>{t("summary.allBadges")}</strong>
+              )}
+            </div>
+            <button
+              type="button"
+              className="nav-btn nav-btn-primary summary-reward-cta"
+              onClick={onReturn}
+            >
+              <span>{t("summary.rewardAction")}</span>
+              <ArrowRightIcon size={15} />
+            </button>
+          </div>
+        </section>
+      )}
 
       <div className="summary-kpi-row">
         <div className="summary-kpi">

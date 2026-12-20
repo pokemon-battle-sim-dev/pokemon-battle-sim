@@ -1,12 +1,14 @@
 import { useEffect, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { useAccount } from "../store/account";
 import { titleCase } from "../utils/format";
-import { CloseIcon, TrashIcon } from "./Icons";
+import { CheckIcon, CloseIcon, TrashIcon } from "./Icons";
 import "../styles/account.css";
 
 type Tab = "profile" | "saved" | "history";
 
 export function AccountModal() {
+  const { t } = useTranslation();
   const {
     account,
     modalOpen,
@@ -57,7 +59,7 @@ export function AccountModal() {
     <dialog
       ref={dialogRef}
       className="acct-dialog"
-      aria-label="Trainer Account"
+      aria-label={t("accountModal.title")}
       onClose={closeModal}
       onClick={(e) => {
         if (e.target === dialogRef.current) closeModal();
@@ -65,8 +67,13 @@ export function AccountModal() {
     >
       <div className="acct-shell">
         <header className="acct-head">
-          <h2>{account ? `Trainer · ${account.displayName}` : "Trainer Account"}</h2>
-          <button type="button" className="arena-icon-btn" onClick={closeModal} aria-label="Close">
+          <h2>{account ? `Trainer · ${account.displayName}` : t("accountModal.title")}</h2>
+          <button
+            type="button"
+            className="arena-icon-btn"
+            onClick={closeModal}
+            aria-label={t("accountModal.close")}
+          >
             <CloseIcon size={16} />
           </button>
         </header>
@@ -106,7 +113,7 @@ export function AccountModal() {
                     setError(null);
                   }}
                 >
-                  Sign In
+                  {t("accountModal.signIn")}
                 </button>
                 <button
                   type="button"
@@ -116,45 +123,66 @@ export function AccountModal() {
                     setError(null);
                   }}
                 >
-                  Create Account
+                  {t("accountModal.createAccount")}
                 </button>
               </div>
-              <small className="muted">
-                Local-first account stored in IndexedDB with salted SHA-256 credentials — works 100% offline.
-              </small>
+              <p className="acct-intro">{t("accountModal.intro")}</p>
+              <div className="acct-benefits">
+                <span>
+                  <CheckIcon size={13} />
+                  {t("accountModal.benefitTeams")}
+                </span>
+                <span>
+                  <CheckIcon size={13} />
+                  {t("accountModal.benefitHistory")}
+                </span>
+                <span>
+                  <CheckIcon size={13} />
+                  {t("accountModal.benefitTitles")}
+                </span>
+              </div>
               <label>
-                Username
+                {t("accountModal.username")}
                 <input
                   value={username}
                   onChange={(e) => setUsername(e.target.value)}
-                  placeholder="e.g. red"
+                  placeholder={t("accountModal.usernamePlaceholder")}
                   required
                 />
               </label>
               {authMode === "register" && (
                 <label>
-                  Display Name
+                  {t("accountModal.displayName")}
                   <input
                     value={displayName}
                     onChange={(e) => setDisplayName(e.target.value)}
-                    placeholder="e.g. Red"
+                    placeholder={t("accountModal.displayNamePlaceholder")}
                   />
                 </label>
               )}
               <label>
-                Password
+                {t("accountModal.password")}
                 <input
                   type="password"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  placeholder="At least 4 characters"
+                  placeholder={t("accountModal.passwordPlaceholder")}
                   required
                 />
               </label>
               {error && <div className="error-banner">{error}</div>}
-              <button type="submit" className="nav-btn nav-btn-primary" disabled={busy}>
-                {authMode === "register" ? "Create & Sign In" : "Sign In"}
-              </button>
+              <div className="acct-actions">
+                <button type="submit" className="nav-btn nav-btn-primary" disabled={busy}>
+                  {authMode === "register" ? t("accountModal.createAndSignIn") : t("accountModal.signIn")}
+                </button>
+                <button
+                  type="button"
+                  className="nav-btn nav-btn-secondary"
+                  onClick={closeModal}
+                >
+                  {t("accountModal.maybeLater")}
+                </button>
+              </div>
             </form>
           ) : tab === "profile" ? (
             <div className="acct-form">

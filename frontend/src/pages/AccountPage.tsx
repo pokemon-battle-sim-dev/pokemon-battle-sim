@@ -221,6 +221,7 @@ export function AccountPage({
           aiBadge={selectedHistory.summarySnapshot.aiBadge}
           isLocal={selectedHistory.mode === "local"}
           onReturn={closeHistorySummary}
+          showRewards={false}
         />
       </main>
     );

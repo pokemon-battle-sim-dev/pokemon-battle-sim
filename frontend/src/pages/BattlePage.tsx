@@ -3,7 +3,7 @@
 // local battles share identical desktop & mobile zero-scroll UI and summary screen.
 
 import { useTranslation } from "react-i18next";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useBattle } from "../hooks/useBattle";
 import { useBattleAnimations } from "../hooks/useBattleAnimations";
 import { useAccount } from "../store/account";
@@ -15,10 +15,12 @@ export function BattlePage({
   battleId,
   typeChart,
   onExit,
+  onProgressChange,
 }: {
   battleId: string;
   typeChart?: Record<string, Record<string, number>>;
   onExit: () => void;
+  onProgressChange?: (inProgress: boolean) => void;
 }) {
   const { t } = useTranslation();
   const {
@@ -41,10 +43,19 @@ export function BattlePage({
   const arenaRef = useRef<HTMLElement>(null);
   const { recordBattle } = useAccount();
   const recordedBattleIds = useRef<Set<string>>(new Set());
+  const [newBattleBadge, setNewBattleBadge] = useState(false);
+  const inProgress = Boolean(
+    state && state.turn_count > 0 && (playing || state.winner == null)
+  );
 
   useEffect(() => {
-    markBattlePlayed();
+    setNewBattleBadge(markBattlePlayed());
   }, []);
+
+  useEffect(() => {
+    onProgressChange?.(inProgress);
+    return () => onProgressChange?.(false);
+  }, [inProgress, onProgressChange]);
 
   useEffect(() => {
     if (!state || !state.winner || playing) return;
@@ -155,6 +166,7 @@ export function BattlePage({
       arenaRef={arenaRef}
       onMove={doMove}
       onSwitch={doSwitch}
+      newBattleBadge={newBattleBadge}
     />
   );
 }

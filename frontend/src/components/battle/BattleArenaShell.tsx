@@ -95,6 +95,7 @@ export interface BattleArenaShellProps {
   onMove: (idx: number) => void;
   onSwitch: (idx: number) => void;
   onPlayAgain?: () => void;
+  newBattleBadge?: boolean;
 }
 
 export function BattleArenaShell({
@@ -130,6 +131,7 @@ export function BattleArenaShell({
   onMove,
   onSwitch,
   onPlayAgain,
+  newBattleBadge = false,
 }: BattleArenaShellProps) {
   const { t } = useTranslation();
   const [logOpen, setLogOpen] = useState(false);
@@ -205,6 +207,7 @@ export function BattleArenaShell({
           isLocal={isLocal}
           onPlayAgain={onPlayAgain}
           onReturn={onExit}
+          newBattleBadge={newBattleBadge}
         />
       </main>
     );
