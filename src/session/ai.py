@@ -189,7 +189,8 @@ def choose_opponent_move(
             player,
             opponent_hp=opp_hp,
             player_hp=plr_hp,
-            iterations=40,
+            # Aligned with the TypeScript `mcts` tier budget (docs/design/mcts.md §9.2).
+            iterations=96,
             max_depth=2,
             rng=rng if isinstance(rng, random.Random) else None,
         )
