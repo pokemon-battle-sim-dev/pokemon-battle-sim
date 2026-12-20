@@ -650,6 +650,9 @@ const en = {
     doneBody: "Your profile is set. Jump in and build your first team.",
     doneCta: "Start building",
   },
+  brandIntro: {
+    tagline: "Build teams. Master matchups. Battle anywhere.",
+  },
 };
 
 export default en;

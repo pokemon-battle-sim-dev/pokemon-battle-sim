@@ -650,6 +650,9 @@ const zh: Translation = {
     doneBody: "档案已设置完成，快去组建你的第一支队伍吧。",
     doneCta: "开始组队",
   },
+  brandIntro: {
+    tagline: "组建队伍，掌握克制，随处对战。",
+  },
 };
 
 export default zh;
