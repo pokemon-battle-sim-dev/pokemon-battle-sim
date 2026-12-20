@@ -215,6 +215,13 @@
   z-index: 1;
 }
 
+.acct-banner .title-badge {
+  background: rgba(15, 23, 42, 0.62);
+  backdrop-filter: blur(8px);
+  border-color: rgba(255, 255, 255, 0.28);
+  color: #fff;
+}
+
 .acct-hub-layout {
   display: grid;
   grid-template-columns: 310px minmax(0, 1fr);
@@ -771,6 +778,13 @@
 }
 
 @media (max-width: 560px) {
+  .acct-banner .title-badge {
+    display: none;
+  }
+  .acct-hub-tab {
+    padding: 9px 10px;
+    font-size: 0.78rem;
+  }
   .acct-avatar-trigger {
     padding: 3px 6px 3px 3px;
   }
