@@ -8,6 +8,8 @@ import { TeamBuilderPage } from "./pages/TeamBuilderPage";
 import { useBootstrap } from "./hooks/useBootstrap";
 import { useImagePreload } from "./hooks/useImagePreload";
 import { TeamBuilderProvider, useTeamBuilder } from "./store/teamBuilder";
+import { AccountProvider } from "./store/account";
+import { AccountModal } from "./components/AccountModal";
 import { AppHeader, type HeaderPage } from "./components/AppHeader";
 import { RefreshIcon, SwordsIcon } from "./components/Icons";
 
@@ -31,9 +33,11 @@ function isLocalBattleHash(): boolean {
 
 export default function App() {
   return (
-    <TeamBuilderProvider>
-      <AppInner />
-    </TeamBuilderProvider>
+    <AccountProvider>
+      <TeamBuilderProvider>
+        <AppInner />
+      </TeamBuilderProvider>
+    </AccountProvider>
   );
 }
 
@@ -188,6 +192,7 @@ function AppInner() {
         hasActiveBattle={Boolean(battleId)}
         onNavigate={navigate}
       />
+      <AccountModal />
       {content}
     </>
   );
