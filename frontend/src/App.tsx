@@ -5,6 +5,7 @@ import { LandingPage } from "./pages/LandingPage";
 import { LocalBattlePage } from "./pages/LocalBattlePage";
 import { PokedexPage } from "./pages/PokedexPage";
 import { TeamBuilderPage } from "./pages/TeamBuilderPage";
+import { TypeChartPage } from "./pages/TypeChartPage";
 import { AccountPage } from "./pages/AccountPage";
 import { useBootstrap } from "./hooks/useBootstrap";
 import { useDeviceMode } from "./hooks/useDeviceMode";
@@ -16,11 +17,12 @@ import type { AccountHubTab } from "./components/account/AccountDropdown";
 import { AppHeader, type HeaderPage } from "./components/AppHeader";
 import { RefreshIcon, SwordsIcon } from "./components/Icons";
 
-type Page = "landing" | "team" | "pokedex" | "battle" | "local" | "account";
+type Page = "landing" | "team" | "pokedex" | "types" | "battle" | "local" | "account";
 
 function toHeaderPage(page: Page): HeaderPage {
   if (page === "battle" || page === "local") return "battle";
   if (page === "pokedex") return "pokedex";
+  if (page === "types") return "types";
   if (page === "landing") return "landing";
   if (page === "account") return "account";
   return "team";
@@ -148,6 +150,11 @@ function AppInner() {
       window.location.hash = "";
       return;
     }
+    if (target === "types") {
+      setPage("types");
+      window.location.hash = "";
+      return;
+    }
     setPage("team");
     window.location.hash = "";
   };
@@ -213,6 +220,15 @@ function AppInner() {
         }}
         onBack={() => {
           setPage("landing");
+          window.location.hash = "";
+        }}
+      />
+    );
+  } else if (page === "types") {
+    content = (
+      <TypeChartPage
+        onBack={() => {
+          setPage("team");
           window.location.hash = "";
         }}
       />

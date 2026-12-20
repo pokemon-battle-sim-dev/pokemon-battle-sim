@@ -21,8 +21,22 @@ const zh: Translation = {
     home: "首页概览",
     team: "队伍构筑",
     pokedex: "宝可梦图鉴",
+    types: "属性克制",
     battle: "对战竞技场",
     localDemo: "本地演示",
+  },
+
+  typeChart: {
+    title: "属性克制表",
+    subtitle:
+      "完整的第六世代及之后属性克制矩阵。点击任意属性即可同时查看它的进攻与防守——行显示它克制谁，列显示谁克制它。",
+    superEffective: "效果拔群",
+    notVeryEffective: "效果不理想",
+    immune: "无效",
+    neutral: "普通",
+    clearSelection: "清除选择",
+    defend: "防守方",
+    attack: "进攻方",
   },
 
   language: {

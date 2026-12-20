@@ -445,3 +445,12 @@ export function HomeIcon(props: IconProps) {
     </Svg>
   );
 }
+
+export function TypeIcon(props: IconProps) {
+  return (
+    <Svg {...props}>
+      <path d="M12 2.8 20.2 7.6v8.8L12 21.2 3.8 16.4V7.6L12 2.8z" />
+      <circle cx="12" cy="12" r="2.6" />
+    </Svg>
+  );
+}

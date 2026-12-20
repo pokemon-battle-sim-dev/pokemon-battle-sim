@@ -19,8 +19,22 @@ const en = {
     home: "Overview",
     team: "Team Builder",
     pokedex: "Pokédex",
+    types: "Type Chart",
     battle: "Battle Arena",
     localDemo: "Local Demo",
+  },
+
+  typeChart: {
+    title: "Type Chart",
+    subtitle:
+      "The full Gen 6+ effectiveness matrix. Click a type to read its offence and defence at once — the row shows what it hits, the column shows what hits it.",
+    superEffective: "Super effective",
+    notVeryEffective: "Not very effective",
+    immune: "No effect",
+    neutral: "Neutral",
+    clearSelection: "Clear selection",
+    defend: "Defending",
+    attack: "Attacking",
   },
 
   language: {
