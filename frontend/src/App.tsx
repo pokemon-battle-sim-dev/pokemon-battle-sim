@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { BattlePage } from "./pages/BattlePage";
 import { LandingPage } from "./pages/LandingPage";
 import { LocalBattlePage } from "./pages/LocalBattlePage";
+import { DailyChallengePage } from "./pages/DailyChallengePage";
 import { PokedexPage } from "./pages/PokedexPage";
 import { TeamBuilderPage } from "./pages/TeamBuilderPage";
 import { TypeChartPage } from "./pages/TypeChartPage";
@@ -25,7 +26,7 @@ import {
 import { BrandIntro } from "./components/BrandIntro";
 import { RefreshIcon, SwordsIcon } from "./components/Icons";
 
-type Page = "landing" | "team" | "pokedex" | "types" | "battle" | "local" | "account";
+type Page = "landing" | "team" | "pokedex" | "types" | "battle" | "local" | "daily" | "account";
 
 interface PendingLeave {
   action: () => void;
@@ -33,7 +34,7 @@ interface PendingLeave {
 }
 
 function toHeaderPage(page: Page): HeaderPage {
-  if (page === "battle" || page === "local") return "battle";
+  if (page === "battle" || page === "local" || page === "daily") return "battle";
   if (page === "pokedex") return "pokedex";
   if (page === "types") return "types";
   if (page === "landing") return "landing";
@@ -60,6 +61,10 @@ function isLocalBattleHash(): boolean {
   return window.location.hash === "#/local-battle";
 }
 
+function isDailyChallengeHash(): boolean {
+  return window.location.hash === "#/daily-challenge";
+}
+
 export default function App() {
   return (
     <AccountProvider>
@@ -81,9 +86,11 @@ function AppInner() {
       ? "battle"
       : isLocalBattleHash()
         ? "local"
-        : accountRouteFromHash()
-          ? "account"
-          : "landing"
+        : isDailyChallengeHash()
+          ? "daily"
+          : accountRouteFromHash()
+            ? "account"
+            : "landing"
   );
   const [accountTab, setAccountTab] = useState<AccountHubTab>(
     () => accountRouteFromHash()?.tab ?? "overview"
@@ -96,6 +103,7 @@ function AppInner() {
 
   const battleInProgressRef = useRef(false);
   const battleHashRef = useRef("");
+  const [dailyInProgress, setDailyInProgress] = useState(false);
   const pendingLeaveRef = useRef<PendingLeave | null>(null);
   const [pendingLeave, setPendingLeave] = useState<PendingLeave | null>(null);
 
@@ -103,6 +111,14 @@ function AppInner() {
     if (active) battleHashRef.current = window.location.hash;
     battleInProgressRef.current = active;
   }, []);
+
+  const handleDailyProgress = useCallback(
+    (active: boolean) => {
+      setDailyInProgress(active);
+      handleBattleProgress(active);
+    },
+    [handleBattleProgress]
+  );
 
   const guardLeave = (action: () => void, restoreHash?: string) => {
     if (!battleInProgressRef.current) {
@@ -139,6 +155,10 @@ function AppInner() {
   useEffect(() => {
     const onHashChange = () => {
       const applyRoute = () => {
+        if (isDailyChallengeHash()) {
+          setPage("daily");
+          return;
+        }
         if (isLocalBattleHash()) {
           setPage("local");
           return;
@@ -154,6 +174,9 @@ function AppInner() {
         if (id) {
           setBattleId(id);
           setPage("battle");
+        } else if (page === "daily") {
+          setBattleId(null);
+          setPage("landing");
         } else if (page === "battle" || page === "local" || page === "account") {
           setBattleId(null);
           setPage("team");
@@ -185,6 +208,18 @@ function AppInner() {
   const launchLocalBattle = () => {
     setPage("local");
     window.location.hash = "#/local-battle";
+  };
+
+  const launchDailyChallenge = () => {
+    setPage("daily");
+    window.location.hash = "#/daily-challenge";
+  };
+
+  const exitDailyChallenge = () => {
+    setDailyInProgress(false);
+    setBattleId(null);
+    setPage("landing");
+    window.location.hash = "";
   };
 
   const exitBattle = () => {
@@ -223,7 +258,7 @@ function AppInner() {
   };
 
   const navigate = (target: HeaderPage) => {
-    if (target === "battle") {
+    if (target === "battle" && page !== "daily") {
       performNavigate(target);
       return;
     }
@@ -231,6 +266,13 @@ function AppInner() {
   };
 
   const guardedExitBattle = () => guardLeave(exitBattle);
+  const guardedExitDaily = () => guardLeave(exitDailyChallenge);
+  const goTeamFromDaily = () => {
+    guardLeave(() => {
+      setPage("team");
+      window.location.hash = "";
+    });
+  };
 
   const buildFromPokedex = (species: string) => {
     openNewBuilder(species);
@@ -245,7 +287,16 @@ function AppInner() {
   };
 
   let content: JSX.Element;
-  if (page === "local") {
+  if (page === "daily") {
+    content = (
+      <DailyChallengePage
+        catalog={catalog}
+        onExit={guardedExitDaily}
+        onGoTeam={goTeamFromDaily}
+        onProgressChange={handleDailyProgress}
+      />
+    );
+  } else if (page === "local") {
     content = (
       <LocalBattlePage
         typeChart={catalog?.type_chart}
@@ -274,6 +325,7 @@ function AppInner() {
         onStart={() => setPage("team")}
         onOpenPokedex={() => setPage("pokedex")}
         onLocalBattle={launchLocalBattle}
+        onDaily={launchDailyChallenge}
       />
     );
   } else if (page === "account") {
@@ -354,7 +406,7 @@ function AppInner() {
       <BrandIntro />
       <AppHeader
         currentPage={toHeaderPage(page)}
-        hasActiveBattle={Boolean(battleId)}
+        hasActiveBattle={Boolean(battleId) || dailyInProgress}
         onNavigate={navigate}
         onOpenAccountHub={openAccountHub}
       />
