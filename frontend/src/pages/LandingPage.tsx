@@ -2,11 +2,13 @@ import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { PokedexCatalog } from "../types";
 import type { BootstrapError, CacheStatus } from "../hooks/useBootstrap";
+import type { ImagePreloadState } from "../hooks/useImagePreload";
 import { getPokemonSprite } from "../utils/pokemonAssets";
 import { titleCase, typeColor, typeName } from "../utils/format";
 import { TypeIcon } from "../components/TypeIcon";
-import { Mascot, MascotTip } from "../components/Mascot";
+import { MascotTip } from "../components/Mascot";
 import { JourneysCard } from "../components/JourneysCard";
+import { LoadingVisualizer } from "../components/landing/LoadingVisualizer";
 import {
   AlertIcon,
   ArrowRightIcon,
@@ -44,16 +46,20 @@ const FEATURED_MATCHUPS: MatchupPreview[] = [
  */
 export function LandingPage({
   catalog,
+  backendOnline = true,
   status,
   error,
+  imagePreload,
   onRetry,
   onStart,
   onOpenPokedex,
   onLocalBattle,
 }: {
   catalog: PokedexCatalog | null;
+  backendOnline?: boolean;
   status: CacheStatus;
   error: BootstrapError | null;
+  imagePreload?: ImagePreloadState;
   onRetry: () => void;
   onStart: () => void;
   onOpenPokedex?: () => void;
@@ -61,6 +67,7 @@ export function LandingPage({
 }) {
   const { t } = useTranslation();
   const loading = !error && !catalog && (status.status === "NOT_STARTED" || status.status === "INITIALIZING");
+  const preloadState = imagePreload ?? { total: 0, loaded: 0, done: false };
 
   const highlights = [
     { title: t("landing.highlightSquadTitle"), desc: t("landing.highlightSquadDesc") },
@@ -286,11 +293,22 @@ export function LandingPage({
         ))}
       </section>
 
+      {/* ---- Data-loading visualization ----
+          Restored from the pre-Tailwind landing: a live view of catalog
+          bootstrap, offline cache warming and local asset readiness. */}
+      <LoadingVisualizer
+        catalog={catalog}
+        backendOnline={backendOnline}
+        status={status}
+        error={error}
+        imagePreload={preloadState}
+      />
+
       {/* ---- Loading / Offline notice ---- */}
       {loading && (
         <div className="status-banner-card">
           <div className="status-banner-copy" style={{ alignItems: "center" }}>
-            <Mascot size={44} mood="think" />
+            <div className="spinner" aria-hidden="true" />
             <div style={{ flex: 1 }}>
               <strong>{t("landing.loadingTitle", { step: status.step, total: status.total_steps })}</strong>
               <p>{status.message || t("landing.initializing")}</p>

@@ -73,15 +73,15 @@ describe("Mascot", () => {
       expect(bodies[i], `${MOODS[i]} vs ${MOODS[0]}`).toBe(bodies[0]);
     }
     // Sanity: the body really is the blob artwork, not an empty prefix.
-    expect(bodies[0]).toContain('fill="#C08BE0"');
-    expect(bodies[0]).toContain('fill="#A96ACF"');
+    expect(bodies[0]).toContain('fill="#F291BE"');
+    expect(bodies[0]).toContain('fill="#DA6B9F"');
   });
 
   it("maps each mood to its own eyes and mouth", () => {
     const eyes = Object.fromEntries(MOODS.map((m) => [m, eyesOf(render(m))]));
     const faces = Object.fromEntries(MOODS.map((m) => [m, faceOf(render(m))]));
 
-    // idle: two tall ellipses, small curved smile.
+    // idle: two small dot-like ellipses, thin curved smile.
     expect(eyes.idle.match(/<ellipse/g)).toHaveLength(2);
     expect(eyes.idle).toContain('cy="46"');
     expect(eyes.idle).not.toContain("<circle");
@@ -92,10 +92,11 @@ describe("Mascot", () => {
     expect(eyes.think).not.toContain("<ellipse");
     expect(faces.think).toContain('<ellipse cx="50" cy="63" rx="3" ry="3.6"');
 
-    // happy and celebrate share the closed, smiling eyes …
-    expect(eyes.happy.match(/<path/g)).toHaveLength(2);
+    // happy and celebrate keep Ditto's small dot eyes …
+    expect(eyes.happy.match(/<ellipse/g)).toHaveLength(2);
     expect(eyes.celebrate).toBe(eyes.happy);
-    // … but celebrate gets the wider grin.
+    expect(eyes.happy).not.toContain("<path");
+    // … while the mouth carries the mood, with celebrate getting the wider grin.
     expect(faces.happy).toContain('d="M39 60 q11 8 22 0"');
     expect(faces.celebrate).toContain('d="M36 62 q14 13 28 0"');
     expect(faces.celebrate).not.toBe(faces.happy);

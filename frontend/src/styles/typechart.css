@@ -58,7 +58,9 @@
 .tc-legend-swatch.tc-neutral { background: transparent; }
 
 .tc-scroll {
-    overflow-x: auto;
+    /* The grid below always fits its container: every column is minmax(0, 1fr),
+       so there is never a horizontal scrollbar on any viewport. */
+    overflow-x: clip;
     border: 1px solid var(--color-border);
     border-radius: var(--radius-lg);
     background: var(--color-surface);
@@ -67,18 +69,19 @@
 
 .tc-grid {
     display: grid;
-    grid-template-columns: repeat(var(--cols), minmax(52px, 1fr));
+    grid-template-columns: 92px repeat(var(--cols), minmax(0, 1fr));
     gap: 2px;
-    min-width: min-content;
+    min-width: 0;
 }
 
-/* Column headers are vertical type pills, rotated for compactness. */
+/* Column headers are vertical type pills, rotated for compactness on desktop;
+   narrow viewports swap the rotated name for a compact type icon. */
 .tc-colhead {
     display: flex;
+    flex-direction: column;
     align-items: center;
     justify-content: center;
-    writing-mode: vertical-rl;
-    transform: rotate(180deg);
+    gap: 2px;
     font-size: var(--text-2xs);
     font-weight: var(--weight-semibold);
     letter-spacing: var(--tracking-caps);
@@ -89,6 +92,16 @@
     min-height: 78px;
     user-select: none;
     cursor: default;
+}
+
+.tc-colhead-label {
+    writing-mode: vertical-rl;
+    transform: rotate(180deg);
+    line-height: 1.1;
+}
+
+.tc-colhead-icon {
+    display: none;
 }
 
 /* Row headers: horizontal type pills. */
@@ -109,8 +122,18 @@
     cursor: pointer;
     text-align: left;
     white-space: nowrap;
-    min-width: 96px;
+    min-width: 0;
+    width: 100%;
+    overflow: hidden;
     transition: background var(--duration-fast) var(--ease-smooth);
+}
+
+.tc-rowhead-icon {
+    display: none;
+}
+
+.tc-rowhead-label {
+    min-width: 0;
 }
 
 .tc-rowhead:hover {
@@ -209,9 +232,72 @@
 }
 
 @media (max-width: 640px) {
-    .tc-grid {
-        grid-template-columns: repeat(var(--cols), minmax(40px, 1fr));
+    .tc-page {
+        padding-left: var(--space-3);
+        padding-right: var(--space-3);
+        gap: var(--space-4);
     }
-    .tc-colhead { min-height: 64px; }
-    .tc-rowhead { min-width: 74px; }
+    .tc-scroll {
+        padding: 6px;
+    }
+    .tc-grid {
+        grid-template-columns: 48px repeat(var(--cols), minmax(0, 1fr));
+        gap: 1px;
+    }
+    .tc-colhead {
+        min-height: 26px;
+        padding: 0;
+        gap: 0;
+    }
+    .tc-colhead-label { display: none; }
+    .tc-colhead .tc-colhead-icon {
+        display: inline-flex;
+        width: 14px !important;
+        height: 14px !important;
+    }
+    .tc-colhead-icon svg { width: 9px !important; height: 9px !important; }
+
+    .tc-corner {
+        min-height: 26px;
+        font-size: 0;
+    }
+    .tc-corner::after {
+        content: "↘";
+        font-size: var(--text-xs);
+        line-height: 1;
+    }
+    .tc-rowhead {
+        gap: 3px;
+        padding: 0 2px;
+        font-size: 8px;
+        letter-spacing: 0.02em;
+    }
+    .tc-rowhead .tc-type-dot { display: none; }
+    .tc-rowhead-label { display: none; }
+    .tc-rowhead::after { content: attr(data-abbr); line-height: 1; }
+    .tc-rowhead .tc-rowhead-icon {
+        display: inline-flex;
+        width: 14px !important;
+        height: 14px !important;
+        flex: none;
+    }
+    .tc-rowhead-icon svg { width: 9px !important; height: 9px !important; }
+    .tc-cell {
+        font-size: 9.5px;
+        border-radius: 4px;
+    }
+    .tc-cell:hover { transform: none; }
+}
+
+@media (max-width: 360px) {
+    .tc-grid {
+        grid-template-columns: 42px repeat(var(--cols), minmax(0, 1fr));
+    }
+    .tc-colhead .tc-colhead-icon,
+    .tc-rowhead .tc-rowhead-icon {
+        width: 12px !important;
+        height: 12px !important;
+    }
+    .tc-rowhead { font-size: 7px; gap: 2px; padding: 0 1px; }
+    .tc-cell { font-size: 8.5px; }
 }

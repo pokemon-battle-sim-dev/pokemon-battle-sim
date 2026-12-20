@@ -128,70 +128,39 @@
 
 /* ---- Theme palettes ------------------------------------------------------ */
 
-/* `dark` — Neon Sticker night. Default. */
-:root,
-:root[data-theme='dark'] {
-    --color-primary: #7C3AFF;
-    --color-primary-soft: rgba(124, 58, 255, 0.16);
+/* Default before JavaScript paints: Classic "Deep-Sea Naval". The four complete
+   themes (classic / light / ocean / meadow) live in styles/themes.css, which is
+   imported after this file so every token below is overridden per theme. */
+:root {
+    --color-primary: #EB5760;
+    --color-primary-soft: rgba(235, 87, 96, 0.16);
     --color-on-primary: #FFFFFF;
-    --color-primary-text: #A47BFF;
-    --color-primary-lip: #4A1FB8;
-    --color-accent: #FFD23F;
-    --color-accent-soft: rgba(255, 210, 63, 0.14);
-    --color-bg: #0C0816;
-    --color-surface: #161024;
-    --color-surface-raised: #20173A;
-    --color-surface-hover: #241B3E;
-    --color-surface-active: #2A2048;
-    --color-surface-elevated: #251B42;
-    --color-fg: #F4F1FA;
-    --color-fg-secondary: #CDC4E8;
-    --color-muted: #B9A7E6;
-    --color-inverse: #F4F1FA;
-    --color-on-inverse: #0C0816;
-    --color-border: #2E2448;
-    --color-border-strong: #4A3A75;
-    --color-success: #2DD4BF;
-    --color-danger: #FF5C61;
-    --color-warning: #FBBF24;
-    --color-info: #60A5FA;
+    --color-primary-text: #FF8B93;
+    --color-primary-lip: #B93C48;
+    --color-accent: #F4C75B;
+    --color-accent-soft: rgba(244, 199, 91, 0.14);
+    --color-bg: #081320;
+    --color-surface: #102437;
+    --color-surface-raised: #142C42;
+    --color-surface-hover: #1B3852;
+    --color-surface-active: #1D405D;
+    --color-surface-elevated: #17344D;
+    --color-fg: #F3F7FB;
+    --color-fg-secondary: #C8D9E8;
+    --color-muted: #9AB2C6;
+    --color-inverse: #F3F7FB;
+    --color-on-inverse: #081320;
+    --color-border: rgba(153, 190, 219, 0.15);
+    --color-border-strong: rgba(153, 190, 219, 0.28);
+    --color-success: #52C987;
+    --color-danger: #EF4444;
+    --color-warning: #F4C75B;
+    --color-info: #5B9EF5;
 
-    --elevation-1: 0 1px 2px rgba(0,0,0,0.4);
-    --elevation-2: 0 4px 16px -4px rgba(0,0,0,0.55), 0 2px 4px rgba(0,0,0,0.25);
-    --elevation-3: 0 12px 32px -8px rgba(0,0,0,0.65);
-    --elevation-4: 0 20px 48px -12px rgba(0,0,0,0.75);
-}
-
-:root[data-theme='light'] {
-    --color-primary: #6A2BF0;
-    --color-primary-soft: rgba(106, 43, 240, 0.1);
-    --color-on-primary: #ffffff;
-    --color-primary-text: #6A2BF0;
-    --color-primary-lip: #4A1BB5;
-    --color-accent: #8A5A00;
-    --color-accent-soft: rgba(255, 210, 63, 0.24);
-    --color-bg: #F7F5FC;
-    --color-surface: #ffffff;
-    --color-surface-raised: #F1ECFB;
-    --color-surface-hover: #ECE5F9;
-    --color-surface-active: #E5DBF6;
-    --color-surface-elevated: #F4EFFB;
-    --color-fg: #170F2B;
-    --color-fg-secondary: #3B3354;
-    --color-muted: #5B4F78;
-    --color-inverse: #170F2B;
-    --color-on-inverse: #F7F5FC;
-    --color-border: #E4DCF5;
-    --color-border-strong: #CDBFEC;
-    --color-success: #047857;
-    --color-danger: #B91C1C;
-    --color-warning: #B45309;
-    --color-info: #1D4ED8;
-
-    --elevation-1: 0 1px 2px rgba(23,15,43,0.06), 0 1px 3px rgba(23,15,43,0.04);
-    --elevation-2: 0 1px 2px rgba(23,15,43,0.04), 0 6px 16px -4px rgba(23,15,43,0.10);
-    --elevation-3: 0 2px 6px -2px rgba(23,15,43,0.06), 0 14px 32px -10px rgba(23,15,43,0.14);
-    --elevation-4: 0 4px 10px -4px rgba(23,15,43,0.08), 0 24px 52px -16px rgba(23,15,43,0.20);
+    --elevation-1: 0 1px 2px rgba(0, 0, 0, 0.4);
+    --elevation-2: 0 4px 16px -4px rgba(0, 0, 0, 0.55), 0 2px 4px rgba(0, 0, 0, 0.25);
+    --elevation-3: 0 12px 32px -8px rgba(0, 0, 0, 0.65);
+    --elevation-4: 0 20px 48px -12px rgba(0, 0, 0, 0.75);
 }
 
 /* ============================================================
@@ -271,19 +240,27 @@
     --font-display: var(--font-heading);
 }
 
-/* Primary actions: Volt instead of the legacy danger-red gradient. */
+/* Primary actions follow the active theme's primary token. */
 button.primary,
 .nav-btn-primary {
-    background: linear-gradient(135deg, #8B5CF6, #7C3AFF);
-    border-color: rgba(255, 255, 255, 0.16);
-    color: #ffffff;
-    box-shadow: 0 8px 22px rgba(124, 58, 255, 0.28);
+    background: linear-gradient(
+        135deg,
+        color-mix(in srgb, var(--color-primary) 78%, var(--color-fg)),
+        var(--color-primary)
+    );
+    border-color: color-mix(in srgb, var(--color-on-primary) 22%, transparent);
+    color: var(--color-on-primary);
+    box-shadow: 0 8px 22px color-mix(in srgb, var(--color-primary) 30%, transparent);
 }
 
 button.primary:hover:not(:disabled),
 .nav-btn-primary:hover:not(:disabled) {
-    background: linear-gradient(135deg, #9D6BFF, #8B5CF6);
-    box-shadow: 0 10px 26px rgba(124, 58, 255, 0.38);
+    background: linear-gradient(
+        135deg,
+        color-mix(in srgb, var(--color-primary) 68%, var(--color-fg)),
+        color-mix(in srgb, var(--color-primary) 86%, var(--color-fg))
+    );
+    box-shadow: 0 10px 26px color-mix(in srgb, var(--color-primary) 42%, transparent);
 }
 
 html,
@@ -298,4 +275,18 @@ body,
 
 h1, h2, h3, h4 {
     font-family: var(--font-heading);
+}
+
+/* The journey heading pairs a title block with a step counter on desktop;
+   stack them on phones so the title is never squeezed into a narrow column. */
+@media (max-width: 640px) {
+    .journey-heading-v3 {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: var(--space-3);
+    }
+
+    .journey-step-count {
+        white-space: normal;
+    }
 }

@@ -4,7 +4,6 @@ import "./i18n";
 import "./theme";
 import App from "./App";
 import "./styles/global.css";
-import "./styles/themes.css";
 import "./styles/polish.css";
 import "./styles/arena.css";
 import "./styles/responsive.css";
@@ -18,6 +17,9 @@ import "./styles/journeys.css";
 // fonts. Imported LAST so the new tokens win over the legacy Deep-Sea Naval
 // palette without touching the 4.5k lines that still read the old var names.
 import "./index.css";
+// Theme palettes come after the foundation so each theme can override both the
+// new --color-* tokens and the legacy variable aliases with one data-theme flip.
+import "./styles/themes.css";
 import "./styles/fonts.css";
 
 ReactDOM.createRoot(document.getElementById("root")!).render(
