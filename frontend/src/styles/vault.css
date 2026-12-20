@@ -1,0 +1,381 @@
+/* ==========================================================================
+   Dedicated Squad Vault Modal (Save / Load Teams & Pokémon with Hover Cards)
+   Self-contained Desktop + Mobile styling
+   ========================================================================== */
+
+.vault-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 16px;
+  margin-bottom: 14px;
+  border-radius: 16px;
+  border: 1px solid var(--border-strong);
+  background:
+    linear-gradient(135deg, rgba(91, 158, 245, 0.1), rgba(15, 28, 46, 0.82) 55%);
+  flex-wrap: wrap;
+}
+
+.vault-bar-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.vault-bar-icon {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  display: grid;
+  place-items: center;
+  background: rgba(91, 158, 245, 0.18);
+  color: #93c5fd;
+  flex-shrink: 0;
+}
+
+.vault-bar-copy strong {
+  display: block;
+  font-size: 0.86rem;
+  color: var(--text);
+}
+
+.vault-bar-copy small {
+  display: block;
+  font-size: 0.72rem;
+  color: var(--text-dim);
+}
+
+.vault-bar-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+/* ---- Native Dialog Shell ---- */
+.vault-dialog {
+  padding: 0;
+  border: 1px solid var(--border-strong);
+  border-radius: 22px;
+  background: var(--surface, #0c1726);
+  color: var(--text);
+  width: min(920px, calc(100dvw - 24px));
+  max-height: min(820px, calc(100dvh - 36px));
+  box-shadow: 0 28px 72px rgba(0, 0, 0, 0.62);
+  overflow: hidden;
+}
+
+.vault-dialog::backdrop {
+  background: rgba(2, 6, 23, 0.72);
+  backdrop-filter: blur(8px);
+}
+
+.vault-shell {
+  display: flex;
+  flex-direction: column;
+  max-height: min(820px, calc(100dvh - 36px));
+}
+
+.vault-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 16px 20px;
+  border-bottom: 1px solid var(--border);
+  background: linear-gradient(135deg, rgba(59, 130, 246, 0.12), transparent 65%);
+}
+
+.vault-head h2 {
+  margin: 0;
+  font-size: 1.15rem;
+}
+
+.vault-head small {
+  color: var(--text-dim);
+  font-size: 0.76rem;
+}
+
+.vault-tabs {
+  display: flex;
+  gap: 6px;
+  padding: 0 20px;
+  border-bottom: 1px solid var(--border);
+  overflow-x: auto;
+}
+
+.vault-tab {
+  padding: 11px 14px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  color: var(--text-dim);
+  font-size: 0.84rem;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.vault-tab.active {
+  color: var(--text);
+  border-bottom-color: var(--accent, #ef4444);
+}
+
+.vault-body {
+  padding: 18px 20px 22px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+/* ---- Mini Pokémon Icon Chip (Hover / Tap for full detail popover) ---- */
+.vault-icon-strip {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.vault-mon-chip {
+  position: relative;
+  border-radius: 12px;
+  border: 1px solid var(--border-strong);
+  background:
+    radial-gradient(circle at 50% 35%, color-mix(in srgb, var(--chip-accent, #64748b) 24%, transparent), transparent 72%),
+    var(--surface-2, rgba(255, 255, 255, 0.04));
+  padding: 8px 6px 6px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  cursor: pointer;
+  color: var(--text);
+  transition: transform 0.14s ease, border-color 0.14s ease;
+  min-width: 0;
+}
+
+.vault-mon-chip:hover,
+.vault-mon-chip:focus-visible {
+  transform: translateY(-2px);
+  border-color: var(--chip-accent, var(--accent-2));
+  outline: none;
+}
+
+.vault-mon-chip.empty {
+  border-style: dashed;
+  background: transparent;
+  opacity: 0.35;
+  cursor: default;
+  justify-content: center;
+  min-height: 76px;
+}
+
+.vault-mon-chip img {
+  width: 44px;
+  height: 44px;
+  object-fit: contain;
+}
+
+.vault-mon-chip-name {
+  font-size: 0.66rem;
+  font-weight: 700;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.vault-mon-chip-score {
+  font-size: 0.6rem;
+  font-weight: 800;
+  color: var(--text-dim);
+}
+
+/* ---- Vault Team Row Card ---- */
+.vault-team-card {
+  padding: 14px 16px;
+  border-radius: 16px;
+  border: 1px solid var(--border-strong);
+  background: var(--surface-2);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.vault-team-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.vault-team-head h3 {
+  margin: 0;
+  font-size: 0.96rem;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.vault-team-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.vault-team-actions button {
+  padding: 5px 10px;
+  font-size: 0.74rem;
+}
+
+/* ---- Vault Saved Pokémon Grid ---- */
+.vault-mon-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.vault-saved-mon-tile {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.vault-saved-mon-btns {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 5px;
+}
+
+.vault-saved-mon-btns button {
+  padding: 5px 8px;
+  font-size: 0.72rem;
+}
+
+/* ---- Save Current Tab ---- */
+.vault-save-row {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.vault-save-row input {
+  flex: 1 1 220px;
+  padding: 9px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--border-strong);
+  background: var(--surface-2);
+  color: var(--text);
+  font-size: 0.86rem;
+}
+
+/* ---- Viewport-Safe Floating Detail Hover Popover ---- */
+.vault-hover-card {
+  position: fixed;
+  z-index: 9999;
+  width: 276px;
+  padding: 14px;
+  border-radius: 16px;
+  border: 1px solid var(--border-strong);
+  background: rgba(11, 20, 35, 0.96);
+  backdrop-filter: blur(14px);
+  box-shadow: 0 22px 54px rgba(0, 0, 0, 0.65);
+  color: var(--text);
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.vault-hover-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.vault-hover-head img {
+  width: 56px;
+  height: 56px;
+  object-fit: contain;
+  flex-shrink: 0;
+}
+
+.vault-hover-head strong {
+  display: block;
+  font-size: 0.98rem;
+}
+
+.vault-hover-head small {
+  display: block;
+  font-size: 0.72rem;
+  color: var(--text-dim);
+}
+
+.vault-hover-stats {
+  display: grid;
+  grid-template-columns: 36px 1fr 30px;
+  gap: 4px 8px;
+  align-items: center;
+  font-size: 0.68rem;
+}
+
+.vault-stat-bar {
+  height: 5px;
+  border-radius: 999px;
+  background: rgba(148, 163, 184, 0.22);
+  overflow: hidden;
+}
+
+.vault-stat-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #3b82f6, #10b981);
+}
+
+.vault-hover-moves {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 5px;
+}
+
+.vault-hover-move {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 7px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.06);
+  font-size: 0.68rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ---- Responsive Breakpoints ---- */
+@media (max-width: 720px) {
+  .vault-icon-strip {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .vault-mon-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .vault-head,
+  .vault-body {
+    padding: 14px;
+  }
+  .vault-tabs {
+    padding: 0 12px;
+  }
+  .vault-hover-card {
+    left: 12px !important;
+    right: 12px !important;
+    width: auto;
+    bottom: 14px !important;
+    top: auto !important;
+    pointer-events: auto;
+  }
+}
