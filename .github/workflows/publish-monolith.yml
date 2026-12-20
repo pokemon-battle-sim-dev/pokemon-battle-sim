@@ -18,6 +18,11 @@ on:
         required: false
         default: true
         type: boolean
+      force:
+        description: "Overwrite an existing version image (controlled re-publish of the same version)"
+        required: false
+        default: false
+        type: boolean
 
 # Serialize release runs so concurrent releases cannot race on the mutable
 # `latest` tag. `queue: max` queues later runs instead of cancelling them.
@@ -30,6 +35,7 @@ env:
   IMAGE: ghcr.io/${{ github.repository }}
   TAG: ${{ inputs.tag || github.ref_name }}
   DRY_RUN: ${{ (github.event_name == 'workflow_dispatch' && inputs.dry_run) && 'true' || 'false' }}
+  FORCE: ${{ (github.event_name == 'workflow_dispatch' && inputs.force) && 'true' || 'false' }}
 
 jobs:
   publish:
@@ -113,8 +119,13 @@ jobs:
             exit 1
           fi
 
+      - name: Force re-publish notice
+        if: env.FORCE == 'true'
+        run: |
+          echo "::warning:: FORCE=true — overwriting existing image $IMAGE:$TAG (controlled re-publish of an already-released version)."
+
       - name: Reuse existing version image
-        if: steps.version_check.outputs.EXISTS == 'true'
+        if: steps.version_check.outputs.EXISTS == 'true' && env.FORCE != 'true'
         run: |
           docker pull "$IMAGE:$TAG"
           REV="$(docker image inspect "$IMAGE:$TAG" --format '{{index .Config.Labels "org.opencontainers.image.revision"}}')"
@@ -130,7 +141,7 @@ jobs:
           echo "reusing immutable version image $IMAGE:$TAG (revision=$REV)"
 
       - name: Download database snapshot
-        if: steps.version_check.outputs.EXISTS == 'false'
+        if: steps.version_check.outputs.EXISTS == 'false' || env.FORCE == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -140,7 +151,7 @@ jobs:
             --repo "$GITHUB_REPOSITORY"
 
       - name: Verify database snapshot integrity
-        if: steps.version_check.outputs.EXISTS == 'false'
+        if: steps.version_check.outputs.EXISTS == 'false' || env.FORCE == 'true'
         run: |
           cd deploy/monolith
           if [ ! -s pokemon_data.sql.gz ]; then
@@ -157,7 +168,7 @@ jobs:
           echo "snapshot gzip integrity OK"
 
       - name: Build monolith image
-        if: steps.version_check.outputs.EXISTS == 'false'
+        if: steps.version_check.outputs.EXISTS == 'false' || env.FORCE == 'true'
         run: |
           docker build \
             -f deploy/monolith/Dockerfile \
@@ -170,7 +181,7 @@ jobs:
             .
 
       - name: Runtime smoke test
-        if: steps.version_check.outputs.EXISTS == 'false'
+        if: steps.version_check.outputs.EXISTS == 'false' || env.FORCE == 'true'
         run: |
           set -euo pipefail
           CONTAINER="monolith-smoke-$GITHUB_RUN_ID"
@@ -189,9 +200,24 @@ jobs:
           }
           check_health()  { docker exec "$CONTAINER" wget -q -O - http://127.0.0.1:8001/health 2>/dev/null | grep -q '"ok"'; }
           check_pokeapi() { docker exec "$CONTAINER" wget -q -O - http://127.0.0.1:8000/api/v2/pokemon/bulbasaur/ 2>/dev/null | grep -q bulbasaur; }
+          check_proxy()   {
+            # nginx must reverse-proxy /api/ to FastAPI: an unknown battle id
+            # returns 404 with the stable BATTLE_NOT_FOUND error code.
+            OUT="$(curl -sS -o /tmp/proxy-body -w '%{http_code}' "http://127.0.0.1:$HOST_PORT/api/v1/battles/does-not-exist" 2>/dev/null || true)"
+            [ "$OUT" = "404" ] && grep -q "BATTLE_NOT_FOUND" /tmp/proxy-body
+          }
+          check_battle_api() {
+            # End-to-end product check through the public entrypoint: create a
+            # battle (nginx -> FastAPI -> BattleSessionFactory) and expect 201
+            # with a battle_id and status waiting_for_action.
+            local payload code
+            payload='{"player_team":[{"id":"p1","pokemon":{"name":"bulbasaur","level":50,"types":["grass","poison"],"ability":"overgrow","stats":{"hp":300,"attack":100,"defense":100,"sp_attack":100,"sp_defense":100,"speed":100},"max_hp":300,"current_hp":300,"moves":[{"name":"tackle","power":40,"accuracy":100,"pp":20,"current_pp":20,"move_type":"normal","damage_class":"physical","effect_chance":null}]}}],"opponent_team":[{"id":"o1","pokemon":{"name":"charmander","level":50,"types":["fire"],"ability":"blaze","stats":{"hp":300,"attack":100,"defense":100,"sp_attack":100,"sp_defense":100,"speed":100},"max_hp":300,"current_hp":300,"moves":[{"name":"splash","power":0,"accuracy":100,"pp":40,"current_pp":40,"move_type":"normal","damage_class":"status","effect_chance":null}]}}],"mode":"fast"}'
+            code="$(curl -sS -o /tmp/battle-body -w '%{http_code}' -X POST "http://127.0.0.1:$HOST_PORT/api/v1/battles" -H 'Content-Type: application/json' -d "$payload" 2>/dev/null || true)"
+            [ "$code" = "201" ] && grep -q '"battle_id"' /tmp/battle-body && grep -q '"waiting_for_action"' /tmp/battle-body
+          }
 
           deadline=$(( $(date +%s) + 300 ))
-          for check in check_nginx check_health check_pokeapi; do
+          for check in check_nginx check_health check_pokeapi check_proxy check_battle_api; do
             until "$check"; do
               if [ "$(date +%s)" -ge "$deadline" ]; then
                 echo "::error:: smoke test timed out on $check"
@@ -202,10 +228,10 @@ jobs:
             done
             echo "$check: OK"
           done
-          echo "smoke test passed (nginx, FastAPI, PokéAPI)"
+          echo "smoke test passed (nginx, FastAPI, PokéAPI, reverse proxy, battle API)"
 
       - name: Push versioned image to GHCR
-        if: env.DRY_RUN != 'true' && steps.version_check.outputs.EXISTS == 'false'
+        if: env.DRY_RUN != 'true' && (steps.version_check.outputs.EXISTS == 'false' || env.FORCE == 'true')
         run: |
           docker push "$IMAGE:$TAG"
 
