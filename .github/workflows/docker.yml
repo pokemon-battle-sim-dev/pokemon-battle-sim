@@ -18,8 +18,17 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
       - name: Build backend image
-        run: docker build -f backend/Dockerfile -t pokemon-battle-sim-backend:ci .
+        uses: docker/build-push-action@v5
+        with:
+          context: .
+          file: backend/Dockerfile
+          tags: pokemon-battle-sim-backend:ci
+          cache-from: type=gha,scope=backend
+          cache-to: type=gha,mode=max,scope=backend
 
   frontend-image:
     name: Build frontend image
@@ -27,8 +36,17 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
       - name: Build frontend image
-        run: docker build -f frontend/Dockerfile -t pokemon-battle-sim-frontend:ci .
+        uses: docker/build-push-action@v5
+        with:
+          context: .
+          file: frontend/Dockerfile
+          tags: pokemon-battle-sim-frontend:ci
+          cache-from: type=gha,scope=frontend
+          cache-to: type=gha,mode=max,scope=frontend
 
   cd-verify:
     name: CD verify (compose & runtime smoke test)
@@ -41,10 +59,26 @@ jobs:
       - name: Validate Docker Compose config
         run: docker compose config --quiet
 
-      - name: Build backend & frontend images
-        run: |
-          docker build -f backend/Dockerfile -t pokemon-battle-sim-backend:ci .
-          docker build -f frontend/Dockerfile -t pokemon-battle-sim-frontend:ci .
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build backend image
+        uses: docker/build-push-action@v5
+        with:
+          context: .
+          file: backend/Dockerfile
+          tags: pokemon-battle-sim-backend:ci
+          load: true
+          cache-from: type=gha,scope=backend
+
+      - name: Build frontend image
+        uses: docker/build-push-action@v5
+        with:
+          context: .
+          file: frontend/Dockerfile
+          tags: pokemon-battle-sim-frontend:ci
+          load: true
+          cache-from: type=gha,scope=frontend
 
       - name: Smoke test backend + nginx reverse proxy
         run: |

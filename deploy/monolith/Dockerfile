@@ -16,12 +16,15 @@
 # ---- Stage 1: build the React frontend ------------------------------------
 FROM node:20-alpine AS frontend-build
 WORKDIR /build
-# copy-assets.mjs reads "<repo>/src/assets", so src/ must land at /build/src
-COPY src/ ./src/
+# dependency manifests only: npm ci is not invalidated by src/ or frontend/ changes
 COPY frontend/package.json frontend/package-lock.json /build/frontend/
 WORKDIR /build/frontend
-RUN npm ci
+RUN --mount=type=cache,target=/root/.npm npm ci
+# copy-assets.mjs (prebuild) reads "<repo>/src/assets", so src/ must land at /build/src
+WORKDIR /build
+COPY src/ ./src/
 COPY frontend/ /build/frontend/
+WORKDIR /build/frontend
 RUN npm run build
 
 # ---- Stage 2: the monolith (Alpine + PokéAPI) ------------------------------
