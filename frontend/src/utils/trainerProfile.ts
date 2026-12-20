@@ -172,16 +172,68 @@ export function computeTrainerStats(profile: PublicAccountProfile | null): Train
   };
 }
 
+// The team builder stores its own nature presets ("offense (+Atk, -Def)", ...),
+// which are not Showdown nature names. Map each preset to the legal nature with
+// the same stat modifiers so an exported set behaves identically when imported:
+//   neutral               -> Hardy  (no stat changes)
+//   offense (+Atk, -Def)  -> Lonely (+Atk, -Def)
+//   defense (+Def, -SpA)  -> Impish (+Def, -SpA)
+//   speed (+Spe, -SpD)    -> Naive  (+Spe, -SpD)
+//   special (+SpA, -Atk)  -> Modest (+SpA, -Atk)
+const SHOWDOWN_NATURE_BY_PRESET: Record<string, string> = {
+  neutral: "Hardy",
+  offense: "Lonely",
+  "offense (+atk, -def)": "Lonely",
+  defense: "Impish",
+  "defense (+def, -spa)": "Impish",
+  speed: "Naive",
+  "speed (+spe, -spd)": "Naive",
+  special: "Modest",
+  "special (+spa, -atk)": "Modest",
+};
+
+// All 25 legal Showdown natures; used to preserve already-valid legacy values
+// such as "timid (+Spe, -Atk)" or "hardy" instead of flattening them to Hardy.
+const SHOWDOWN_NATURES = [
+  "Hardy", "Lonely", "Brave", "Adamant", "Naughty",
+  "Bold", "Docile", "Relaxed", "Impish", "Lax",
+  "Timid", "Hasty", "Serious", "Jolly", "Naive",
+  "Modest", "Mild", "Quiet", "Bashful", "Rash",
+  "Calm", "Gentle", "Sassy", "Careful", "Quirky",
+];
+
+const SHOWDOWN_NATURE_NAMES = new Set(SHOWDOWN_NATURES.map((name) => name.toLowerCase()));
+
+function toShowdownNature(nature: string | null | undefined): string {
+  const key = (nature ?? "")
+    .toLowerCase()
+    .replace(/\s+/g, " ")
+    .replace(/\s*\(\s*/g, " (")
+    .replace(/\s*\)/g, ")")
+    .replace(/\s*,\s*/g, ", ")
+    .trim();
+  if (!key) return "Hardy";
+  const mapped = SHOWDOWN_NATURE_BY_PRESET[key];
+  if (mapped) return mapped;
+  // Legacy/custom records may already hold a legal nature name, optionally with
+  // the builder's stat annotation. Keep that nature; anything unrecognised
+  // falls back to the neutral nature rather than emitting an illegal line.
+  const firstWord = key.split(" ")[0];
+  return SHOWDOWN_NATURE_NAMES.has(firstWord) ? titleCase(firstWord) : "Hardy";
+}
+
 export function formatTeamShowdown(team: SavedTeamRecord): string {
   return team.entries
     .map((entry) => {
       const p = entry.pokemon;
       const head = p.nickname ? `${p.nickname} (${titleCase(p.name)})` : titleCase(p.name);
+      // No EV/IV lines are emitted: the builder only stores normalised stats and
+      // never records EV/IV spreads, so any values here would be fabricated.
       const lines = [
         head,
         `Ability: ${titleCase(p.ability)}`,
         `Level: ${p.level}`,
-        `${titleCase(p.nature.split(" ")[0])} Nature`,
+        `${toShowdownNature(p.nature)} Nature`,
         ...p.moves.slice(0, 4).map((m) => `- ${titleCase(m.name)}`),
       ];
       return lines.join("\n");
