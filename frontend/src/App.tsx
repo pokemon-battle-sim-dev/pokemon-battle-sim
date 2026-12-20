@@ -21,6 +21,7 @@ import {
   saveOnboarding,
   type OnboardingResult,
 } from "./components/onboarding/OnboardingModal";
+import { BrandIntro } from "./components/BrandIntro";
 import { RefreshIcon, SwordsIcon } from "./components/Icons";
 
 type Page = "landing" | "team" | "pokedex" | "types" | "battle" | "local" | "account";
@@ -288,6 +289,7 @@ function AppInner() {
 
   return (
     <>
+      <BrandIntro />
       <AppHeader
         currentPage={toHeaderPage(page)}
         hasActiveBattle={Boolean(battleId)}
