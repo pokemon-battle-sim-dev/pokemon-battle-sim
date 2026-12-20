@@ -496,7 +496,9 @@ export function AccountPage({
                           </div>
                           <div className="acct-history-right">
                             <span className="acct-pts-pill">+{computeBattlePoints(h)} pts</span>
-                            <span className={`acct-history-badge ${cls}`}>{h.winner.toUpperCase()}</span>
+                            <span className={`acct-history-badge ${cls}`}>
+                              {h.winner === "player" ? "WIN" : h.winner === "opponent" ? "LOSS" : "DRAW"}
+                            </span>
                           </div>
                         </div>
                       );
@@ -669,7 +671,9 @@ export function AccountPage({
                         </div>
                         <div className="acct-history-right">
                           <span className="acct-pts-pill">+{computeBattlePoints(h)} pts</span>
-                          <span className={`acct-history-badge ${cls}`}>{h.winner.toUpperCase()}</span>
+                          <span className={`acct-history-badge ${cls}`}>
+                            {h.winner === "player" ? "WIN" : h.winner === "opponent" ? "LOSS" : "DRAW"}
+                          </span>
                         </div>
                       </div>
                     );
