@@ -1,13 +1,13 @@
 # Pokémon Battle Simulator
 
-**An independent full-stack Pokémon battle simulation platform** — a reusable Python battle engine, a React + TypeScript web interface, and a locally deployed PokéAPI data source.
+**An independent full-stack Pokémon battle simulation platform** — a dual-runtime Python + TypeScript battle engine, a React web client that can also play offline, a FastAPI backend, and a locally deployed PokéAPI data source.
 
 [![CI](https://github.com/pokemon-battle-sim-dev/pokemon-battle-sim/actions/workflows/ci.yml/badge.svg)](https://github.com/pokemon-battle-sim-dev/pokemon-battle-sim/actions/workflows/ci.yml)
 [![Docker & CD Verify](https://github.com/pokemon-battle-sim-dev/pokemon-battle-sim/actions/workflows/docker.yml/badge.svg)](https://github.com/pokemon-battle-sim-dev/pokemon-battle-sim/actions/workflows/docker.yml)
 [![GitHub Pages](https://github.com/pokemon-battle-sim-dev/pokemon-battle-sim/actions/workflows/pages.yml/badge.svg)](https://pokemon-battle-sim-dev.github.io/pokemon-battle-sim/)
 [![License](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](./LICENSE)
 
-The project **began as a two-week course project** and has been continuously engineered into an independent full-stack battle simulation platform — reproducing Generation 1–5+ turn-based mechanics (speed-based turn order, the Generation 5+ damage formula, an 18-type effectiveness chart, status conditions, stat-stage changes, Protect variants, entry hazards, Transform, and weather/terrain/field effects) rather than a simplified approximation. It is built and maintained by **Yichen Wu**.
+The project **began as a two-week course project** and has been continuously engineered into an independent full-stack battle simulation platform — reproducing Generation 1–5+ turn-based mechanics (speed-based turn order, the Generation 5+ damage formula, an 18-type effectiveness chart, status conditions, stat-stage changes, Protect variants, entry hazards, Transform, and weather/terrain/field effects) rather than a simplified approximation. The rules ship twice: a Python engine behind FastAPI and a TypeScript engine that runs in the browser, tied together by shared parity vectors. It is built and maintained by **Yichen Wu**.
 
 | | |
 |---|---|
@@ -21,11 +21,11 @@ The project **began as a two-week course project** and has been continuously eng
 
 | Dimension | Highlights |
 |---|---|
-| **Core Engine** | 7 decoupled acyclic Python modules (`battle_constants`, `battle_transform`, `battle_helpers`, `battle_switching`, `battle_status_moves`, `battle_end_of_turn`, `battle`); 937 cataloged moves; non-item single-battle mechanics covered |
-| **Browser-First Runtime** | Pure TS local battle engine locked to Python via shared parity vectors (`parity_vectors.json`), seeded PRNG, pre-baked full National Dex catalog (1,025 species · 937 moves · 18-type chart, ~1.9 MB) + IndexedDB cache, 4,100 local visual assets (artwork, thumbnails, front/back sprites; throttled `4/4/4/3` concurrency), and Service Worker (`pbs-offline-v4`) |
-| **Tactical AI & Coach** | 5 pre-battle AI tiers (`easy` / `normal` / `hard` / `expert` / `mcts`); upgraded **PUCT Simultaneous-Move MCTS** with calibrated sigmoid win-rate deltas ranking **both Moves and Reserve Switches** (including forced switches) |
-| **UX & Trainer Hub** | 4-Step Setup Wizard, **dedicated Squad Vault** with hover stat/moveset cards, **GitHub-style Trainer Hub** (customizable avatar/banner/bio, RPG points & unlockable titles, `pokemonbuilder.app`-inspired 6-slot team decks), unified zero-scroll Desktop + Mobile Arena, **Your MVP + Enemy MVP** summary screen; **Neon Sticker** design-token refresh (Tailwind + CSS variables), interactive 18×18 Type Chart, Ditto boot splash & mascot, first-run onboarding, and trainer journey badges |
-| **Quality & Release Factory** | pytest (`734`) + Vitest (`302`) + automated 27-check responsive & image-decode audits + `cd-verify` smoke tests (BuildKit layer-cached images) + **green-PR auto-merge** + **post-merge `main` CI dispatch** + **pre-release effective SLOC tracking** (`scripts/code_metrics.py`) + release-only `publish-monolith.yml` & K3s/Helm charts |
+| **Core Engine** | Dual runtime: 7 decoupled acyclic Python rules modules (`battle_constants`, `battle_transform`, `battle_helpers`, `battle_switching`, `battle_status_moves`, `battle_end_of_turn`, `battle`) plus a TypeScript browser engine locked to Python by shared parity vectors; 1,025 species, 937 moves, 18-type chart |
+| **Browser-First Runtime** | Pure TS local battle engine with seeded PRNG, pre-baked National Dex catalog (~1.9 MB) + IndexedDB cache, 4,100 local visual assets (artwork, thumbnails, front/back sprites; throttled `4/4/4/3` concurrency), and Service Worker (`pbs-offline-v4`) |
+| **Modes, AI & Progression** | 5 AI tiers (`easy` / `normal` / `hard` / `expert` / `mcts`); tuned PUCT simultaneous-move MCTS tier (base budget 96 iterations, `maxDepth` 2); Daily Challenge with six date-seeded boss tiers, streaks and practice replays; static Lv.1–100 builder with learnset-gated moves and level-normalized team ratings; battle recap strip, daily result sharing, and valid Showdown team export |
+| **Accounts & Multiplayer** | SQLite + JWT trainer accounts with saved Pokémon, teams and battle history; PvP backend Phase 1 — invite-code lobbies, two-human turns and SQLite persistence (API only; the PvP frontend is not shipped yet) |
+| **Quality & Release Factory** | CI runs pytest (893 tests collected at time of writing), Vitest (602 tests across 38 files passing at time of writing) with coverage reports, ESLint, type-checked production builds, Playwright E2E, Docker image builds and `cd-verify` runtime smoke tests; green-PR auto-merge, post-merge `main` CI dispatch and scheduled branch hygiene; structured request logging and a deep `/health` check |
 
 ### Origin & Evolution
 
@@ -36,13 +36,15 @@ The project **began as a two-week course project** and has been continuously eng
 | **Engine & Local Runtime** | Decoupled 3,153-line `battle.py` into 7 acyclic modules; completed non-item single-battle move mechanics; built offline-ready browser runtime with IndexedDB + Service Worker |
 | **AI, UX & Cloud-Native** | Added 5-tier AI + MCTS Coach Mode, customizable opponent squads, zero-scroll arena, automated `cd-verify` CI/CD, GitHub Pages showcase, and K3s/Helm demo manifests |
 | **v1.0.1 Platform Release** | Added offline-first Trainer Hub & Squad Vault hover cards, 4-step Setup Wizard, sigmoid Move+Switch MCTS Coach, Enemy MVP summary, shared parity vectors, green-PR auto-merge + post-merge `main` CI, and automated pre-release SLOC reporting (`61,566` effective SLOC) |
-| **Design System, Accounts & Full Dex (Unreleased)** | Re-skinned the client onto the **Neon Sticker** Tailwind design-token layer, added the Type Chart page, Ditto mascot/boot splash, first-run onboarding and journey badges, moved trainer accounts to a real SQLite + JWT backend (cross-device sync), landed the full 1,025-species National Dex with local artwork/sprites, and added BuildKit layer caching to CI image builds |
+| **Design System, Accounts & Full Dex** | Re-skinned the client onto the **Neon Sticker** Tailwind design-token layer, added the Type Chart page, Ditto mascot/boot splash, first-run onboarding and journey badges, moved trainer accounts to a real SQLite + JWT backend (cross-device sync), landed the full 1,025-species National Dex with local artwork/sprites, and added BuildKit layer caching to CI image builds |
+| **Game Depth & Multiplayer** | Tuned the MCTS AI tier; added Daily Challenge (six boss tiers, streak rewards, practice replays), a static Lv.1–100 level system with learnset-gated moves and level-normalized ratings, a post-battle recap strip, shareable daily results, corrected Showdown export (legal natures, no invented EV/IV), and the PvP Phase 1 backend (invite-code lobbies, two-human turns, SQLite persistence) |
+| **Reliability & Developer Experience** | Added request IDs, structured access logs and a deep `/health` check; expanded CI with coverage reporting, ESLint, Playwright E2E, CD compose/runtime verification, auto-merge and branch hygiene; added a local RAG semantic-search tool for the repository; refreshed this README and [ARCHITECTURE.md](./ARCHITECTURE.md) |
 
 ---
 
 ## Product Preview
 
-All screenshots are captured from the live React + TypeScript client on the current `main` build, rendered against the bundled static catalog and preloaded local artwork & sprites.
+The screenshots below are captured from the live React + TypeScript client rendered against the bundled catalog and local artwork. **Screenshots pending:** these images predate the latest daily-challenge, static-level and PvP-backend work; a refresh capture is planned.
 
 ### Overview & Featured Matchup
 
@@ -89,21 +91,21 @@ The project is a **full-stack software engineering project built around a mechan
 
 **Challenge** — Reproduce faithful turn-based Pokémon mechanics without coupling the rules to any one interface.
 
-**Design decision** — Implement every game rule exactly once in a standalone Python engine (`src/`) with no UI or web-framework imports. A thin session layer (`src/session/`) adds battle lifecycle (state machine, event recording, turn sequencing) and delegates all rule decisions to the engine.
+**Design decision** — Keep the rules independent of HTTP and React in a standalone Python engine (`src/`) with no UI or web-framework imports. A thin session layer (`src/session/`) adds battle lifecycle (state machine, event recording, turn sequencing) and delegates all rule decisions to the engine. The browser-first runtime mirrors those rules in TypeScript (`frontend/src/battle/engine/`) for offline play; both implementations execute the same parity fixtures so they cannot silently drift.
 
 **Implementation** — `battle.py` resolves the entire turn (speed order → accuracy → damage → status → KO/switch) and returns an ordered event list; `damage.py` owns the damage formula and type chart; `effects.py` owns accuracy, status, and end-of-turn effects; `battle_events.py` records events observably without mutating state.
 
-**Verification** — Exercised through pytest (mechanics, correctness, API) and reusable sweeps (`scripts/verify_all_moves.py`, `scripts/verify_status_effects.py`).
+**Verification** — Exercised through pytest (mechanics, correctness, API, cross-engine parity vectors), Vitest (TypeScript engine, parity, tuning) and reusable sweeps (`scripts/verify_all_moves.py`, `scripts/verify_status_effects.py`).
 
 ### B. Backend Architecture
 
-**Challenge** — Expose the battle engine over HTTP for a stateless frontend while keeping concurrent battles independent.
+**Challenge** — Expose the battle engine over HTTP while also supporting browser-local and two-human play, keeping concurrent battles independent.
 
-**Design decision** — A layered backend (`src/server/`) with FastAPI routes, Pydantic request/response schemas, an in-memory session registry, and one `asyncio.Lock` per battle. The frontend holds only presentation state; all game state lives server-side, keyed by `battle_id`. Durable trainer data is kept separately from ephemeral battles.
+**Design decision** — A layered backend (`src/server/`) with FastAPI routes, Pydantic request/response schemas, a session registry and one `asyncio.Lock` per battle. Online battles are server-authoritative, keyed by `battle_id`; local battles run in the browser's TypeScript engine. Durable trainer data lives in SQLite, and PvP lobbies/sessions are persisted so they survive a restart and are lazily rehydrated.
 
-**Implementation** — `session_manager.py` keeps independent sessions guarded by per-battle locks; `dto.py` converts internal state into frontend-friendly JSON; `schemas.py` defines the API contract, mirrored by `frontend/src/types.ts`. Trainer accounts (`routes/accounts.py`) are stored in SQLite (`account_db.py`, path overridable via `ACCOUNT_DB_PATH`) with PBKDF2-HMAC-SHA256 password hashes and stdlib HS256 JWTs (`auth.py`, 30-day tokens signed with `JWT_SECRET`); saved Pokémon, saved teams and battle history are scoped per user, capped (100 Pokémon / 50 teams / 50 battles), and therefore survive restarts and sync across devices.
+**Implementation** — `session_manager.py` keeps independent sessions guarded by per-battle locks and restores persisted PvP sessions on demand; `dto.py` converts internal state into frontend-friendly JSON; `schemas.py` defines the API contract, mirrored by `frontend/src/types.ts`. Trainer accounts (`routes/accounts.py`) are stored in SQLite (`account_db.py`, path overridable via `ACCOUNT_DB_PATH`) with PBKDF2-HMAC-SHA256 password hashes and stdlib HS256 JWTs (`auth.py`, 30-day tokens signed with `JWT_SECRET`); saved Pokémon, saved teams and battle history are scoped per user and capped (100 Pokémon / 50 teams / 50 battles). `pvp_db.py` stores invite lobbies and PvP session snapshots (`PVP_DB_PATH`), and `observability.py` adds request IDs and access logs. `routes/pvp.py` exposes the Phase 1 lobby endpoints; turn submission reuses the battle routes under participant authorization.
 
-**Verification** — API and serialization tests assert the contract end-to-end, including the full event-response schema (volatile-status and substitute-HP snapshots).
+**Verification** — API and serialization tests assert the contract end-to-end, including the full event-response schema (volatile-status and substitute-HP snapshots), account persistence, PvP lobby flow, two-human session turns and PvP restore from SQLite.
 
 ### C. Simulation Correctness
 
@@ -113,27 +115,27 @@ The project is a **full-stack software engineering project built around a mechan
 
 **Implementation** — The full 937-move catalog is grouped into 14 behavioral classes, and every move produces an observable effect. The 18-type chart, damage formula (per-step floor rounding, STAB, critical hits, stat-stage multipliers), status durations, and residual damage are verified against the official charts.
 
-**Verification** — Dedicated suites cover the damage formula, type effectiveness, status/stat stages, and move execution. See [Simulation Correctness & Test Strategy](#simulation-correctness--test-strategy).
+**Verification** — Dedicated pytest and Vitest suites cover the damage formula, type effectiveness, status/stat stages, move execution and shared cross-engine parity vectors. See [Simulation Correctness & Test Strategy](#simulation-correctness--test-strategy).
 
 ### D. Frontend Engineering
 
-**Challenge** — Build a responsive, bilingual, themeable team-builder and battle client that never re-implements game rules.
+**Challenge** — Build a responsive, bilingual, themeable team-builder and battle client that supports both offline local play and server-authoritative online play without letting UI code own either rule engine.
 
-**Design decision** — A React + TypeScript SPA organized as *pages → components → hooks → store → api client*, with battle playback driven by replaying backend event lists rather than re-simulating.
+**Design decision** — A React + TypeScript SPA organized as *pages → components → hooks → store → api client*. Online battles replay backend event lists rather than re-simulating in components; local battles call the parity-locked TypeScript engine so they work without a backend.
 
-**Implementation** — A drag-and-drop team builder (`@dnd-kit`), a rule-based type-coverage scoring panel (offensive coverage, shared weaknesses, resistances, species recommendations), a Chinese/English i18n layer, and the **Neon Sticker** design system: Tailwind CSS mapped onto semantic CSS variables in `frontend/src/index.css` (colors, type scale, radii, elevation, motion). Tailwind's preflight is disabled so the legacy stylesheets keep working while pages migrate; the default `classic` theme renders the dark token set and `light` switches to the light one. New pages include the interactive 18×18 Type Chart (`Type Chart` in the top navigation); first-run onboarding and journey badges are tracked per device in `localStorage`. "Normal" speed is a pure playback of backend events, so client and server can never disagree on an outcome.
+**Implementation** — A drag-and-drop team builder (`@dnd-kit`), a rule-based type-coverage scoring panel (offensive coverage, shared weaknesses, resistances, species recommendations), a Chinese/English i18n layer, and the **Neon Sticker** design system: Tailwind CSS mapped onto semantic CSS variables in `frontend/src/index.css` (colors, type scale, radii, elevation, motion). Tailwind's preflight stays disabled so legacy stylesheets keep working while pages migrate; the default `classic` theme renders the dark token set and `light` switches to the light one. Pages cover Landing, Team Builder (with Lv.1–100 editing and learnset-gated moves), Pokédex, Type Chart, Local Battle, Online Battle, Daily Challenge and the Account Hub. Local battles use `frontend/src/battle/engine/`; online battles replay backend events; first-run onboarding, journey badges and Daily Challenge progress are kept per device in `localStorage`.
 
-**Verification** — `tsc --noEmit` type checking, a Vite production build, and 302 Vitest tests covering the scoring algorithm, local engine parity, type chart, journeys, onboarding, mascot and theming.
+**Verification** — `tsc --noEmit` type checking, a Vite production build, and 602 Vitest tests across 38 files passing at the time of writing, covering the TypeScript engine, cross-engine parity, scoring, daily challenge rewards, recap/share helpers, level data, journeys, onboarding and theming. Playwright adds a deterministic browser smoke test.
 
 ### E. DevOps & Deployment
 
-**Challenge** — Make a six-service stack reproducible across environments and distributable as a single artifact.
+**Challenge** — Make a six-service stack reproducible across environments, distributable as a single artifact, and cheap to verify on every pull request.
 
 **Design decision** — Docker Compose for the full stack, plus a single-image monolith that bundles database, cache, PokéAPI, backend, and frontend with game data baked in.
 
-**Implementation** — `docker-compose.yml` (db/cache/pokeapi/backend/frontend/streamlit) for development and deployment; `deploy/monolith/` for a one-command `docker load` + `docker run` distribution; GitHub Actions for CI, Docker builds, and monolith release publishing. Docker builds use BuildKit layer caching (GitHub Actions cache for backend/frontend images, registry cache for the monolith) and keep `npm ci` in a layer independent of source changes, so `cd-verify` restores a warm cache instead of rebuilding cold.
+**Implementation** — `docker-compose.yml` (db/cache/pokeapi/backend/frontend/streamlit) for development and deployment; `deploy/monolith/` for a one-command `docker load` + `docker run` distribution; GitHub Actions for CI, Docker builds and monolith release publishing. Docker builds use BuildKit layer caching (GitHub Actions cache for backend/frontend images, registry cache for the monolith) and keep `npm ci` in a layer independent of source changes, so `cd-verify` restores a warm cache instead of rebuilding cold. CI runs backend pytest with coverage XML/HTML artifacts, frontend ESLint + type-check/build + Vitest v8 coverage reports, and a Playwright Chromium E2E smoke against the production preview. `docker.yml` builds both images and runs a compose/runtime smoke test (health, OpenAPI, nginx proxy and a real battle creation). Auto-merge squash-merges green non-draft same-repo PRs once the required checks are present and every observed check is successful, then explicitly dispatches CI and Docker workflows on `main`; branch hygiene prunes branches whose PR is merged or closed. Coverage is reported and uploaded today, not threshold-gated.
 
-**Verification** — CI runs backend pytest, frontend build + Vitest, and Docker image builds on every push; the monolith workflow publishes a pinned-data release.
+**Verification** — On every push/PR, `.github/workflows/ci.yml` executes the backend, frontend and E2E jobs and `.github/workflows/docker.yml` builds both images plus the CD compose/runtime smoke; auto-merge records post-merge verification on `main`; the monolith workflow publishes a pinned-data release.
 
 ---
 
@@ -145,57 +147,79 @@ flowchart LR
     classDef server fill:#243447,stroke:#00c8a0,stroke-width:2px,color:#eaf1f8;
     classDef core   fill:#2a1f3d,stroke:#b388ff,stroke-width:2px,color:#f3ecff;
     classDef data   fill:#1d2a24,stroke:#66bb6a,stroke-width:2px,color:#e6f4ea;
+    classDef dev    fill:#332b1d,stroke:#e0a84f,stroke-width:2px,color:#fff4df;
 
-    subgraph Client["🌐 Client"]
+    subgraph Client["Client"]
         direction TB
-        React["⚛️ React + TypeScript<br/><i>primary UI</i>"]
-        Streamlit["🧪 Streamlit<br/><i>legacy UI</i>"]
-        class React,Streamlit client;
+        React["React + TypeScript UI<br/><i>primary interface</i>"]
+        TSEngine["TypeScript battle engine<br/><i>local battles + MCTS tier</i>"]
+        BrowserStore[("IndexedDB / localStorage<br/>catalog · progress · daily")]
+        Streamlit["Streamlit<br/><i>legacy interface</i>"]
+        class React,TSEngine,BrowserStore,Streamlit client;
     end
 
-    subgraph Server["🔌 FastAPI Backend · src/server"]
+    subgraph Server["FastAPI backend · src/server"]
         direction TB
-        Routes["Routes + Pydantic Schemas"]
-        SessionMgr["Session Manager<br/><i>per-battle asyncio lock</i>"]
+        Routes["Routes + Pydantic schemas"]
+        SessionMgr["SessionManager<br/><i>per-battle lock · PvP lazy restore</i>"]
         class Routes,SessionMgr server;
     end
 
-    subgraph Core["⚙️ Domain · src + src/session"]
+    subgraph Core["Domain · src + src/session"]
         direction TB
         BattleSession["BattleSession<br/><i>lifecycle · events · switches</i>"]
-        Engine["Battle Engine<br/>battle.py · damage.py · effects.py"]
+        Engine["Python battle engine<br/>battle.py · damage.py · effects.py"]
         class BattleSession,Engine core;
     end
 
-    subgraph Data["🗄️ Data"]
+    subgraph Data["Data and persistence"]
         direction TB
         Api["api.py<br/><i>PokéAPI client</i>"]
         PokeAPI[["Local PokéAPI<br/>Django + PostgreSQL + Redis"]]
-        AccountsDB[("SQLite<br/>accounts · teams · history")]
-        Catalog[["Pre-baked catalog + local assets<br/>1,025 species"]]
-        class Api,PokeAPI,AccountsDB,Catalog data;
+        AccountDB[("SQLite<br/>accounts · teams · history")]
+        PvpDB[("SQLite<br/>PvP lobbies · sessions")]
+        Catalog[["Pre-baked catalog + local assets<br/>1,025 species · learnsets"]]
+        class Api,PokeAPI,AccountDB,PvpDB,Catalog data;
+    end
+
+    subgraph Dev["Developer tooling"]
+        Rag["RAG CLI · tools/rag"]
+        DKU["DKU gateway :3443<br/>embedding + rerank"]
+        class Rag,DKU dev;
     end
 
     React -->|"HTTP /api/v1"| Routes
+    React --> TSEngine --> BrowserStore
+    Catalog -->|"bundled in build"| BrowserStore
     Streamlit -->|"direct"| BattleSession
     Routes --> SessionMgr --> BattleSession --> Engine
-    Engine -->|"reads"| Api --> PokeAPI
-    Routes --> AccountsDB
-    Catalog -->|"bundled in build"| React
+    SessionMgr --> PvpDB
+    Routes --> AccountDB
+    Engine -->|"catalog builds"| Api --> PokeAPI
+    Api --> Catalog
+    Rag -->|"embeddings + rerank"| DKU
 ```
 
-The backend is layered with a strict dependency direction — **engine → session → server → (legacy) UI** — and the engine never imports the server or any UI. The React app holds presentation state only: battle state lives in a per-battle server session (or in the browser-first local engine for offline battles), while trainer accounts, saved teams and battle history are persisted server-side in SQLite. The Streamlit app is a legacy auxiliary client and reuses the same engine and session layers. Pokémon/move data originates in the local PokéAPI, passes through `src/api.py` (the single data-access boundary), and is pre-baked into the catalog and local asset sets shipped with the frontend. Full module-level detail is in [ARCHITECTURE.md](./ARCHITECTURE.md).
+The backend keeps a strict dependency direction — **engine → session → server → (legacy) interface** — and the engine never imports the server or a UI. In local and Daily Challenge battles the React client runs the TypeScript engine and stores progress in the browser; in server battles, the session manager owns a `BattleSession` behind a per-battle lock and persists eligible PvP sessions for lazy restore. Trainer accounts, saved Pokémon/teams and battle history live in the account SQLite database; invite lobbies and PvP snapshots live in a separate PvP SQLite database. The Streamlit app remains a legacy auxiliary client that reuses the Python engine and session layers.
+
+Pokémon/move data originates in the local PokéAPI, passes through `src/api.py`, and is pre-baked into the catalog and local asset sets shipped with the frontend (including static learnsets). The TypeScript and Python engines share parity vectors so their rules stay aligned. The RAG semantic-search CLI is a standalone developer tool — it indexes repository text into a local JSON store and calls the DKU embedding/rerank gateway; it is never imported by the product runtime. Full module-level detail is in [ARCHITECTURE.md](./ARCHITECTURE.md).
 
 ---
 
 ## Features
 
 - **Data layer** — Searchable full National Dex (1,025 species, Generations 1–9; 937 moves; 18-type chart). The catalog is pre-baked from the local PokéAPI into `frontend/public/data/catalog.json` and shipped with the app, together with local artwork, thumbnails and Gen-5 front/back sprites for every species (4,100 files synced by `scripts/sync_pokemon_assets.py`). IndexedDB and the Service Worker cache (`pbs-offline-v4`) keep everything available offline; stale smaller caches from older builds are ignored.
-- **Pokémon builder** — Guided recommendations, manual move browsing, one-click random builds, nature/IV-like stat variation, custom nicknames.
-- **Team building** — Party size 1–6, a build pool, drag-to-reorder, and a rule-based **type-coverage analysis** (0–100 score, grade badge, 18-type grid, shared-weakness/resist chips, species recommendations with exact score gain).
+- **Pokémon builder** — Guided recommendations, manual move browsing, one-click random builds, nature/IV-like stat variation, custom nicknames, and static level editing from Lv.1 to Lv.100.
+- **Team building** — Party size 1–6, a build pool, drag-to-reorder, a rule-based **type-coverage analysis** (0–100 score, grade badge, 18-type grid, shared-weakness/resist chips, species recommendations with exact score gain) and a **level-normalized team rating**.
 - **Turn-based combat** — Speed-based turn order with priority and Trick Room; STAB; the 18-type chart (including Fairy); critical hits; accuracy checks; the official Generation 5+ damage formula.
 - **Status & stat mechanics** — burn, poison, paralysis, sleep, freeze, confusion, flinch; end-of-turn residual damage; stat stages capped at ±6.
-- **Battle presentation** — Live activity feed, collapsible full log, normal/fast playback, end screen with replay.
+- **Battle presentation** — Live activity feed, collapsible full log, normal/fast playback, end screen with replay, and a **battle recap strip** that highlights the biggest hit, first knockout and decisive turn.
+- **Daily Challenge** — A deterministic date-seeded boss and six difficulty tiers (T0–T5), with a persisted streak, milestone rewards and practice replays after the first clear. Daily results can be shared via the Web Share API or copied to the clipboard.
+- **Static level system** — Level is a builder property (Lv.1–100), not XP grinding: level scales stats, gates the moves a Pokémon can learn through `learnset.json`, and feeds a normalized team rating for fair comparisons. No EV/IV editor is fabricated.
+- **Showdown export** — Saved teams can be exported in Pokémon Showdown paste format with legal nature names and only the fields the builder actually knows; no EV/IV spreads are invented. Paste/import is not implemented yet.
+- **PvP backend (Phase 1)** — Invite-code lobbies (six-character, server-generated codes), JWT-authenticated host/guest seats, two-human turn submission through the existing battle routes, and SQLite persistence of lobbies and PvP sessions for lazy restore after a restart. The PvP frontend is not shipped yet and the Online Battle entry still reads “Coming Soon”.
+- **Observability** — Every HTTP response carries `X-Request-Id` (an incoming valid ID is preserved, otherwise one is generated); access logs are one structured line per request with method, path, status, duration and request ID. `GET /health` is a deep check reporting API version, uptime, request count, SQLite ping/latency and live in-memory battle-session count.
+- **RAG semantic search (developer tool)** — `tools/rag/rag.py` builds a local JSON index of repository chunks using the DKU OpenAI-compatible gateway on port 3443: Qwen3-Embedding-8B embeddings (4096 dimensions) and Qwen3-Reranker-8B reranking. It reads `DKU_API_Key` from the environment or the Windows `HKCU\Environment` registry, and uses only the standard library plus NumPy. It is not a runtime dependency of the app.
 - **Internationalization** — Chinese/English UI toggle (default English); Pokémon/move/ability data names stay in English.
 - **Type Chart page** — interactive 18×18 attacking (rows) × defending (columns) matrix showing `0`, `½`, `×2` or neutral for every pairing; hovering or selecting a row header highlights that type's offensive row and defensive column. Reachable from the top navigation as the `Type Chart` view.
 - **Ditto mascot & boot splash** — a reusable inline-SVG Ditto (`idle`, `happy`, `think`, `celebrate` moods) greets first-time visitors on a short boot splash that plays once per device (~2 s, click to skip, honours `prefers-reduced-motion`), and reappears in onboarding.
@@ -232,8 +256,10 @@ Category manifests live under `move_categories/` (one JSON per category).
 2. **Type effectiveness** — the 18-type chart matches the official chart exactly (including Fairy).
 3. **Status & stat stages** — durations and residual damage (burn 1/16, poison 1/8, confusion 2–5 turns, trap 4–5 turns, etc.) and the ±6 stage caps.
 4. **Move execution** — every move produces an observable effect (HP change, status, stat stage, or volatile state) rather than doing nothing.
-5. **Backend API & session** — endpoint contracts, serialization, and battle lifecycle.
-6. **Frontend algorithms** — Vitest unit tests for the type-coverage scoring engine.
+5. **Backend API & session** — endpoint contracts, serialization, battle lifecycle, account persistence, PvP lobbies/turns and PvP restore from SQLite.
+6. **Frontend engine & algorithms** — Vitest suites for the TypeScript engine, type-coverage scoring, daily-challenge rules/rewards, recap/share helpers, level data, journey progress and theming.
+7. **Cross-engine parity** — shared `parity_vectors.json` fixtures are executed against both the TypeScript and Python engines to catch rule drift.
+8. **Browser E2E** — a deterministic Playwright Chromium smoke test exercises the production bundle against a mocked API on desktop and mobile.
 
 ### Known gaps — condition-dependent branches
 
@@ -252,13 +278,15 @@ These mechanics are **implemented**, not unsupported — they simply lack dedica
 | Layer | Technologies |
 |---|---|
 | Backend | Python 3.12, FastAPI, Pydantic |
-| Battle Engine | Python (`src/` + `src/session/`) |
-| Frontend | React, TypeScript, Vite, Tailwind CSS (design tokens on CSS variables) |
-| Backend persistence | SQLite (`account_db.py`) + HS256 JWT auth (stdlib) for trainer accounts |
-| Data | Locally deployed PokéAPI (Django + PostgreSQL + Redis); pre-baked catalog and local artwork/sprites bundled with the frontend |
-| Testing | pytest (backend), Vitest (frontend) |
+| Battle engines | Python (`src/` + `src/session/`) and TypeScript (`frontend/src/battle/engine/`), tied together by shared parity fixtures; PUCT MCTS tier on both |
+| Frontend | React, TypeScript, Vite, Tailwind CSS (design tokens on CSS variables), IndexedDB/localStorage, Service Worker PWA |
+| Persistence | SQLite for trainer accounts/history (`account_db.py`) and PvP lobbies/sessions (`pvp_db.py`); HS256 JWT auth (stdlib) for accounts; browser storage for local progress |
+| Data | Locally deployed PokéAPI (Django + PostgreSQL + Redis) as the build-time source; pre-baked catalog, learnsets and local artwork/sprites bundled with the frontend |
+| Developer tooling | RAG CLI (`tools/rag`, Python stdlib + NumPy) calling the DKU embedding/rerank gateway |
+| Testing | pytest with coverage, Vitest with v8 coverage, Playwright Chromium E2E |
 | Deployment | Docker, Docker Compose, nginx, single-image monolith |
-| CI/CD | GitHub Actions |
+| CI/CD | GitHub Actions (CI, Docker builds, CD verify, release), auto-merge, branch hygiene |
+| Observability | Request IDs, structured access logs, deep `/health` endpoint |
 
 The **primary** interface is the React + TypeScript SPA over FastAPI. Streamlit is retained as a legacy/auxiliary client that reuses the same engine.
 
@@ -351,7 +379,7 @@ cd frontend && npm install && cd ..
 
 ### 4) (Optional) Start the local PokéAPI
 
-The React client ships with a pre-baked catalog and local artwork/sprites, so playing in the browser does not require a running PokéAPI. A locally deployed PokéAPI at `http://localhost/api/v2` (override with `POKEAPI_BASE_URL`) is still used by the backend's catalog builds, the legacy Streamlit UI, the full test suite and the scripts that regenerate `catalog.json` / local assets (`scripts/export_static_catalog.py`, `scripts/sync_pokemon_assets.py`).
+The React client ships with a pre-baked catalog and local artwork/sprites, so playing in the browser does not require a running PokéAPI. A locally deployed PokéAPI at `http://localhost/api/v2` (override with `POKEAPI_BASE_URL`) is still used by the backend's catalog builds, the legacy Streamlit UI, the opt-in live-API sweep tests and the scripts that regenerate `catalog.json` / local assets (`scripts/export_static_catalog.py`, `scripts/sync_pokemon_assets.py`).
 
 ```bash
 git clone https://github.com/PokeAPI/pokeapi.git ../pokeapi
@@ -369,20 +397,20 @@ Verify at `http://localhost/api/v2/pokemon/bulbasaur/`. Then run `python dev.py`
 ## Running the Tests
 
 ```bash
-# Full suite (requires local PokéAPI)
-RUN_LOCAL_POKEAPI_TESTS=1 python -m pytest tests/ -q
-
-# Offline unit tests only
-python -m pytest tests/test_battle_mechanics.py tests/test_correctness.py -q
-
-# Backend unit tests with coverage
+# Backend unit/API suite with coverage (same shape as CI; no live PokéAPI needed)
 python -m pytest tests/ -q --cov=src --cov-branch --cov-report=term-missing
 
-# Frontend lint, unit tests with coverage, and type-checked production build
-cd frontend && npm run lint
-cd frontend && npm run test:coverage
-cd frontend && npm run build
+# Opt-in live sweeps against a running local PokéAPI
+RUN_LOCAL_POKEAPI_TESTS=1 python -m pytest tests/ -q
+
+# Frontend: lint, build (typecheck + Vite), and Vitest with coverage
+cd frontend && npm run lint && npm run build && npm run test:coverage
+
+# Browser smoke test (requires Playwright Chromium)
+cd frontend && npx playwright install chromium && npm run test:e2e
 ```
+
+CI uploads coverage reports and summaries for both backends/frontends but does not currently enforce a coverage percentage threshold. The suite totals and the counts quoted in this README drift as tests are added; prefer the CI run for the current numbers.
 
 Verification sweeps (independent of pytest):
 
@@ -399,15 +427,17 @@ python scripts/verify_status_effects.py  # every ailment move applies its status
 |---|---|
 | `src/` | Battle engine (damage, effects, battle flow, models, RNG, PokéAPI client) |
 | `src/session/` | UI-agnostic battle lifecycle (`BattleSession`, opponent AI, switch handling) |
-| `src/server/` | FastAPI app, Pydantic schemas, DTOs, session manager, planning service, routes, trainer-account SQLite store (`account_db.py`) and JWT auth (`auth.py`) |
+| `src/server/` | FastAPI app, Pydantic schemas, DTOs, session manager with PvP lazy restore, routes (including `pvp.py`), trainer-account SQLite store (`account_db.py`), PvP SQLite store (`pvp_db.py`), JWT auth (`auth.py`) and observability middleware/logging (`observability.py`) |
 | `src/assets/` | Local artwork (`pokemon_webp/`), thumbnails (`pokemon_thumbnails/`) and Gen-5 front/back sprites (`pokemon_sprites/`) for all 1,025 species |
 | `src/ui/` | Legacy Streamlit UI |
-| `frontend/` | React + TypeScript SPA (pages, components, hooks, store, api client, utils); Tailwind design tokens in `src/index.css` + `tailwind.config.js`; bundled catalog and copied assets under `public/` |
+| `frontend/` | React + TypeScript SPA (pages, components, hooks, store, api client, utils), browser-local engine under `src/battle/engine/`, Daily Challenge/level/recap utilities, Playwright E2E specs, Tailwind design tokens in `src/index.css` + `tailwind.config.js`, bundled catalog/assets under `public/` |
+| `tools/rag/` | Standalone RAG semantic-search CLI and its store directory (`index`, `list`, `query`); see [tools/rag/README.md](./tools/rag/README.md) |
 | `tests/` | pytest suite (mechanics, correctness, API, serialization) |
 | `scripts/` | Verification sweeps (`verify_all_moves.py`, `verify_status_effects.py`), catalog/asset generators (`export_static_catalog.py`, `sync_pokemon_assets.py`), `release.ps1`, `test_release_smoke.ps1`, and `code_metrics.py` |
 | `move_categories/` | Per-category move manifests (JSON) |
 | `deploy/` | nginx config + single-image monolith build |
 | `docs/` | API/contract docs, local-runtime notes, and the [team workflow](./docs/team-workflow.md) |
+| `.github/workflows/` | CI (pytest/coverage, frontend lint/build/Vitest/coverage, Playwright E2E), Docker image builds + CD verify, auto-merge, branch hygiene and release publishing |
 
 Module-level explanations are in [ARCHITECTURE.md](./ARCHITECTURE.md). Code-volume metrics are in [CODE_STATS.md](./CODE_STATS.md).
 
@@ -420,6 +450,7 @@ Module-level explanations are in [ARCHITECTURE.md](./ARCHITECTURE.md). Code-volu
 | [ARCHITECTURE.md](./ARCHITECTURE.md) | Layering, module responsibilities, API contract, data flow, design principles |
 | [API documentation](./docs/api/README.md) | HTTP contract, endpoint reference, battle event protocol, error handling |
 | [Local runtime](./docs/local-runtime.md) | Browser-first offline battle runtime (engine, data store, status) |
+| [RAG tool](./tools/rag/README.md) | Local semantic search for repository text: indexing, reranking and querying through the DKU gateway |
 | [Team workflow](./docs/team-workflow.md) | How the team splits roles, assigns tasks, ships PRs/CI, and manages deadlines and cost |
 | [DEPLOYMENT.md](./DEPLOYMENT.md) | Single-image, Docker Compose, and release deployment |
 | [CODE_STATS.md](./CODE_STATS.md) | Per-language / per-module line-of-code metrics |
@@ -433,16 +464,18 @@ Module-level explanations are in [ARCHITECTURE.md](./ARCHITECTURE.md). Code-volu
 
 ## Known Limitations & Roadmap
 
-- **Battle format** — single-player, party-based battles against an AI opponent (1–6 Pokémon per side).
+- **Battle format** — single-battle, party-based (1–6 Pokémon per side): local/daily or AI battles plus the Phase 1 PvP API. There is no PvP frontend, ranked matchmaking, leaderboard, spectator mode or PvP battle history yet, and the PvP API does not expose forfeit/active-match listing.
 - **Held items & bag** — the battle bag is not yet functional; held-item interactions are implemented but partially untested (see the 20 held-item moves above).
 - **Condition-dependent branches** — 64 moves (held-item/ability/field-condition) await dedicated condition-specific tests.
-- **Session persistence** — battles live in memory (single worker) and are lost on restart; only trainer accounts, saved Pokémon/teams and battle history are persisted (SQLite). A finished battle is recorded to history, an in-progress one is not resumable.
+- **Session persistence** — AI/server battle sessions live in memory (single worker) and are lost on restart. Invite lobbies and PvP snapshots are stored in PvP SQLite and eligible PvP sessions are restored lazily, but this is a single-process design rather than a horizontally scaled matchmaking service. Trainer accounts, saved Pokémon/teams and finished battle history are persisted separately; local and daily progress stays in the browser.
 - **Account secret & scope** — JWTs are signed with `JWT_SECRET`; when unset the backend falls back to a development key, so production deployments must set their own. Accounts are username/password only (no email, OAuth or password reset yet).
-- **Per-device progress** — onboarding choices, the boot-splash "seen" flag and journey badges live in `localStorage`; they are not synced to the account or across devices.
+- **Per-device progress** — onboarding choices, the boot-splash "seen" flag, journey badges and Daily Challenge state live in browser storage; they are not synced to the trainer account or across devices. The account hub does not yet show PvP history.
 - **Theming** — the Tailwind token layer is complete for `classic` (dark) and `light`; `ocean` and `meadow` remain selectable but legacy pages follow the new dark/light tokens. Some legacy screen regions are still on the pre-design-system stylesheets while pages are migrated.
 - **Legacy Streamlit UI** — maintained as an auxiliary client, not the primary interface.
+- **RAG tool** — requires a valid `DKU_API_Key` and network access to the DKU gateway; it is a developer convenience, not part of the deployed app or CI, and its local index must be rebuilt when repository text changes.
+- **Documentation previews** — the screenshots in this README predate the newest daily/level/PvP work and are being refreshed.
 
-Roadmap focuses on condition-specific test coverage, battle bag/held-item completion, session persistence, and finishing the documentation pass on FastAPI route docstrings / OpenAPI descriptions (deferred while `src/server/*.py` was being changed).
+Roadmap focuses on the PvP frontend (invite lobby flow, match view, presence/reconnect and resign), condition-specific move coverage, battle bag/held-item completion, account-level daily progress, and keeping the API/OpenAPI descriptions current as PvP evolves.
 
 ---
 

@@ -1,369 +1,585 @@
 # Architecture
 
-This document explains **how the Pokémon Battle Simulator is structured**, how the
-frontend and backend talk to each other, how the individual components are wired
-together, and the design principles behind the code. It is a companion to the
-`README.md` (setup & features).
+This document explains how the Pokémon Battle Simulator is structured: its two
+battle runtimes, how the React client and FastAPI backend divide responsibility,
+how data is persisted, and which trade-offs shaped the design. It is a companion
+to [README.md](./README.md) (setup, features and test commands) and
+[docs/api/README.md](./docs/api/README.md) (the HTTP contract in detail).
 
 ---
 
-## 1. High-level architecture
+## 1. System at a glance
 
-The project is a **layered, three-tier application**:
+The project is no longer a single "stateless client + server engine" stack. It
+has two rule implementations and three ways to run a battle:
 
+| Mode | Who resolves turns | State and persistence |
+|---|---|---|
+| **Local battle** (or AI battle in the browser) | TypeScript engine in `frontend/src/battle/engine/` | Browser-local battle state and `localStore`; no backend session |
+| **Online AI battle** | Authoritative Python engine behind FastAPI | In-memory `BattleSession` with a per-battle lock |
+| **PvP (Phase 1 backend)** | Authoritative Python engine behind FastAPI | Lobby + session snapshot in PvP SQLite, restored lazily |
+
+The Python and TypeScript engines are independent implementations, but they run
+the same parity fixtures (`frontend/src/battle/engine/parity_vectors.json`) from
+both pytest and Vitest. That is the guard against rule drift.
+
+```mermaid
+flowchart LR
+    classDef client fill:#1f2b3a,stroke:#3d5afe,stroke-width:2px,color:#eaf1f8;
+    classDef server fill:#243447,stroke:#00c8a0,stroke-width:2px,color:#eaf1f8;
+    classDef core fill:#2a1f3d,stroke:#b388ff,stroke-width:2px,color:#f3ecff;
+    classDef data fill:#1d2a24,stroke:#66bb6a,stroke-width:2px,color:#e6f4ea;
+    classDef dev fill:#332b1d,stroke:#e0a84f,stroke-width:2px,color:#fff4df;
+
+    subgraph Client["Client · frontend/"]
+        direction TB
+        React["React + TypeScript UI"]
+        TSEngine["TypeScript engine<br/>local + Daily Challenge + MCTS tier"]
+        Browser[("IndexedDB / localStorage<br/>catalog · progress · daily · teams")]
+        Streamlit["Streamlit<br/>legacy UI"]
+        class React,TSEngine,Browser,Streamlit client;
+    end
+
+    subgraph Server["FastAPI backend · src/server"]
+        Routes["REST routes + Pydantic schemas"]
+        SessionMgr["BattleSessionManager<br/>per-battle lock · PvP lazy restore"]
+        Observability["Request IDs · access logs · /health"]
+        class Routes,SessionMgr,Observability server;
+    end
+
+    subgraph Domain["Rules and lifecycle · src + src/session"]
+        BattleSession["BattleSession<br/>lifecycle · events · PvP turn parking"]
+        Engine["Python engine<br/>battle.py · damage.py · effects.py"]
+        class BattleSession,Engine core;
+    end
+
+    subgraph Storage["Data"]
+        AccountDB[("SQLite<br/>accounts · saved Pokémon/teams · history")]
+        PvpDB[("SQLite<br/>PvP lobbies · session snapshots")]
+        Api["src/api.py<br/>PokéAPI client"]
+        PokeAPI[["Local PokéAPI<br/>Django + PostgreSQL + Redis"]]
+        Catalog[["Pre-baked catalog + learnsets + local assets"]]
+        class AccountDB,PvpDB,Api,PokeAPI,Catalog data;
+    end
+
+    subgraph Dev["Developer tooling"]
+        Rag["tools/rag CLI"]
+        DKU["DKU gateway :3443<br/>Qwen3-Embedding-8B · Qwen3-Reranker-8B"]
+        class Rag,DKU dev;
+    end
+
+    React -->|"HTTP /api/v1"| Routes
+    React --> TSEngine --> Browser
+    Catalog -->|"bundled in build"| Browser
+    Streamlit -->|"direct"| BattleSession
+    Routes --> SessionMgr --> BattleSession --> Engine
+    SessionMgr --> PvpDB
+    Routes --> AccountDB
+    Engine -->|"catalog builds"| Api --> PokeAPI
+    Api --> Catalog
+    Rag -->|"embed + rerank"| DKU
 ```
-┌─────────────────────────────────────────────────────────────────────────────┐
-│  CLIENT (browser)                                                            │
-│  React single-page app (Vite + TypeScript)                                   │
-│  pages → components → hooks → store → api client                             │
-└───────────────────────────────┬─────────────────────────────────────────────┘
-                                 │  HTTP (JSON) — /api/v1/...
-                                 ▼
-┌─────────────────────────────────────────────────────────────────────────────┐
-│  APPLICATION SERVER                                                          │
-│  FastAPI (src/server) — REST API + DTO layer + per-battle concurrency        │
-│  routes → dto/schemas → session manager → battle session → engine            │
-└───────────────────────────────┬─────────────────────────────────────────────┘
-                                 │  HTTP (JSON) — POKEAPI_BASE_URL
-                                 ▼
-┌─────────────────────────────────────────────────────────────────────────────┐
-│  DATA SOURCE                                                                 │
-│  Local PokéAPI (Django) + PostgreSQL + Redis                                 │
-│  real-time Pokémon / move / ability data                                     │
-└─────────────────────────────────────────────────────────────────────────────┘
-```
 
-Three things worth calling out up front:
+Three properties are worth calling out up front:
 
-1. **The React frontend is stateless** — it holds only presentation state. All
-   game state lives in the backend, keyed by a `battle_id`.
-2. **The game engine knows nothing about HTTP or React** — the battle rules are
-   implemented once, in `src/`, and every UI (React, Streamlit, tests) goes
-   through the same engine.
-3. **The backend fetches Pokémon data live from a local PokéAPI** — it does not
-   bake game data into the code (see §6).
+1. **Rules are separate from transport.** Neither the Python engine nor
+   `BattleSession` imports FastAPI, React or Streamlit. The TypeScript engine is
+   similarly standalone and runs without a network.
+2. **Client state is not a mirror of one server session.** The React app owns
+   presentation state, local battles, Daily Challenge progress and browser
+   preferences, while online battle state comes from server snapshots/events.
+   Trainer data is server-backed through the account API.
+3. **Persistence is deliberately split.** Accounts, PvP rooms and browser-local
+   progress have different lifetimes and live in different stores. Nothing in the
+   game engine knows about any of them.
 
 ---
 
-## 2. Layered architecture (Python backend)
+## 2. Runtime and deployment topology
 
-The backend is split into four layers with a strict dependency direction:
-**`src` (engine) → `src/session` → `src/server` → `src/ui`**. Upper layers may
-import lower layers; the engine never imports the server or any UI.
+### 2.1 Development
 
-| Layer | Directory | Responsibility | Depends on |
-|---|---|---|---|
-| **Engine** | `src/` | Game rules: damage formula, type chart, status, move resolution | `requests`, `src.models` |
-| **Session** | `src/session/` | Streamlit-free battle lifecycle: HP/log/events/knockouts/switches | `src` |
-| **Server** | `src/server/` | FastAPI app, routes, DTOs, concurrency, recommendation service | `src.session` |
-| **UI (legacy)** | `src/ui/` | Streamlit screens and helpers | `src`, `src.session` |
+```text
+React (Vite, :5173) ── /api/* proxy ──▶ FastAPI (:8001) ──▶ PokéAPI (:80/api/v2)
+       │
+       └── browser-local engine + pre-baked catalog/assets (no network needed)
+```
 
-The key architectural decision: **the battle engine and session layer have no UI
-or web-framework imports.** This is what let the project move from Streamlit to
-React without touching a single game rule — only the UI layer changed.
+The frontend HTTP client uses the relative base `/api/v1`, so the same client
+works behind the Vite proxy in development and nginx in production. Built-in
+FastAPI documentation is available at `/docs` and `/redoc`, with the machine
+contract at `/openapi.json`.
 
-### 2.1 Engine layer (`src/`)
+### 2.2 Production Compose
+
+```text
+browser ──▶ nginx / frontend container (:80)
+              ├── /            React static files (SPA fallback)
+              ├── /api/        proxy to backend:8001
+              └── /pokemon*/   local artwork, thumbnails, sprites
+                                   │
+                                   ▼
+                          FastAPI backend (:8001)
+                                   │ POKEAPI_BASE_URL
+                                   ▼
+                          PokéAPI (Django) ── PostgreSQL + Redis
+```
+
+`docker-compose.yml` defines six services: `db`, `cache`, `pokeapi`, `backend`,
+`frontend` and the legacy `streamlit` UI. The single-image monolith under
+`deploy/monolith/` bundles the same stack with game data baked in.
+
+### 2.3 PWA and offline behaviour
+
+The client ships a pre-baked catalog, local artwork/thumbnails/sprites and a
+Service Worker cache (`pbs-offline-v4`). A player can browse the Pokédex, build a
+team and run local or Daily Challenge battles without a running backend or local
+PokéAPI. Sign-in, account sync and server battles still require the backend.
+
+---
+
+## 3. Python backend
+
+### 3.1 Dependency direction
+
+```text
+src/ (engine)  →  src/session  →  src/server  →  src/ui (legacy Streamlit)
+src/session/ai.py (tactical AI) ──▶ engine types/actions
+```
+
+Upper layers may import lower layers. The engine never imports the session
+server, or UI layers. This is why the project could replace Streamlit with
+React without changing a rule, and why the same engine can power local parity
+tests and server sessions.
+
+### 3.2 Engine (`src/`)
 
 | Module | Responsibility |
 |---|---|
-| `src/battle.py` | Core turn resolution, damage application, end-of-turn effects, switch flow |
-| `src/damage.py` | Damage formula (Gen 5+), 18-type chart, stat-stage multipliers |
-| `src/effects.py` | Accuracy checks, status application, residual/end-of-turn effects |
-| `src/models.py` | Typed dataclasses: `Move`, `PokemonBattleData`, `Stats`, `BattleState` |
-| `src/battle_events.py` | Observational `EventRecorder` that records events *without* mutating state (powers normal-speed playback) |
-| `src/party.py` | Per-side party and persistent HP/PP across switches |
-| `src/rng.py` | Scoped, thread-safe RNG injection for deterministic tests |
-| `src/api.py` | PokéAPI data-access layer (fetch, parse, cache) — the *single* entry point to game data |
-| `src/state.py` | Streamlit session-state init/reset (legacy UI) |
+| `src/battle.py` | Turn order, action resolution, damage application, end-of-turn flow, switching |
+| `src/battle_constants.py`, `battle_helpers.py`, `battle_switching.py`, `battle_status_moves.py`, `battle_end_of_turn.py`, `battle_transform.py` | Decoupled rule groups split out of the original engine: constants, helpers, switch-in effects, status/volatile moves, residuals, Transform |
+| `src/damage.py` | Generation 5+ damage formula, 18-type chart, stat-stage multipliers |
+| `src/effects.py` | Accuracy, status application, residual and end-of-turn effects |
+| `src/models.py` | Typed `Move`, `PokemonBattleData`, `Stats`, `BattleState` and related models |
+| `src/battle_events.py` | Observational `EventRecorder`: captures ordered events and sequence numbers without changing rules |
+| `src/party.py`, `src/rng.py` | Party/HP/PP state and injectable seeded RNG |
+| `src/api.py` | The single PokéAPI access boundary; fetches, parses and caches species/move/ability data |
+| `src/state.py` | Streamlit session-state helpers (legacy UI only) |
 
-### 2.2 Session layer (`src/session/`)
+The engine resolves an entire turn (or one seat's parked PvP choice) and emits an
+ordered event list. Recorded events are the source for the client's log, banner
+animations, post-battle summary and battle recap.
 
-| Module | Responsibility |
-|---|---|
-| `src/session/battle_session.py` | `BattleSession` — the battle lifecycle manager. Owns HP/log/event stream/knockouts/switches and exposes `submit_move`, `submit_switch`, `get_available_actions`, `get_events`, `get_result` |
-| `src/session/ai.py` | Opponent move selection |
-| `src/session/factory.py` | `BattleSessionFactory` — creates/restores sessions and injects shared read-only dependencies (Metronome catalog) |
-| `src/session/switch.py` | Forced-switch handling after a knockout |
-| `src/session/party.py` | Party serialization helpers |
-
-`BattleSession` is the contract the server speaks to. It delegates **all** rule
-decisions to the engine — it adds lifecycle (state machine, event recording,
-turn sequencing) but never re-implements a damage formula or type matchup.
-
-### 2.3 Server layer (`src/server/`)
+### 3.3 Session (`src/session/`)
 
 | Module | Responsibility |
 |---|---|
-| `src/server/app.py` | `create_app()` factory: FastAPI app, CORS, health check, uniform 500 handler |
-| `src/server/schemas.py` | Pydantic request/response models (the API contract) |
-| `src/server/dto.py` | Converts internal `PokemonBattleData`/sessions into frontend-friendly JSON (incl. `species`/`transformed_into` for Transform) |
-| `src/server/session_manager.py` | `BattleSessionManager` — in-memory registry + one `asyncio.Lock` per battle |
+| `src/session/battle_session.py` | `BattleSession`: lifecycle state machine, HP/log/event stream, forced switches, action validation and turn resolution; PvP seat validation, parking and per-seat available actions |
+| `src/session/ai.py`, `src/session/mcts.py` | `ai.py` selects opponent moves/switches across the five difficulty tiers and dispatches the MCTS tier to `mcts.py`, the Python PUCT simultaneous-move search |
+| `src/session/factory.py` | `BattleSessionFactory`: creates/restores sessions and injects shared read-only dependencies into both runtime snapshots and persisted PvP payloads |
+| `src/session/switch.py`, `src/session/party.py` | Forced-switch handling and party serialization |
+
+`BattleSession` adds lifecycle but delegates all battle rules to `src/`. It also
+owns the PvP-specific turn protocol: host/guest choices are validated per seat,
+parked until both are owed, or resolved together when both are present. The
+server exposes seat-relative `available_actions`; canonical state still uses the
+engine's `player`/`opponent` seat names. The full PvP contract and its current
+gaps are recorded in the Phase 1 PvP API contract analysis note.
+
+### 3.4 Server (`src/server/`)
+
+| Module | Responsibility |
+|---|---|
+| `src/server/app.py` | `create_app()` FastAPI app: CORS, routers, static/health handling, observability wiring, startup database initialization |
+| `src/server/schemas.py` | Pydantic request/response models, including account, battle, events and Phase 1 PvP lobby shapes |
+| `src/server/dto.py` | Converts engine/session objects into frontend JSON (`session_state_dict`, `turn_result_dict`, team/event serializers) |
+| `src/server/session_manager.py` | `BattleSessionManager`: in-memory session registry, one `asyncio.Lock` per battle, PvP persistence and lazy rehydration, participant/seat lookup |
+| `src/server/routes/battles.py` | Core battle endpoints for AI and PvP sessions; optional bearer auth for AI, mandatory participant authorization for PvP |
+| `src/server/routes/pokedex.py` | Catalog endpoints, builds, recommendations, stat previews and disk cache |
+| `src/server/routes/accounts.py` | Register/login and per-user saved Pokémon/team/battle endpoints |
+| `src/server/routes/pvp.py` | Invite-lobby create/get/join; joining creates the session and claims the lobby atomically |
+| `src/server/account_db.py`, `src/server/auth.py` | Account SQLite store and PBKDF2-HMAC-SHA256 password hashing; HS256 JWTs (30-day lifetime) signed from `JWT_SECRET` |
+| `src/server/pvp_db.py` | Separate PvP SQLite store (`PVP_DB_PATH`) for lobbies and session snapshots with atomic lobby claim |
+| `src/server/observability.py` | Request-ID context/filter, request validation, structured access-log line and correlation with app loggers |
 | `src/server/planning.py` | Move-recommendation and stat-preview service |
-| `src/server/routes/battles.py` | Battle HTTP routes |
-| `src/server/routes/pokedex.py` | Pokédex / recommend / stats routes + disk cache |
 
-### 2.4 Legacy Streamlit UI (`src/ui/`)
+### 3.5 Accounts, authorization and persistence
 
-Kept as an optional alternative frontend (`streamlit run app.py`, port 8501).
-It uses the same engine and session layers, so both UIs play by identical rules.
+- **Accounts:** `POST /api/v1/auth/register` and `POST /api/v1/auth/login` return
+  a JWT and public account profile. Protected routes take a bearer token and
+  resolve the user from it. The account SQLite database is configurable with
+  `ACCOUNT_DB_PATH`; saved Pokémon, teams and battle history are scoped by user
+  and capped at 100 Pokémon, 50 teams and 50 battles.
+- **Battle history:** finished AI/local outcomes may be posted to
+  `POST /api/v1/account/battles` with a summary snapshot. History is a list of
+  summaries, not a replay archive with seeds/actions.
+- **PvP lobby:** a host creates a lobby with its team; a guest joins with its
+  team. Codes are six characters generated server-side, and the join claim is an
+  atomic conditional SQLite update. Lobby responses expose identifiers and
+  status, not team lists.
+- **PvP sessions:** `BattleSessionManager.save_session()` writes a PvP session
+  snapshot through `pvp_db`; `_hydrate()` restores it on demand, rebuilding the
+  session and its lock and recovering host/guest participant mapping. Only PvP
+  sessions are persisted to this store.
+- **Concurrency:** all mutations for a battle happen while holding that battle's
+  `asyncio.Lock`. Persistence is synchronous SQLite work and assumes the backend
+  runs as a single worker; it is not a distributed locking or matchmaking layer.
+- **PvP API scope (Phase 1):** lobby create/get/join plus the existing turn
+  endpoints (`moves`, `switch`, `events`, state, result, delete) are in place.
+  The dedicated PvP frontend is not shipped. The host/guest UI perspective,
+  poll response shape, reconnect/presence rules and remaining gaps are specified
+  in the Phase 1 PvP API contract analysis note.
+
+### 3.6 Observability
+
+`RequestObservabilityMiddleware` accepts a valid incoming `X-Request-Id` (up to
+64 safe characters) or generates one, stores it in a context variable, and
+echoes it on every response — including CORS preflights and errors. A logging
+filter injects `request_id` into app log records, and one structured
+access-log line per request records method, path, status, duration and request
+ID.
+
+`GET /health` is intentionally outside `/api/v1`. It returns HTTP 200 with a
+`HealthResponse`: `status` (`ok` or `degraded`), API `version`, process
+`uptime_seconds`, `request_count`, a SQLite ping result
+(`database.status` and `latency_ms`), and the count of in-memory
+`battle_sessions`. A failed database ping yields `degraded` rather than a 500.
 
 ---
 
-## 3. Frontend structure (React)
+## 4. Frontend
 
-The React app (`frontend/`) is organized as **pages → components → hooks →
-store → api client → utils**:
+### 4.1 Organisation
 
-```
+The React SPA is organised as **pages → components → hooks → stores/data →
+api client → utilities**:
+
+```text
 frontend/src/
-├── App.tsx                    # top-level page router (hash-based)
-├── main.tsx                   # React entry point
-├── pages/                     # Landing / TeamBuilder / Pokedex / Battle
+├── App.tsx                     # top-level view/navigation state
+├── pages/                      # Landing, TeamBuilder, Pokedex, TypeChart,
+│                               # Battle (online), LocalBattle, DailyChallenge, Account
 ├── components/
-│   ├── battle/                # battle cards, HP bars, selectors, log
-│   ├── team/                  # builder, drag-and-drop cards, drop zone
-│   ├── pokedex/               # Pokédex detail view
-│   ├── MoveTooltip.tsx        # shared move hover card
-│   ├── StatBars.tsx           # base-stat bars
-│   └── StatusChips.tsx        # status/volatile-status chips
-├── hooks/                     # useBootstrap / useBattle / useImagePreload / useTeamDrag
-├── store/teamBuilder.tsx      # team + pool state (React Context + sessionStorage)
-├── api/client.ts              # typed HTTP client for the FastAPI
-├── utils/                     # format.ts / pokemonAssets.ts / presentation.ts
-└── types.ts                   # shared TypeScript interfaces (mirror the DTOs)
+│   ├── battle/                 # arena shell, selectors, HP bars, log, summary
+│   ├── team/                   # builder cards, wizard, coverage, drag/drop
+│   ├── pokedex/                # detail view, filters
+│   └── landing/, account/, ... # onboarding, badges, trainer hub, daily UI
+├── battle/engine/              # TypeScript engine: battleEngine, damage,
+│                               # moveEffects, typeChart, ai, mcts, rng, teamSetup,
+│                               # parity_vectors.json + co-located Vitest suites
+├── hooks/                      # useBattle, useBattlePlayback, useBattleAnimations,
+│                               # useBootstrap, useDeviceMode, useImagePreload, ...
+├── store/                      # teamBuilder.tsx (sessionStorage), account.tsx
+├── data/                       # localStore.ts (IndexedDB + fallback),
+│                               # accountStore.ts (HTTP-backed account facade)
+├── api/client.ts               # typed fetch client; in-memory JWT mirrored in localStorage
+├── utils/                      # typeCoverage, teamRating, trainerProfile, dailyChallenge,
+│                               # dailyShare, levelData, battleRecap, battleStats, ...
+├── index.css                   # Tailwind + semantic design tokens (Neon Sticker)
+└── types.ts                    # TypeScript mirrors of server/event shapes
 ```
 
-### 3.1 Page flow
+### 4.2 Browser-local runtime
 
-`App.tsx` is a minimal hash-based router with four pages:
+`frontend/src/battle/engine/battleEngine.ts` mirrors the Python rules with a
+seeded PRNG and no network calls. `ai.ts` selects opponent actions for the five
+difficulty tiers; `mcts.ts` implements the PUCT simultaneous-move tree search
+(default tier budget 96 iterations and `maxDepth` 2, with calibrated
+win-probability scoring). `LocalBattlePage.tsx` composes the engine, playback,
+animation and `localStore` (IndexedDB, with an in-memory fallback for tests and
+unavailable browsers).
 
+`parity_vectors.json` is bundled with the frontend and executed by
+`parityVectors.test.ts` and `tests/test_engine_parity_vectors.py`; other
+co-located tests cover individual rule groups, MCTS behaviour, AI and tuning.
+The TypeScript engine is intentionally independent of the Python code: fixture
+parity plus focused tests, not shared source generation, is the drift guard.
+
+### 4.3 Daily Challenge, levels, recap and export
+
+- **Daily Challenge** (`utils/dailyChallenge.ts`, `dailyBattle.ts`,
+  `dailyChallengeConstants.ts`, `pages/DailyChallengePage.tsx`): the day key
+  deterministically selects a boss and a battle seed across six tiers (T0–T5).
+  State (attempts, streaks, rewards) persists in `localStorage` under
+  `pbs.dailyChallenge.v1`. Clearing a tier pays rewards once; later attempts are
+  practice replays. `utils/dailyShare.ts` uses the Web Share API where available
+  and falls back to clipboard text.
+- **Static levels** (`utils/levelData.ts`, `offlineBuilder.ts`, `teamRating.ts`):
+  learnsets and growth data are bundled from
+  `frontend/public/data/learnset.json` (exported by `scripts/export_level_data.py`).
+  Level is a builder property (Lv.1–100) that scales stats and gates which moves
+  are legal; team rating normalizes for level. There is no EV/IV editor and no
+  experience-grind system.
+- **Battle recap** (`utils/battleRecap.ts`, used by the battle end screen):
+  derives biggest hit, first knockout and decisive turn from the ordered event
+  stream, without re-simulating. `utils/battleStats.ts` separately computes the
+  post-battle MVPs.
+- **Showdown export** (`utils/trainerProfile.ts`): serialises a saved team as a
+  Showdown paste with legal nature names and only fields the builder knows; it
+  does not invent EV/IV spreads. Import is not implemented yet.
+
+### 4.4 State, design system and internationalisation
+
+- `store/teamBuilder.tsx` is the builder context, persisted to `sessionStorage`
+  under `pokemon-battle:team-builder:v1`.
+- `data/accountStore.ts` preserves the previous account-store interface but talks
+  to the accounts API. The JWT is held in `api/client.ts` module state and
+  mirrored to `localStorage` under `pokemon-battle:auth-token` for reload
+  rehydration. Saved team decks can load into the team builder or produce a
+  Showdown export.
+- Onboarding choices, boot-splash state, journey badges and Daily Challenge
+  progress are browser-local and not synced to the account.
+- Tailwind CSS is mapped to semantic CSS variables in `frontend/src/index.css`
+  (Neon Sticker tokens: color, type, radius, elevation, motion). `classic` is
+  the dark token set and `light` the light set; `ocean` and `meadow` remain
+  selectable legacy themes. Preflight is disabled so migrated token pages and
+  older stylesheets coexist during the migration.
+- i18n is a Chinese/English toggle (default English) for interface copy; Pokémon,
+  move and ability names stay in English. Daily-challenge copy is maintained in
+  its own English/Chinese module.
+
+### 4.5 Browser API surface and testing hooks
+
+`api/client.ts` uses `/api/v1` relative URLs and exposes typed calls for auth,
+account data, Pokédex/catalog, battles, and PvP lobbies. Online battle replay is
+driven by `useBattle` + `useBattlePlayback`: normal speed plays recorded events;
+fast mode jumps the cursor forward. The browser never recomputes an online turn.
+Vitest covers the engine and utilities; Playwright runs a deterministic smoke
+against a mocked API and a production preview.
+
+---
+
+## 5. HTTP contract
+
+All application endpoints are under `/api/v1`; `/health`, `/openapi.json`,
+`/docs` and `/redoc` sit at the root. Bearer tokens are `Authorization: Bearer
+<jwt>`. Domain errors raised by routes use the uniform body
+`{"detail": {"code": "...", "message": "..."}}` (for example `BATTLE_NOT_FOUND`,
+`SWITCH_REQUIRED`, `NO_PP`, `INVALID_MOVE`, `NOT_YOUR_TURN`).
+
+| Method | Path | Auth | Purpose |
+|---|---|---|---|
+| POST | `/auth/register` | — | Create account, return JWT + profile (201) |
+| POST | `/auth/login` | — | Sign in, return JWT + profile |
+| GET / PATCH | `/account` | Bearer | Read / update profile and saved data |
+| POST | `/account/pokemon` | Bearer | Save a Pokémon (201) |
+| DELETE | `/account/pokemon/{pokemon_id}` | Bearer | Delete a saved Pokémon |
+| POST | `/account/teams` | Bearer | Save a team (201) |
+| PATCH | `/account/teams/{team_id}` | Bearer | Rename/update a team |
+| POST | `/account/teams/{team_id}/duplicate` | Bearer | Duplicate a team (201) |
+| DELETE | `/account/teams/{team_id}` | Bearer | Delete a team |
+| POST | `/account/battles` | Bearer | Append a battle summary to history (201) |
+| GET | `/pokedex` | — | Full pre-baked catalog in API shape |
+| POST | `/pokedex/cache/initialize` | — | Rebuild server-side PokéAPI cache |
+| GET | `/pokedex/cache/status` | — | Cache build progress |
+| POST | `/pokemon/build` | — | Build a battle Pokémon from species, level, ability, nature, moves and IV randomization |
+| POST | `/pokemon/recommend` | — | Recommend ability/moves for a species |
+| POST | `/pokemon/stats` | — | Preview stats for a species/nature/IV configuration |
+| POST | `/battles` | — | Create an AI battle (201, returns `battle_id`) |
+| GET | `/battles/{id}` | optional / PvP Bearer | State snapshot; PvP requires a participant |
+| PATCH | `/battles/{id}/mode` | optional / PvP Bearer | Switch fast/normal playback |
+| POST | `/battles/{id}/moves` | optional / PvP Bearer | Submit a move; PvP parks until both seats are ready |
+| POST | `/battles/{id}/switch` | optional / PvP Bearer | Submit a switch |
+| GET | `/battles/{id}/events?after_sequence=N` | optional / PvP Bearer | Ordered events, optionally after sequence N |
+| GET | `/battles/{id}/result` | optional / PvP Bearer | Final result summary |
+| DELETE | `/battles/{id}` | optional / PvP Bearer | Discard the session (and persisted PvP snapshot) |
+| POST | `/pvp/lobbies` | Bearer | Host creates an invite lobby with its team (201) |
+| GET | `/pvp/lobbies/{code}` | Bearer participant | Read lobby status (no team lists) |
+| POST | `/pvp/lobbies/{code}/join` | Bearer | Guest joins with its team; creates the PvP session |
+
+The OpenAPI document is generated by FastAPI and is the machine source for exact
+request/response fields. PvP turn submission currently reuses the battle routes
+and `TurnActionResponse` rather than a separate PvP poll DTO; the Phase 1
+contract and known limitations are recorded separately in the PvP API contract
+analysis note.
+
+---
+
+## 6. Request flows
+
+### 6.1 Online AI turn
+
+```text
+Move/switch selected in React
+  └─ api.post /api/v1/battles/{id}/moves or /switch
+       └─ routes/battles.py acquires this battle's asyncio.Lock
+            └─ BattleSession validates and resolves the full turn
+                 └─ Python engine computes order, accuracy, damage, status, KOs
+            └─ response: TurnActionResponse { turn, logs, events, winner, needs_switch, status }
+  └─ useBattle updates state and replays ordered events at normal or fast speed
 ```
-landing ──(data ready)──▶ team ──(build team)──▶ battle   (#/battle/<id>)
-   │                        │
-   │                        └──▶ pokedex ──(choose species)──▶ team
-   └── (image preload, non-blocking)
+
+The server resolves the entire turn in one call. Playback speed only changes how
+the resulting events are shown. The same event list feeds log rendering, summary
+statistics and the battle recap strip.
+
+### 6.2 PvP turn (Phase 1)
+
+```text
+Host/guest submit their own action for their seat
+  └─ route authorizes the JWT as a participant in that battle
+  └─ BattleSession validates that seat's move/switch and parks it in pending state
+       ├─ other seat still owed → state shows the parked side and waiting sides
+       └─ both seats ready → engine resolves once, events receive sequence numbers
+  └─ manager.save_session() persists the PvP snapshot
+  └─ clients fetch state/events; the server exposes each seat's available actions
 ```
 
-- **`LandingPage`** — waits for the Pokédex catalog to load (and preloads images),
-  then offers "Start".
-- **`TeamBuilderPage`** — build a party from a pool; drag-and-drop reorder.
-- **`PokedexPage`** — browse/search all 1025 species with local images.
-- **`BattlePage`** — runs the fight (normal or fast playback).
+The server uses canonical `player`/`opponent` seats; participants must never
+submit the other seat's action. Phase 1 deliberately keeps PvP scoped to lobby
+creation/join and turn synchronization. Lobby presence, a dedicated polled PvP
+DTO, forfeit/resign, active-match listing and reconnect UX are not implemented
+yet and must not be assumed by the frontend contract.
 
-### 3.2 State management
+### 6.3 Local and Daily Challenge turn
 
-The only global state is the **team builder** (`store/teamBuilder.tsx`), provided
-via `TeamBuilderProvider` at the app root and persisted to `sessionStorage` under
-`pokemon-battle:team-builder:v1`. Battle state is **not** stored in React — it
-lives in the backend and is fetched/replayed through `useBattle`.
+```text
+Action selected → TypeScript engine validates/resolves → ordered BattleEvent[]
+  → playback/animation → localStore summary (IndexedDB) for local battles
+  → Daily Challenge applies rewards/attempts to localStorage state
+```
 
-### 3.3 Key hooks
+No backend session is created. Daily bosses and seeds are reproducible from the
+date key and tier, and local result sharing is generated from the resulting
+summary/recap rather than from server data.
 
-| Hook | Responsibility |
+---
+
+## 7. Data flow and static catalog
+
+```text
+Local PokéAPI (Django)
+  └─ src/api.py: fetch/parse/cache species, moves, abilities, type chart
+       └─ scripts/export_static_catalog.py → frontend/public/data/catalog.json
+       └─ scripts/export_level_data.py     → frontend/public/data/learnset.json
+       └─ scripts/sync_pokemon_assets.py    → local artwork/thumbnails/sprites (4,100 files)
+  └─ server routes/pokedex.py: in-memory + disk cache (~/.pokemon_battle_sim_pokedex.json)
+```
+
+The React app loads the bundled catalog and learnsets and caches data in
+IndexedDB; assets are served locally with long-lived caching and preloaded in
+the background. The backend still accepts a live local PokéAPI for catalog
+rebuilds, API cache refresh and opt-in live sweeps, but the browser's local
+battle mode has no runtime dependency on it.
+
+---
+
+## 8. Quality, CI/CD and developer tooling
+
+### 8.1 Test strategy
+
+| Layer | Tooling | What it protects |
+|---|---|---|
+| Python rules | pytest (`tests/`) | damage formula, type chart, statuses, move execution, switch/Transform behaviour |
+| Python session/server | pytest | battle lifecycle, API/serialization contracts, accounts, PvP lobbies/turns/restore, observability/health |
+| Cross-runtime | pytest + Vitest on `parity_vectors.json` | drift between Python and TypeScript rules |
+| TypeScript engine | Vitest (`battle/engine/*.test.ts`) | local battles, AI, MCTS, tuning, move effects, type chart |
+| Frontend utilities/UI | Vitest | coverage/rating, level data, Daily Challenge, recap/share, journey, theming, components |
+| Browser | Playwright Chromium | production-bundle smoke with mocked API on desktop and mobile |
+
+At the time of writing the repository collects 893 pytest tests and 602 passing
+Vitest tests across 38 files; these counts drift as the suite grows. Coverage is
+collected (`--cov=src --cov-branch` for backend, v8 coverage for frontend),
+summarised in CI and uploaded as artifacts, but is not currently threshold-gated.
+
+### 8.2 CI/CD pipelines
+
+- **`ci.yml`** — backend pytest + coverage; frontend ESLint (zero-warning
+  baseline), type-check/build, Vitest + coverage; Playwright Chromium smoke
+  against the production build. Coverage reports and Playwright artifacts are
+  uploaded.
+- **`docker.yml`** — builds backend and frontend images, then runs the
+  compose/runtime verification (`cd-verify`: health, OpenAPI, nginx proxy and a
+  real battle creation).
+- **`auto-merge.yml`** — for eligible non-draft same-repository PRs, requires the
+  expected checks and every observed check run to be green, squash-merges, and
+  explicitly dispatches CI/Docker on `main` for post-merge verification.
+- **`branch-hygiene.yml`** — scheduled/manual pruning of branches whose PRs are
+  merged or closed, plus stale branch cleanup.
+- **`cd-deploy.yml`**, **`publish-monolith.yml`**, **`pages.yml`** — production
+  deployment dispatch, pinned-data monolith release publishing, and the GitHub
+  Pages showcase.
+
+### 8.3 RAG semantic-search tool
+
+`tools/rag/rag.py` is a development-only CLI, not an application dependency:
+
+```bash
+python tools/rag/rag.py index <paths>   # chunk + embed into tools/rag/store/index.json
+python tools/rag/rag.py list            # model, dimension and chunk summary
+python tools/rag/rag.py query "<text>"  # cosine candidates → rerank → top results
+```
+
+It uses the DKU OpenAI-compatible gateway at
+`https://aichat.dukekunshan.edu.cn:3443` (not the web frontend on port 443):
+`/v1/embeddings` with Qwen3-Embedding-8B (4096 dimensions) and `/v1/rerank`
+with Qwen3-Reranker-8B. The API key comes from `DKU_API_Key` in the environment,
+falling back to the Windows `HKCU\Environment` registry value. Dependencies are
+limited to the Python standard library plus NumPy. The JSON index is local and
+must be rebuilt when repository text changes; see
+[tools/rag/README.md](./tools/rag/README.md) for commands and troubleshooting.
+
+---
+
+## 9. Design principles and trade-offs
+
+1. **Rules do not know about transport.** Python rules are isolated from
+   session/server/UI; TypeScript rules are isolated from React and the network.
+   Session lifecycle, DTO mapping and HTTP are separate concerns.
+2. **Playback is purely observational.** Event recording never mutates battle
+   state, so online replay, summaries, recap statistics and the log all read one
+   ordered stream without risking a different outcome.
+3. **Parity is enforced by fixtures, not by sharing source.** Two runtimes allow
+   offline play while keeping an authoritative server; shared parity vectors
+   make rule drift visible in both test suites. The trade-off is duplicate
+   implementation and a fixture-maintenance burden when adding mechanics.
+4. **Server-authoritative only where it must be.** Local and daily battles need
+   no backend, while online and PvP turns are validated and resolved by the
+   Python session under a per-battle lock. The trade-off is two runtime paths to
+   test and document.
+5. **Separate persistence by lifetime.** Account data is durable, PvP lobbies
+   and snapshots must survive a restart, local progress belongs to a browser
+   profile, and AI battle sessions are intentionally ephemeral. This avoids
+   imposing one storage model on unrelated data.
+6. **Thin typed contracts.** Pydantic schemas and `frontend/src/types.ts` mirror
+   request/response/event shapes. Generated clients are not adopted; the
+   OpenAPI document remains the machine contract and drift is checked by API
+   tests and TypeScript compilation.
+7. **Determinism for testing and daily fairness.** Injectable RNGs, seeded
+   engines, date-derived daily seeds and explicit parity fixtures make outcomes
+   reproducible. MCTS remains bounded by an iteration/depth budget rather than a
+   wall-clock-only limit.
+8. **Observability as a default.** Request IDs propagate through logs and every
+   response (including errors); `/health` exposes cheap, current process/database
+   facts rather than requiring a separate monitoring stack for a small app.
+
+### Known architectural boundaries
+
+| Boundary | Current state | Consequence |
+|---|---|---|
+| Single backend worker | In-memory AI sessions + per-battle `asyncio.Lock`; PvP restore is single-process SQLite | Not a horizontally scaled matchmaking service; do not run multiple workers against the same PvP state without a shared coordination layer |
+| PvP Phase 1 | Lobby + turn API backend only; canonical seat state with a PvP contract still being finalized | No PvP frontend, presence, forfeit, active-match listing or PvP history yet |
+| Battle history | Summaries/snapshots are stored, but seeds and full action history are not a replay archive | No deterministic replay viewer from history yet |
+| Levels and training | Static Lv.1–100 setter, learnset gating, no EV/IV editor or XP grind | Team ratings normalize by level; competitive spread customization is out of scope |
+| Coverage | Reports and artifacts only | Quality gates are currently lint, build, tests and E2E, not coverage percentages |
+| Browser progress | Onboarding, journey badges and Daily Challenge state are per-device | Not synced across devices/accounts |
+| Legacy surfaces | Streamlit UI, `ocean`/`meadow` themes and some legacy stylesheets remain | New work targets the React token system; legacy surfaces are maintained, not the primary path |
+
+---
+
+## 10. Where to look
+
+| If you want to… | Start at |
 |---|---|
-| `useBootstrap` | Initializes the Pokédex cache (POST initialize → poll status → GET catalog) |
-| `useBattle` | Polls battle state/events and drives normal/fast playback |
-| `useImagePreload` | Preloads all Pokémon images after the catalog is ready (non-blocking) |
-| `useTeamDrag` | drag-and-drop logic (built on `@dnd-kit`) |
-
----
-
-## 4. How the frontend and backend connect
-
-### 4.1 Development (two processes)
-
-```
-React (Vite dev server, :5173)
-   │  browser fetches /api/v1/...
-   │  Vite proxies /api → http://127.0.0.1:8001  (frontend/vite.config.ts)
-   ▼
-FastAPI (:8001)
-```
-
-The frontend's HTTP client (`api/client.ts`) uses a relative base path
-`/api/v1`, so the same code works in dev (Vite proxy) and production (nginx)
-with zero configuration.
-
-### 4.2 Production (Docker Compose, one entry point)
-
-```
-browser
-   │  http://localhost/  (port 80)
-   ▼
-nginx (frontend container)
-   ├── /            → React static files (SPA fallback to index.html)
-   ├── /api/        → proxy_pass http://backend:8001
-   └── /pokemon*/   → immutable static image assets
-        │
-        ▼
-FastAPI (backend container, :8001)
-        │  POKEAPI_BASE_URL=http://pokeapi/api/v2
-        ▼
-PokéAPI (Django, container) ── PostgreSQL + Redis
-```
-
-The container topology is defined in `docker-compose.yml` (six services:
-`db`, `cache`, `pokeapi`, `backend`, `frontend`, `streamlit`).
-
-### 4.3 API contract (REST, JSON)
-
-All endpoints live under `/api/v1`:
-
-| Method | Path | Purpose |
-|---|---|---|
-| GET | `/pokedex` | Full catalog (names, moves, type chart, abilities) |
-| POST | `/pokedex/cache/initialize` | Build the server-side catalog cache |
-| GET | `/pokedex/cache/status` | Cache build progress |
-| POST | `/pokemon/build` | Build a Pokémon with chosen ability/nature/moves/IVs |
-| POST | `/pokemon/recommend` | Recommend moves + ability for a species |
-| POST | `/pokemon/stats` | Preview final stats for a nature/IV combo |
-| POST | `/battles` | Create a battle (returns `battle_id`) |
-| GET | `/battles/{id}` | Full battle-state snapshot |
-| PATCH | `/battles/{id}/mode` | Switch fast/normal playback |
-| POST | `/battles/{id}/moves` | Submit a move for the turn |
-| POST | `/battles/{id}/switch` | Switch to another party member |
-| GET | `/battles/{id}/events` | Battle events (optionally `?after_sequence=`) |
-| GET | `/battles/{id}/result` | Final result summary |
-| DELETE | `/battles/{id}` | Discard the battle |
-
-Errors use a uniform envelope: `{"detail": {"code": "...", "message": "..."}}`
-(e.g. `BATTLE_NOT_FOUND`, `SWITCH_REQUIRED`, `NO_PP`, `INVALID_MOVE`).
-
----
-
-## 5. Request flow: one turn
-
-The end-to-end path of a single turn shows how the layers cooperate:
-
-```
-User clicks "Thunderbolt"
-   │  frontend/src/components/battle/MoveSelector.tsx
-   │  useBattle.submitMove(moveIndex)
-   │  api.submitMove(battleId, moveIndex)  →  POST /api/v1/battles/{id}/moves
-   ▼
-routes/battles.py  submit_move()
-   │  acquire per-battle asyncio.Lock
-   │  pre-validate PP / available actions
-   │  BattleSession.submit_move(move_index)
-   ▼
-src/session/battle_session.py
-   │  orchestrates the turn, records events via EventRecorder
-   │  delegates all rules to the engine
-   ▼
-src/battle.py  (+ damage.py / effects.py)
-   │  pick order by speed → accuracy → damage formula → status → KO/switch
-   ▼
-returns TurnResult { events, logs, needs_switch, winner, ... }
-   │  dto.turn_result_dict(...)  →  JSON response
-   ▼
-frontend useBattle  →  replays events (normal) or applies result (fast)
-```
-
-Key point: **the engine resolves the *entire* turn in one call and returns an
-ordered event list.** The frontend's "normal" speed is purely a *playback* of
-that event list — it never re-simulates anything, so the frontend and backend
-can never disagree on the outcome.
-
----
-
-## 6. Data flow: PokéAPI → catalog → frontend
-
-```
-PokéAPI (Django)
-   │  src/api.py fetches species/moves/abilities (concurrent, 24 workers)
-   ▼
-server-side catalog (in-memory) + disk cache (~/.pokemon_battle_sim_pokedex.json)
-   │  routes/pokedex.py  (POST /pokedex/cache/initialize builds it once)
-   ▼
-GET /pokedex  →  frontend PokedexCatalog
-   │  useBootstrap stores it in React state
-   ▼
-pages (Landing / TeamBuilder / Pokedex / Battle) + useImagePreload
-```
-
-- **Data** (species, moves, abilities, type chart, base stats) is fetched live
-  from the local PokéAPI, cached server-side on disk and in memory, then sent to
-  the frontend as one catalog.
-- **Images** are static assets served by nginx (`/pokemon_webp/`,
-  `/pokemon_thumbnails/`). They are preloaded in the background and cached by the
-  browser via `Cache-Control: immutable`.
-
-The data-access layer is `src/api.py`, the **single** place that knows the
-PokéAPI URL (`POKEAPI_BASE_URL`, default `http://localhost/api/v2`). Switching
-between the local dev stack and the containerised stack is just an environment
-variable change — no engine code changes.
-
----
-
-## 7. Design principles
-
-1. **Rules live in exactly one place.** Damage, type matchups, status, and
-   move effects are implemented only in `src/`. `BattleSession` adds lifecycle;
-   the server adds HTTP; the frontend adds presentation. No UI re-implements a
-   game rule, which keeps every frontend consistent and testable.
-
-2. **Separate the rules from how they are displayed.** The engine returns an
-   ordered list of *events*; the frontend decides whether to play them one at a
-   time (normal) or apply them instantly (fast). Playback speed is a pure
-   presentation choice and cannot change the outcome.
-
-3. **Observability without side effects.** `src/battle_events.py`'s recorder is
-   strictly observational — it captures what happened (HP deltas, status, stat
-   stages, faints) without mutating state. This is what makes event replay safe.
-
-4. **One data-access boundary.** Everything reads Pokémon data through
-   `src/api.py`, so the source (local PokéAPI vs. a different endpoint) can be
-   swapped without touching game logic.
-
-5. **Concurrency safety for multiple users.** `BattleSessionManager` keeps an
-   in-memory registry of independent sessions, each guarded by its own
-   `asyncio.Lock`. Two players' battles never share mutable state. This is why
-   the backend must run as a **single worker** (sessions are in memory).
-
-6. **Thin, typed contracts.** Pydantic `schemas.py` on the server and
-   `frontend/src/types.ts` on the client mirror the same shapes, so a breaking
-   change to the DTO is caught at compile time on both sides.
-
-7. **Deterministic and testable.** `src/rng.py` injects the RNG, so tests can
-   seed it and assert exact outcomes (583 tests cover the mechanics).
-
----
-
-## 8. Key design decisions & trade-offs
-
-| Decision | Rationale | Trade-off |
-|---|---|---|
-| Sessions in memory, single worker | Simple, no DB, safe per-battle locks | Battles are lost on restart (acceptable for a game) |
-| Live PokéAPI fetch + server cache | Fulfils "real-time local PokéAPI" requirement, no baked-in data | First cache build takes a moment; needs the data source up |
-| Event-list playback for speed modes | One source of truth, frontend can't diverge | None for correctness; "normal" is a UI-only replay |
-| React Context only for team builder | Battle state is server-authoritative, not client state | Cross-tab battle persistence is not implemented |
-| `@dnd-kit` for drag-and-drop | Robust, accessible DnD with pointer-collision control | Extra dependency vs. hand-rolled DnD |
-| Docker Compose with an external data volume | Reuses the already-imported PokéAPI database | New-stack and old-stack must not run simultaneously (shared volume) |
-
----
-
-## 9. Where to look for each concern
-
-| If you want to… | Look at |
-|---|---|
-| Change a game rule (damage, type, status) | `src/damage.py`, `src/effects.py`, `src/battle.py` |
-| Add a new HTTP endpoint | `src/server/routes/*.py`, `src/server/schemas.py` |
-| Change the JSON the frontend sees | `src/server/dto.py` |
-| Change how a battle plays out on screen | `frontend/src/hooks/useBattle.ts`, `frontend/src/components/battle/*` |
-| Change team-building UX | `frontend/src/pages/TeamBuilderPage.tsx`, `frontend/src/store/teamBuilder.tsx` |
-| Change the data source / add caching | `src/api.py`, `src/server/routes/pokedex.py` |
-| Add an image or change image handling | `frontend/src/utils/pokemonAssets.ts`, `deploy/nginx.conf` |
-
----
-
-## 10. v1.0.1 Platform Additions
-
-| Subsystem | Key Modules | Design Notes |
-|---|---|---|
-| **Browser-first local engine** | `frontend/src/battle/engine/{battleEngine,engineTypes,engineField,damage,typeChart}.ts` | Mirrors Python engine rules offline with seeded PRNG and zero network calls |
-| **Cross-engine parity contract** | `frontend/src/battle/engine/parity_vectors.json`, `parityVectors.test.ts`, `tests/test_engine_parity_vectors.py` | Single JSON fixture executed by both pytest and Vitest; co-located in `frontend/` so Docker builds stay lean |
-| **PUCT Move + Switch MCTS Coach** | `frontend/src/battle/engine/mcts.ts`, `BattleArenaShell.tsx`, `ActionSelector.tsx`, `MoveSelector.tsx`, `SwitchSelector.tsx` | Calibrated sigmoid win-probability curve (`k=4.8`), `maxDepth=4`, root evaluation of both usable moves and reserve switches (including forced switches) |
-| **Offline-first Trainer Hub & Vault** | `data/accountStore.ts`, `utils/trainerProfile.ts`, `AccountDropdown.tsx`, `AccountPage.tsx`, `SavedTeamDeckCard.tsx`, `SquadVaultModal.tsx` | IndexedDB salted SHA-256 accounts, RPG points & unlockable titles, GitHub-style dropdown, 6-slot team deck cards, and hover stat/moveset popovers |
-| **4-Step Setup Wizard & Pipeline Viz** | `pages/TeamBuilderPage.tsx`, `components/team/wizard/*.tsx`, `components/landing/LoadingVisualizer.tsx` | Focused Mode → AI → Player Team → AI Squad flow; weighted 5-stage offline loading visualizer |
-| **Post-Battle Summary Side MVPs** | `utils/battleStats.ts`, `components/battle/BattleSummaryPanel.tsx` | Computes independent `YOUR MVP` and `ENEMY MVP` badges strictly from the ordered `BattleEvent` stream |
-| **Automated Release Factory** | `.github/workflows/{auto-merge,ci,docker,publish-monolith}.yml`, `scripts/{code_metrics.py,release.ps1}` | Auto-merges green PRs, explicitly dispatches post-merge `main` CI/Docker verification, records effective SLOC before every `v*` monolith release |
+| Change a Python rule (damage, type, status) | `src/battle.py`, `src/damage.py`, `src/effects.py` |
+| Change a TypeScript rule or AI | `frontend/src/battle/engine/{battleEngine,damage,moveEffects,typeChart,ai,mcts}.ts` and co-located tests; Python MCTS lives in `src/session/mcts.py` |
+| Change an HTTP endpoint or payload | `src/server/routes/*.py`, `src/server/schemas.py`, `src/server/dto.py` |
+| Change online turn/PvP lifecycle | `src/session/battle_session.py`, `src/server/session_manager.py`, `src/server/pvp_db.py` |
+| Change account persistence/auth | `src/server/routes/accounts.py`, `account_db.py`, `auth.py`, `frontend/src/data/accountStore.ts` |
+| Change online battle UI/replay | `frontend/src/pages/BattlePage.tsx`, `hooks/useBattle*.ts`, `components/battle/`, `store/` |
+| Change local battle, Daily Challenge, levels or recap | `pages/LocalBattlePage.tsx`, `pages/DailyChallengePage.tsx`, `battle/engine/`, `utils/{dailyChallenge,dailyBattle,levelData,battleRecap}.ts` |
+| Change team building or export | `pages/TeamBuilderPage.tsx`, `store/teamBuilder.tsx`, `utils/teamCoverage.ts`, `utils/trainerProfile.ts` |
+| Change catalog/learnset data or assets | `src/api.py`, `scripts/export_static_catalog.py`, `scripts/export_level_data.py`, `scripts/sync_pokemon_assets.py`, `frontend/public/data/` |
+| Change observability or health | `src/server/observability.py`, `src/server/app.py`, `src/server/schemas.py` |
+| Change the RAG tool | `tools/rag/rag.py`, `tools/rag/README.md`, `tools/rag/test_rag.py` |
+| Change CI/CD or release automation | `.github/workflows/{ci,docker,auto-merge,branch-hygiene,auto-pr,cd-deploy,publish-monolith}.yml` |
