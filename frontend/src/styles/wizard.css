@@ -176,14 +176,19 @@
 .loadviz-buckets {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 8px;
+  gap: 14px;
+  padding-top: 2px;
 }
 
 .loadviz-bucket {
   display: flex;
   flex-direction: column;
-  gap: 4px;
-  font-size: 0.69rem;
+  gap: 5px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: var(--surface-2, rgba(255, 255, 255, 0.03));
+  border: 1px solid var(--border);
+  font-size: 0.7rem;
   color: var(--text-dim);
 }
 

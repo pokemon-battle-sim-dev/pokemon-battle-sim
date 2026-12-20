@@ -107,10 +107,12 @@ export function useImagePreload(catalog: PokedexCatalog | null): ImagePreloadSta
       }
       const swControlsPage =
         typeof navigator !== "undefined" && Boolean(navigator.serviceWorker?.controller);
-      await loadBatch(thumbs, 16, cache, swControlsPage, onProgress);
-      await loadBatch(frontSprites, 16, cache, swControlsPage, onProgress);
-      await loadBatch(backSprites, 16, cache, swControlsPage, onProgress);
-      await loadBatch(fulls, 12, cache, swControlsPage, onProgress);
+      // Keep concurrency at 4 so at least 2 browser HTTP/1.1 sockets remain
+      // free for immediately visible Pokédex / Battle Arena sprites.
+      await loadBatch(thumbs, 4, cache, swControlsPage, onProgress);
+      await loadBatch(frontSprites, 4, cache, swControlsPage, onProgress);
+      await loadBatch(backSprites, 4, cache, swControlsPage, onProgress);
+      await loadBatch(fulls, 3, cache, swControlsPage, onProgress);
     })();
   }, [catalog]);
 

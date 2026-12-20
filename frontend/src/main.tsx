@@ -8,6 +8,7 @@ import "./styles/global.css";
 import "./styles/themes.css";
 import "./styles/polish.css";
 import "./styles/arena.css";
+import "./styles/responsive.css";
 
 ReactDOM.createRoot(document.getElementById("root")!).render(
   <React.StrictMode>
