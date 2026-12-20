@@ -71,6 +71,17 @@ if ($existingTag) {
   throw "[release] Tag '$Version' already exists locally."
 }
 
+$metricsScript = Join-Path $PSScriptRoot "code_metrics.py"
+if (Test-Path $metricsScript) {
+  $pyCmd = Get-Command python -ErrorAction SilentlyContinue
+  if ($pyCmd) {
+    Write-Host "[release] Measuring repository total lines & effective SLOC..."
+    & $pyCmd.Source $metricsScript --root $RepoPath --tag $Version --md-out (Join-Path $RepoPath "docs\releases\metrics-$Version.md")
+  } else {
+    Write-Host "[release] Skipping local code metrics (python not in PATH; CI will generate report)."
+  }
+}
+
 $note = if ($Channel -eq "stable") {
   "Formal stable release $Version (publishes GHCR :$Version + :latest, GitHub Release, and production cd-deploy.yml)"
 } else {

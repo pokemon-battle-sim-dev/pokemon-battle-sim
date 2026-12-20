@@ -1,0 +1,118 @@
+{
+  "generated_at": "2026-12-20T10:59:45Z",
+  "grand_total": {
+    "files": 357,
+    "total": 72618,
+    "blank": 8828,
+    "comment": 2224,
+    "code": 61566
+  },
+  "buckets": {
+    "app_code": {
+      "files": 187,
+      "total": 45568,
+      "code": 39274
+    },
+    "test_code": {
+      "files": 88,
+      "total": 16186,
+      "code": 13509
+    },
+    "docs_config": {
+      "files": 82,
+      "total": 10864,
+      "code": 8783
+    }
+  },
+  "languages": [
+    {
+      "language": "Python",
+      "files": 130,
+      "total": 28543,
+      "blank": 3952,
+      "comment": 989,
+      "code": 23602
+    },
+    {
+      "language": "TypeScript",
+      "files": 64,
+      "total": 11741,
+      "blank": 891,
+      "comment": 759,
+      "code": 10091
+    },
+    {
+      "language": "TSX / React",
+      "files": 51,
+      "total": 10030,
+      "blank": 606,
+      "comment": 113,
+      "code": 9311
+    },
+    {
+      "language": "CSS",
+      "files": 10,
+      "total": 8670,
+      "blank": 1086,
+      "comment": 137,
+      "code": 7447
+    },
+    {
+      "language": "Markdown",
+      "files": 36,
+      "total": 7328,
+      "blank": 1921,
+      "comment": 0,
+      "code": 5407
+    },
+    {
+      "language": "JSON",
+      "files": 23,
+      "total": 2189,
+      "blank": 0,
+      "comment": 0,
+      "code": 2189
+    },
+    {
+      "language": "JavaScript",
+      "files": 12,
+      "total": 1832,
+      "blank": 178,
+      "comment": 129,
+      "code": 1525
+    },
+    {
+      "language": "YAML",
+      "files": 23,
+      "total": 1347,
+      "blank": 98,
+      "comment": 62,
+      "code": 1187
+    },
+    {
+      "language": "HTML",
+      "files": 3,
+      "total": 587,
+      "blank": 41,
+      "comment": 0,
+      "code": 546
+    },
+    {
+      "language": "PowerShell",
+      "files": 3,
+      "total": 220,
+      "blank": 31,
+      "comment": 23,
+      "code": 166
+    },
+    {
+      "language": "Shell",
+      "files": 2,
+      "total": 131,
+      "blank": 24,
+      "comment": 12,
+      "code": 95
+    }
+  ],
+  "tag": "v1.0.1"
+}
