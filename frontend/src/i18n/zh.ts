@@ -236,6 +236,22 @@ const zh: Translation = {
     },
   },
 
+  guides: {
+    kicker: "实战指南",
+    title: "指南",
+    lead: "从组队、分析到实战检验的实用指南——按你当下要解决的问题来选。",
+    backHome: "返回首页",
+    backToGuides: "全部指南",
+    read: "阅读指南",
+    minRead: "阅读约 {{minutes}} 分钟",
+    updated: "更新于 {{date}}",
+    onThisPage: "本文目录",
+    faqTitle: "常见问题",
+    moreGuides: "更多指南",
+    notFoundTitle: "找不到这篇指南",
+    notFoundBody: "这篇指南可能已经改名或移动，请从指南列表里另选一篇。",
+  },
+
   typeChart: {
     title: "属性克制表",
     subtitle:

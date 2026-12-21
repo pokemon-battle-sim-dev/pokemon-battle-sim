@@ -95,7 +95,7 @@ export const RAIL_ROUTES: Record<RailNavId, RailRouteEntry> = {
   myTeams: { page: "teams", path: "#/teams" },
   meta: { page: "ref", path: "#/ref/meta" },
   tools: { page: "ref", path: "#/ref/tools" },
-  guides: { page: "ref", path: "#/ref/guides" },
+  guides: { page: "guides", path: "#/guides" },
   games: { page: "games", path: "#/games" },
   pokepuzzle: { page: "ref", path: "#/ref/pokepuzzle" },
   champion: { page: "champion", path: "#/champion" },
@@ -313,6 +313,19 @@ export function findRailRouteByHash(hash: string): ResolvedRailRoute | null {
 export function parseRefHash(hash: string): RailNavId | null {
   const route = findRailRouteByHash(hash);
   return route?.page === "ref" ? route.id : null;
+}
+
+/**
+ * Resolves a Guides hash: `#/guides` → `""` (the index),
+ * `#/guides/{slug}` → the slug, anything else → null.
+ */
+export function parseGuideHash(hash: string): string | null {
+  const normalized = hash === "" || hash === "#" ? "#/" : hash;
+  if (normalized === RAIL_ROUTES.guides.path) return "";
+  const prefix = `${RAIL_ROUTES.guides.path}/`;
+  if (!normalized.startsWith(prefix)) return null;
+  const slug = normalized.slice(prefix.length);
+  return /^[a-z0-9-]+$/.test(slug) ? slug : null;
 }
 
 export const RAIL_STORAGE_KEY = "pokemon-battle:rail";

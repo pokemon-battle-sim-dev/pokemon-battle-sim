@@ -238,6 +238,22 @@ const en = {
     },
   },
 
+  guides: {
+    kicker: "Field guides",
+    title: "Guides",
+    lead: "Practical guides to building, analysing and testing a Pokémon team — pick one by the problem you are trying to solve.",
+    backHome: "Back to Home",
+    backToGuides: "All guides",
+    read: "Read guide",
+    minRead: "{{minutes}} min read",
+    updated: "Updated {{date}}",
+    onThisPage: "In this guide",
+    faqTitle: "Common questions",
+    moreGuides: "More guides",
+    notFoundTitle: "That guide does not exist",
+    notFoundBody: "The guide may have been renamed or moved. Pick another one from the list of guides.",
+  },
+
   typeChart: {
     title: "Type Chart",
     subtitle:

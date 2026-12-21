@@ -30,7 +30,6 @@ const EXPECTED_IDS = [
   "forum",
   "meta",
   "tools",
-  "guides",
   "pokepuzzle",
   "tierlist",
   "quiz",
@@ -39,7 +38,7 @@ const EXPECTED_IDS = [
 ];
 
 describe("reference catalog", () => {
-  it("covers exactly the eleven reference-rail destinations", () => {
+  it("covers exactly the ten reference-rail destinations", () => {
     expect(REFERENCE_PAGE_IDS).toEqual(EXPECTED_IDS);
     expect(new Set(REFERENCE_PAGE_IDS).size).toBe(EXPECTED_IDS.length);
   });

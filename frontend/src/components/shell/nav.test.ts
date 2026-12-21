@@ -9,6 +9,7 @@ import {
   RAIL_STORAGE_KEY,
   SUPPORT_URL,
   findRailRouteByHash,
+  parseGuideHash,
   parseRailPreference,
   parseRefHash,
   readRailPreference,
@@ -78,6 +79,7 @@ describe("shell navigation manifest", () => {
     expect(RAIL_ROUTES.champion).toEqual({ page: "champion", path: "#/champion" });
     expect(RAIL_ROUTES.tower).toEqual({ page: "tower", path: "#/tower" });
     expect(RAIL_ROUTES.myTeams).toEqual({ page: "teams", path: "#/teams" });
+    expect(RAIL_ROUTES.guides).toEqual({ page: "guides", path: "#/guides" });
     expect(RAIL_ROUTES.quiz.page).toBe("ref");
     expect(RAIL_ROUTES.quiz.path).toBe("#/ref/quiz");
     expect(RAIL_ROUTES.account.page).toBe("account");
@@ -101,6 +103,17 @@ describe("shell navigation manifest", () => {
     expect(findRailRouteByHash("#/gyms")?.id).toBe("gyms");
     expect(parseRefHash("#/types")).toBeNull();
     expect(parseRefHash("#/ref/unknown")).toBeNull();
+  });
+
+  it("resolves the Guides index, article slugs and rejects anything else", () => {
+    expect(parseGuideHash("#/guides")).toBe("");
+    expect(parseGuideHash("#/guides/first-vgc-team")).toBe("first-vgc-team");
+    expect(parseGuideHash("#/guides/does-not-exist")).toBe("does-not-exist");
+    expect(parseGuideHash("#/guides/")).toBeNull();
+    expect(parseGuideHash("#/guides/a/b")).toBeNull();
+    expect(parseGuideHash("#/guides/First")).toBeNull();
+    expect(parseGuideHash("#/team")).toBeNull();
+    expect(parseRefHash("#/ref/guides")).toBeNull();
   });
 
   it("points the rail's Support entry at this project", () => {

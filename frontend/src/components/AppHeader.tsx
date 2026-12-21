@@ -14,7 +14,8 @@ export type HeaderPage =
   | "tower"
   | "gyms"
   | "tierlist"
-  | "account";
+  | "account"
+  | "guides";
 
 export const HEADER_PAGE_KEYS: Record<HeaderPage, string> = {
   landing: "nav.home",
@@ -28,6 +29,7 @@ export const HEADER_PAGE_KEYS: Record<HeaderPage, string> = {
   gyms: "nav.gyms",
   tierlist: "nav.tierlist",
   account: "nav.account",
+  guides: "nav.guides",
 };
 
 /**
