@@ -37,7 +37,7 @@ interface GameDoc {
 }
 
 function emptyDoc(): GameDoc {
-  return { schemaVersion: SCHEMA_VERSION, teams: [], settings: { theme: "classic", language: "en" }, results: [] };
+  return { schemaVersion: SCHEMA_VERSION, teams: [], settings: { theme: "dark", language: "en" }, results: [] };
 }
 
 /** An in-memory fallback used when IndexedDB is unavailable (and in tests). */

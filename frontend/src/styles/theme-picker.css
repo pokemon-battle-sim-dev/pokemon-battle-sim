@@ -1,0 +1,206 @@
+/* Theme controls — sun/moon switch and the six-palette Appearance chooser.
+   Colours, spacing, radii and type all read the design tokens. */
+
+.theme-toggle__icon {
+  width: var(--space-5);
+  height: var(--space-5);
+  overflow: visible;
+  flex-shrink: 0;
+}
+
+.theme-toggle__disc {
+  transform-origin: center;
+  transition: scale var(--duration-glide) var(--ease-glide);
+}
+
+.theme-toggle__bite {
+  transition: translate var(--duration-glide) var(--ease-glide);
+}
+
+.theme-toggle__rays {
+  transform-box: view-box;
+  transform-origin: center;
+  transition:
+    scale var(--duration-slow) var(--ease-out) 80ms,
+    opacity var(--duration-slow) var(--ease-out) 80ms;
+}
+
+.theme-toggle.is-dark .theme-toggle__disc {
+  scale: 1.7;
+}
+
+.theme-toggle.is-dark .theme-toggle__bite {
+  translate: calc(var(--space-4) * -0.8) var(--space-0_5);
+  transition-delay: 60ms;
+}
+
+.theme-toggle.is-dark .theme-toggle__rays {
+  scale: 0.6;
+  opacity: 0;
+  transition-delay: 0ms;
+}
+
+/* ---- Six-palette chooser ------------------------------------------------ */
+
+.theme-picker {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  padding: var(--space-5);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--elevation-2);
+}
+
+.theme-picker__header {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.theme-picker__title {
+  margin: 0;
+  font-size: var(--text-lg);
+  font-weight: var(--weight-heading);
+  color: var(--color-fg);
+}
+
+.theme-picker__description {
+  margin: 0;
+  max-width: 52ch;
+  font-size: var(--text-sm);
+  line-height: var(--leading-snug);
+  color: var(--color-muted);
+}
+
+.theme-picker__groups {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.theme-picker__group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.theme-picker__group-label {
+  margin: 0;
+  font-family: var(--font-display-mono);
+  font-size: var(--text-2xs);
+  font-weight: var(--weight-semibold);
+  line-height: var(--leading-tight);
+  letter-spacing: var(--tracking-caps);
+  text-transform: uppercase;
+  color: var(--color-muted);
+}
+
+.theme-picker__grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+
+.theme-picker__card {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2_5);
+  width: 100%;
+  min-height: var(--control-h-lg);
+  padding: var(--space-2_5) var(--space-3);
+  background: var(--color-surface-raised);
+  color: var(--color-fg);
+  border: 1px solid transparent;
+  border-radius: var(--radius-md);
+  text-align: left;
+  cursor: pointer;
+  transition:
+    background-color var(--duration-fast) var(--ease-smooth),
+    box-shadow var(--duration-fast) var(--ease-smooth),
+    transform var(--duration-fast) var(--ease-out);
+}
+
+.theme-picker__card:hover {
+  background: var(--color-surface-hover);
+}
+
+.theme-picker__card:active {
+  transform: translateY(1px);
+}
+
+.theme-picker__card.is-selected {
+  background: color-mix(in srgb, var(--color-primary) 8%, var(--color-surface-raised));
+  box-shadow: var(--ring-primary);
+}
+
+.theme-picker__card:focus-visible {
+  outline: none;
+  box-shadow: var(--ring-focus);
+}
+
+.theme-picker__swatch {
+  width: var(--space-4);
+  height: var(--space-4);
+  flex-shrink: 0;
+  border-radius: var(--radius-full);
+  background: var(--theme-swatch);
+  box-shadow:
+    inset 0 0 0 1px color-mix(in srgb, var(--color-fg) 12%, transparent),
+    var(--elevation-1);
+}
+
+.theme-picker__copy {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-0_5);
+  min-width: 0;
+  flex: 1;
+}
+
+.theme-picker__name {
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+  line-height: var(--leading-tight);
+  color: var(--color-fg);
+}
+
+.theme-picker__hint {
+  font-size: var(--text-2xs);
+  line-height: var(--leading-tight);
+  color: var(--color-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.theme-picker__check {
+  width: var(--space-4);
+  height: var(--space-4);
+  flex-shrink: 0;
+  color: var(--color-primary-text);
+}
+
+@media (max-width: 640px) {
+  .theme-picker {
+    padding: var(--space-4);
+  }
+
+  .theme-picker__grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .theme-picker__hint {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .theme-toggle__disc,
+  .theme-toggle__bite,
+  .theme-toggle__rays,
+  .theme-picker__card {
+    transition: none;
+  }
+}

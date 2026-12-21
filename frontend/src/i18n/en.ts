@@ -46,10 +46,25 @@ const en = {
 
   theme: {
     label: "Theme",
-    classic: "Classic",
+    switchToLight: "Switch to light theme",
+    switchToDark: "Switch to dark theme",
+    chooseTitle: "Appearance",
+    chooseDescription:
+      "Six palettes in three pairs. The header switch flips between partners; pick any palette here.",
+    darkGroup: "Night",
+    lightGroup: "Day",
+    dark: "Dark",
+    eclipse: "Eclipse",
+    midnight: "Midnight",
+    daybreak: "Daybreak",
     light: "Light",
-    ocean: "Ocean",
-    meadow: "Meadow",
+    solar: "Solar",
+    hintDark: "Violet night",
+    hintEclipse: "Pure black, violet glow",
+    hintMidnight: "Deep blue console",
+    hintDaybreak: "Clear cool morning",
+    hintLight: "Violet on paper",
+    hintSolar: "Warm cream, amber ink",
   },
 
   type: {
