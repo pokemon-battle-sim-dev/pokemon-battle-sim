@@ -85,15 +85,13 @@ function toHeaderPage(page: Page): HeaderPage {
   if (page === "pvp") return "pvp";
   if (page === "battle" || page === "local") return "battle";
   if (page === "daily") return "daily";
-  if (page === "champion") return "champion";
-  if (page === "tower") return "tower";
-  if (page === "games") return "games";
-  if (page === "teams") return "myTeams";
+  if (page === "champion") return "daily";
+  if (page === "tower") return "battle";
   if (page === "pokedex") return "pokedex";
   if (page === "types") return "types";
   if (page === "landing") return "landing";
-  if (page === "account") return "account";
-  if (page === "ref") return "landing";
+  if (page === "account" || page === "teams") return "account";
+  if (page === "ref" || page === "games") return "landing";
   return "team";
 }
 

@@ -21,7 +21,7 @@ import threading
 import time
 import uuid
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Tuple
 
 _DEFAULT_DB_PATH = str(Path.home() / ".pokemon_battle_sim_tower.db")
 
@@ -45,6 +45,7 @@ CREATE TABLE IF NOT EXISTS tower_records (
     total_wins INTEGER NOT NULL DEFAULT 0,
     total_runs INTEGER NOT NULL DEFAULT 0,
     total_cp   INTEGER NOT NULL DEFAULT 0,
+    milestones TEXT NOT NULL DEFAULT '[]',
     updated_at INTEGER NOT NULL
 );
 CREATE UNIQUE INDEX IF NOT EXISTS idx_tower_one_active
@@ -94,6 +95,18 @@ def init_db() -> None:
         conn = _connect()
         try:
             conn.executescript(_SCHEMA)
+            columns = {
+                row[1]
+                for row in conn.execute("PRAGMA table_info(tower_records)").fetchall()
+            }
+            if "milestones" not in columns:
+                # Additive migration for tower databases created before the
+                # milestone/reward-curve change.  Existing rows read as '[]'
+                # and are backfilled from best_floor when accessed.
+                conn.execute(
+                    "ALTER TABLE tower_records "
+                    "ADD COLUMN milestones TEXT NOT NULL DEFAULT '[]'"
+                )
             conn.commit()
             _initialized_path = path
         finally:
@@ -122,6 +135,47 @@ def _run_dict(row: sqlite3.Row) -> Dict[str, Any]:
     }
 
 
+def _parse_milestones(raw: Any) -> List[str]:
+    """Parse a persisted milestone JSON set into a de-duplicated list."""
+    if isinstance(raw, str):
+        try:
+            parsed = json.loads(raw) if raw.strip() else []
+        except (TypeError, ValueError):
+            return []
+    elif isinstance(raw, list):
+        parsed = raw
+    else:
+        return []
+    if not isinstance(parsed, list):
+        return []
+    result: List[str] = []
+    seen = set()
+    for item in parsed:
+        if isinstance(item, str) and item not in seen:
+            seen.add(item)
+            result.append(item)
+    return result
+
+
+def _earned_milestones_for_best_floor(best_floor: int) -> List[str]:
+    """Derive the cumulative milestone set for legacy rows from best_floor."""
+    if best_floor <= 0:
+        return []
+    # Imported lazily: tower_teams imports the Pokédex/battle modules, which
+    # should not be required merely to open an existing tower database.
+    from src.server.tower_teams import earned_milestones_for_floor
+
+    return earned_milestones_for_floor(best_floor)
+
+
+def _record_milestones(row: sqlite3.Row) -> List[str]:
+    """Return persisted milestones, backfilling legacy/empty rows on read."""
+    milestones = _parse_milestones(row["milestones"])
+    if milestones:
+        return milestones
+    return _earned_milestones_for_best_floor(int(row["best_floor"]))
+
+
 def _record_dict(row: sqlite3.Row) -> Dict[str, Any]:
     """Map a ``tower_records`` row to the public camelCase record dictionary."""
     return {
@@ -131,6 +185,7 @@ def _record_dict(row: sqlite3.Row) -> Dict[str, Any]:
         "totalWins": int(row["total_wins"]),
         "totalRuns": int(row["total_runs"]),
         "totalCp": int(row["total_cp"]),
+        "milestones": _record_milestones(row),
         "updatedAt": int(row["updated_at"]),
     }
 
@@ -143,6 +198,7 @@ def _empty_record(user_id: str) -> Dict[str, Any]:
         "totalWins": 0,
         "totalRuns": 0,
         "totalCp": 0,
+        "milestones": [],
         "updatedAt": None,
     }
 
@@ -247,17 +303,68 @@ def advance_run(
     finished: bool = False,
     now: Optional[int] = None,
 ) -> Dict[str, Any]:
-    """Apply one authoritative floor result to an active run.
+    """Apply one floor result with an explicit CP amount (legacy low-level API).
 
-    * A win adds ``reward_cp`` to ``earned_cp``, raises ``best_floor`` to
-      ``floor``, and unlocks ``floor + 1`` unless ``finished`` is true.
-    * A loss ends the run as ``finished`` with no additional reward.
-    * ``finished=True`` on a win marks the run finished at the top floor.
-
-    The run's ``tower_records`` row is upserted in the same transaction:
-    wins/total CP accumulate, and ``best_floor``/``best_run_id`` improve when
-    this run clears a new highest floor.
+    The Battle Tower HTTP route uses :func:`advance_run_with_rewards` so the
+    band reward and milestone bonuses are applied atomically.  This wrapper
+    keeps the original persistence-only contract for direct callers/tests.
     """
+    run, _ = _advance_run(
+        run_id,
+        floor,
+        won,
+        reward_cp,
+        finished=finished,
+        now=now,
+        apply_reward_rules=False,
+    )
+    return run
+
+
+def advance_run_with_rewards(
+    run_id: str,
+    floor: int,
+    won: bool,
+    base_reward_cp: int,
+    *,
+    finished: bool = False,
+    now: Optional[int] = None,
+) -> Tuple[Dict[str, Any], Dict[str, Any]]:
+    """Advance a run and atomically apply band-scaled CP and milestone bonuses.
+
+    ``base_reward_cp`` is the band's per-floor reward.  On a win, one-time
+    band milestones (B1..B5) each add +50 CP, the first floor-10 clear adds a
+    one-time +100 CP CHAMPION bonus, and repeat floor-10 clears add +25 CP.
+    Milestones live on ``tower_records`` and are read/updated in the same
+    write-locked transaction as the run, so concurrent or repeated requests
+    cannot grant a milestone twice.
+
+    Returns ``(run, reward_info)`` where ``reward_info`` contains ``rewardCp``
+    (base floor reward), ``bonusCp``, ``totalRewardCp`` and the list of newly
+    unlocked milestone ids for this result.
+    """
+    return _advance_run(
+        run_id,
+        floor,
+        won,
+        base_reward_cp,
+        finished=finished,
+        now=now,
+        apply_reward_rules=True,
+    )
+
+
+def _advance_run(
+    run_id: str,
+    floor: int,
+    won: bool,
+    reward_cp: int,
+    *,
+    finished: bool,
+    now: Optional[int],
+    apply_reward_rules: bool,
+) -> Tuple[Dict[str, Any], Dict[str, Any]]:
+    """Shared locked transaction for :func:`advance_run` and reward advancement."""
     if not isinstance(floor, int) or isinstance(floor, bool) or floor < 1:
         raise ValueError("floor must be a positive integer")
     if not isinstance(reward_cp, int) or isinstance(reward_cp, bool) or reward_cp < 0:
@@ -286,11 +393,60 @@ def advance_run(
 
             best_floor = int(row["best_floor"])
             earned_cp = int(row["earned_cp"])
-            reward = 0
+            user_id = row["user_id"]
+            # Ensure the record exists before computing its milestone deltas so
+            # the read and the writes below all happen in this transaction.
+            conn.execute(
+                "INSERT OR IGNORE INTO tower_records "
+                "(user_id, best_floor, best_run_id, total_wins, total_runs, total_cp, "
+                " milestones, updated_at) "
+                "VALUES (?, 0, NULL, 0, 0, 0, '[]', ?)",
+                (user_id, timestamp),
+            )
+            record = conn.execute(
+                "SELECT * FROM tower_records WHERE user_id = ?", (user_id,)
+            ).fetchone()
+            assert record is not None  # inserted above when missing
+            record_best = int(record["best_floor"])
+            best_run_id = record["best_run_id"]
+            stored_milestones = _parse_milestones(record["milestones"])
+            if not stored_milestones:
+                stored_milestones = _earned_milestones_for_best_floor(record_best)
+
+            base_reward_cp = 0
+            bonus_cp = 0
+            total_reward_cp = 0
+            newly_unlocked: List[str] = []
             if won:
-                reward = int(reward_cp)
+                base_reward_cp = int(reward_cp)
+                if apply_reward_rules:
+                    from src.server.tower_teams import (
+                        TOWER_BAND_FIRST_CLEAR_BONUS_CP,
+                        TOWER_CHAMPION_BONUS_CP,
+                        TOWER_CHAMPION_FLOOR,
+                        TOWER_CHAMPION_MILESTONE,
+                        TOWER_REPEAT_CLEAR_BONUS_CP,
+                        earned_milestones_for_floor,
+                    )
+
+                    champion_already = TOWER_CHAMPION_MILESTONE in stored_milestones
+                    for milestone in earned_milestones_for_floor(floor):
+                        if milestone in stored_milestones:
+                            continue
+                        stored_milestones.append(milestone)
+                        newly_unlocked.append(milestone)
+                        if milestone == TOWER_CHAMPION_MILESTONE:
+                            bonus_cp += TOWER_CHAMPION_BONUS_CP
+                        else:
+                            bonus_cp += TOWER_BAND_FIRST_CLEAR_BONUS_CP
+                    # Repeat floor-10 clears pay +25 instead of the one-time
+                    # +100 CHAMPION bonus (which was already granted before).
+                    if floor >= TOWER_CHAMPION_FLOOR and champion_already:
+                        bonus_cp += TOWER_REPEAT_CLEAR_BONUS_CP
+
+                total_reward_cp = base_reward_cp + bonus_cp
                 best_floor = max(best_floor, floor)
-                earned_cp += reward
+                earned_cp += total_reward_cp
                 if finished:
                     # The final floor stays as the run's recorded floor.
                     new_current_floor = floor
@@ -309,31 +465,20 @@ def advance_run(
                 (new_current_floor, best_floor, new_status, earned_cp, timestamp, run_id),
             )
 
-            user_id = row["user_id"]
-            conn.execute(
-                "INSERT OR IGNORE INTO tower_records "
-                "(user_id, best_floor, best_run_id, total_wins, total_runs, total_cp, updated_at) "
-                "VALUES (?, 0, NULL, 0, 0, 0, ?)",
-                (user_id, timestamp),
-            )
-            record = conn.execute(
-                "SELECT * FROM tower_records WHERE user_id = ?", (user_id,)
-            ).fetchone()
-            assert record is not None  # inserted above when missing
-            record_best = int(record["best_floor"])
-            best_run_id = record["best_run_id"]
             if best_floor > record_best:
                 record_best = best_floor
                 best_run_id = run_id
             conn.execute(
                 "UPDATE tower_records SET best_floor = ?, best_run_id = ?, "
-                "total_wins = total_wins + ?, total_cp = total_cp + ?, updated_at = ? "
+                "total_wins = total_wins + ?, total_cp = total_cp + ?, "
+                "milestones = ?, updated_at = ? "
                 "WHERE user_id = ?",
                 (
                     record_best,
                     best_run_id,
                     1 if won else 0,
-                    reward if won else 0,
+                    total_reward_cp,
+                    json.dumps(stored_milestones, separators=(",", ":")),
                     timestamp,
                     user_id,
                 ),
@@ -341,7 +486,13 @@ def advance_run(
             conn.commit()
             run = _get_run_in_conn(conn, run_id)
             assert run is not None
-            return run
+            reward_info = {
+                "rewardCp": base_reward_cp,
+                "bonusCp": bonus_cp,
+                "totalRewardCp": total_reward_cp,
+                "milestonesUnlocked": newly_unlocked,
+            }
+            return run, reward_info
         finally:
             conn.close()
 
@@ -393,6 +544,7 @@ __all__ = [
     "get_active_run",
     "get_run",
     "advance_run",
+    "advance_run_with_rewards",
     "retire_run",
     "get_record",
 ]
