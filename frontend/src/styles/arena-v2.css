@@ -1223,7 +1223,15 @@
   }
 
   .arena-shell:not(.arena-shell--summary) .arena-command-box .command-card.command-move .command-copy strong {
-    white-space: nowrap;
+    flex-wrap: wrap;
+    row-gap: var(--space-0_5);
+    white-space: normal;
+    overflow: visible;
+    text-overflow: clip;
+  }
+
+  .arena-shell:not(.arena-shell--summary) .arena-command-box .command-card.command-move .command-copy .coach-best-tag {
+    margin-left: 0;
   }
 
   .arena-shell:not(.arena-shell--summary) .arena-command-box .command-card.command-move .command-copy small {
@@ -1309,5 +1317,4 @@
     padding: var(--space-4);
   }
 }
-
 
