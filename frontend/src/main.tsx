@@ -31,6 +31,9 @@ import "./styles/pages.css";
 // Battle chrome v2: toolbar + battlefield become one match card with
 // token-only surfaces, compact controls and a single-screen console.
 import "./styles/arena-v2.css";
+// Art polish layer (WP17): dotted page canvas, pastel icon chips and the
+// sticker lip on every primary CTA, loaded after all view stylesheets.
+import "./styles/art-polish.css";
 
 ReactDOM.createRoot(document.getElementById("root")!).render(
   <React.StrictMode>

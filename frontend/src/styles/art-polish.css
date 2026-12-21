@@ -1,0 +1,485 @@
+/* ============================================================
+   ART POLISH (WP17)
+   The finishing layer over the token system: a quiet dotted page
+   canvas, a pastel icon-chip rhythm and the pressed sticker lip on
+   every primary CTA. Only semantic tokens, colour-mix() and rem
+   values live here — no raw palette colours.
+   ============================================================ */
+
+:root {
+  --art-cta-lip: 0.3125rem;
+  --art-cta-lip-hover: 0.375rem;
+  --art-cta-lip-pressed: 0.1105rem;
+  --art-card-lift: -0.125rem;
+  --art-chip-tone: var(--color-primary);
+  --art-chip-size: 2.25rem;
+  --art-dot: color-mix(in srgb, var(--color-fg) 13%, transparent);
+  --art-dot-size: 1.25rem;
+}
+
+/* ------------------------------------------------------------
+   1. Page canvas — dots + a faint primary bloom behind every page
+   ------------------------------------------------------------ */
+
+.app-shell__content {
+  background-color: var(--color-bg);
+  background-image:
+    radial-gradient(
+      58rem 30rem at 12% -8%,
+      color-mix(in srgb, var(--color-primary) 10%, transparent),
+      transparent 68%
+    ),
+    radial-gradient(
+      44rem 24rem at 96% -2%,
+      color-mix(in srgb, var(--color-accent) 6%, transparent),
+      transparent 70%
+    ),
+    radial-gradient(circle, var(--art-dot) 0 0.055rem, transparent 0.07rem);
+  background-size: auto, auto, var(--art-dot-size) var(--art-dot-size);
+  background-position: center top, center top, left top;
+  scrollbar-color: var(--color-border-strong) transparent;
+}
+
+/* On phones the frame is the viewport; keep the dots present but quieter. */
+@media (max-width: 768px) {
+  :root {
+    --art-dot: color-mix(in srgb, var(--color-fg) 11%, transparent);
+  }
+}
+
+/* Day palettes carry more contrast per dot on pale paper — keep the grid
+   present without letting it compete with the copy. */
+:root[data-theme="light"],
+:root[data-theme="daybreak"],
+:root[data-theme="solar"] {
+  --art-dot: color-mix(in srgb, var(--color-fg) 9%, transparent);
+}
+
+/* ------------------------------------------------------------
+   2. One sticker lip for every solid primary CTA
+   Covers custom classes (home, daily, my teams, games hub) and the
+   Tailwind bg-primary buttons used by PvP, quiz and reference pages.
+   ------------------------------------------------------------ */
+
+:is(.app-shell .app-shell__body) :where(
+  button.primary,
+  .nav-btn-primary,
+  button.bg-primary,
+  a.bg-primary,
+  .mt-btn--primary,
+  .gh-card__cta.is-primary,
+  .daily-cta,
+  .home-cta
+):not(:disabled) {
+  background-color: var(--color-primary);
+  border-color: var(--color-primary-lip);
+  color: var(--color-on-primary);
+  box-shadow:
+    0 var(--art-cta-lip) 0 var(--color-primary-lip),
+    var(--elevation-1);
+  transition:
+    transform var(--duration-fast) var(--ease-out),
+    box-shadow var(--duration-fast) var(--ease-out),
+    background-color var(--duration-fast) var(--ease-out),
+    filter var(--duration-fast) var(--ease-out);
+}
+
+:is(.app-shell .app-shell__body) :where(
+  button.primary,
+  .nav-btn-primary,
+  button.bg-primary,
+  a.bg-primary,
+  .mt-btn--primary,
+  .gh-card__cta.is-primary,
+  .daily-cta,
+  .home-cta
+):not(:disabled):hover,
+.app-shell .app-shell__body .gh-card--side:hover .gh-card__cta.is-primary {
+  background-color: var(--color-primary-fill-hover);
+  filter: none;
+  transform: translateY(-1px);
+  box-shadow:
+    0 var(--art-cta-lip-hover) 0 var(--color-primary-lip),
+    var(--elevation-2);
+}
+
+:is(.app-shell .app-shell__body) :where(
+  button.primary,
+  .nav-btn-primary,
+  button.bg-primary,
+  a.bg-primary,
+  .mt-btn--primary,
+  .daily-cta,
+  .home-cta
+):not(:disabled):active,
+.app-shell .app-shell__body .gh-card--side:active .gh-card__cta.is-primary {
+  transform: translateY(0.1875rem);
+  box-shadow:
+    0 var(--art-cta-lip-pressed) 0 var(--color-primary-lip),
+    var(--elevation-1);
+}
+
+/* The lip is a raised shadow, so it must never swallow the keyboard ring:
+   restore a clear outline whenever a CTA owns :focus-visible. */
+:is(.app-shell .app-shell__body) :where(
+  button.primary,
+  .nav-btn-primary,
+  button.bg-primary,
+  a.bg-primary,
+  .mt-btn--primary,
+  .gh-card__cta.is-primary,
+  .daily-cta,
+  .home-cta
+):focus-visible {
+  outline: 0.125rem solid var(--color-primary);
+  outline-offset: 0.125rem;
+}
+
+/* Header, rail and sheet controls are not CTAs: keep their quiet edges. */
+.app-rail .nav-btn-primary,
+.app-header .nav-btn-primary {
+  box-shadow: none;
+}
+
+/* ------------------------------------------------------------
+   3. Pastel icon chips
+   Every icon tile shares one tint contract (--art-tone); repeated
+   cards rotate through the theme's primary / info / success / accent
+   tokens so a row reads like the reference's coloured chip rail.
+   ------------------------------------------------------------ */
+
+.app-shell .app-shell__body .app-shell__frame :where(
+  .wizard-choice-icon,
+  .home-route-card__icon,
+  .home-squad-bar__icon,
+  .home-streak__icon,
+  .journey-badge__icon,
+  .cp-link__icon,
+  .cp-panel__icon,
+  .mt-step-num,
+  .mt-empty-icon,
+  .acct-welcome-trait-num,
+  .pokedex-detail-empty-mark,
+  .pokedex-tracker-icon
+) {
+  --art-tone: var(--art-chip-tone);
+  color: color-mix(in srgb, var(--art-tone) 64%, var(--color-fg));
+  background-color: color-mix(in srgb, var(--art-tone) 14%, transparent);
+  background-image: linear-gradient(
+    145deg,
+    color-mix(in srgb, var(--art-tone) 22%, transparent),
+    transparent 72%
+  );
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--art-tone) 18%, transparent);
+  transition:
+    background-color var(--duration-fast) var(--ease-out),
+    color var(--duration-fast) var(--ease-out);
+}
+
+/* Home: route cards carry their own tone; the daily card keeps primary. */
+.home-route-card--quiz .home-route-card__icon {
+  --art-chip-tone: var(--color-info);
+}
+.home-route-card--tier .home-route-card__icon {
+  --art-chip-tone: var(--color-accent);
+}
+.home-squad-bar__icon {
+  --art-chip-tone: var(--color-success);
+}
+.home-streak__icon {
+  --art-chip-tone: var(--color-accent);
+}
+
+.home-route-card--link:hover .home-route-card__icon,
+.home-route-card--link:focus-visible .home-route-card__icon {
+  background-color: color-mix(in srgb, var(--art-chip-tone) 22%, transparent);
+}
+
+.journey-badge:nth-child(2n) .journey-badge__icon {
+  --art-chip-tone: var(--color-info);
+}
+.journey-badge:nth-child(3n) .journey-badge__icon {
+  --art-chip-tone: var(--color-success);
+}
+.journey-badge:nth-child(4n) .journey-badge__icon {
+  --art-chip-tone: var(--color-accent);
+}
+
+/* Team Builder: mode / difficulty choices rotate tones, steps join in. */
+.team-builder-page .wizard-choice-card:nth-child(4n + 1) .wizard-choice-icon {
+  --art-chip-tone: var(--color-primary);
+}
+.team-builder-page .wizard-choice-card:nth-child(4n + 2) .wizard-choice-icon {
+  --art-chip-tone: var(--color-info);
+}
+.team-builder-page .wizard-choice-card:nth-child(4n + 3) .wizard-choice-icon {
+  --art-chip-tone: var(--color-success);
+}
+.team-builder-page .wizard-choice-card:nth-child(4n) .wizard-choice-icon {
+  --art-chip-tone: var(--color-accent);
+}
+
+.team-builder-page .wizard-choice-card.active .wizard-choice-icon {
+  color: color-mix(in srgb, var(--art-chip-tone) 64%, var(--color-fg));
+  background-color: color-mix(in srgb, var(--art-chip-tone) 16%, transparent);
+  box-shadow:
+    inset 0 0 0 1px color-mix(in srgb, var(--art-chip-tone) 36%, transparent),
+    0 0 0 var(--space-1) color-mix(in srgb, var(--art-chip-tone) 8%, transparent);
+}
+
+.team-builder-page .wizard-stepper > .wizard-step-btn:nth-child(2) {
+  --art-chip-tone: var(--color-info);
+}
+.team-builder-page .wizard-stepper > .wizard-step-btn:nth-child(3) {
+  --art-chip-tone: var(--color-success);
+}
+.team-builder-page .wizard-stepper > .wizard-step-btn:nth-child(4) {
+  --art-chip-tone: var(--color-accent);
+}
+.team-builder-page .wizard-step-btn .wizard-step-num {
+  transition:
+    background-color var(--duration-fast) var(--ease-out),
+    color var(--duration-fast) var(--ease-out);
+}
+.team-builder-page .wizard-step-btn:not(.active):not(.done) .wizard-step-num {
+  background: color-mix(in srgb, var(--art-chip-tone, var(--color-primary)) 15%, transparent);
+  color: color-mix(
+    in srgb,
+    var(--art-chip-tone, var(--color-primary)) 64%,
+    var(--color-fg)
+  );
+}
+
+/* Champion status: links and panels pick up the same tone rhythm. */
+.champion-page .cp-link:nth-child(3n + 1) .cp-link__icon {
+  --art-chip-tone: var(--color-primary);
+}
+.champion-page .cp-link:nth-child(3n + 2) .cp-link__icon {
+  --art-chip-tone: var(--color-info);
+}
+.champion-page .cp-link:nth-child(3n) .cp-link__icon {
+  --art-chip-tone: var(--color-success);
+}
+.champion-page .cp-panel:nth-of-type(2) .cp-panel__icon {
+  --art-chip-tone: var(--color-accent);
+}
+
+/* My teams: feature mark gets a two-tone tile; numbered steps rotate. */
+.my-teams-page .mt-empty-icon {
+  --art-chip-tone: var(--color-primary);
+  background-color: color-mix(in srgb, var(--color-primary) 16%, transparent);
+  background-image:
+    radial-gradient(
+      90% 90% at 18% 12%,
+      color-mix(in srgb, var(--color-info) 26%, transparent),
+      transparent 62%
+    ),
+    linear-gradient(
+      145deg,
+      color-mix(in srgb, var(--color-primary) 20%, transparent),
+      transparent 74%
+    );
+  box-shadow:
+    inset 0 0 0 1px color-mix(in srgb, var(--color-primary) 24%, transparent),
+    0 var(--space-1) var(--space-3) color-mix(in srgb, var(--color-primary) 16%, transparent);
+}
+.my-teams-page .mt-steps > ol > li:nth-child(2) {
+  --art-chip-tone: var(--color-info);
+}
+.my-teams-page .mt-steps > ol > li:nth-child(3) {
+  --art-chip-tone: var(--color-success);
+}
+.my-teams-page .mt-steps .mt-step-num {
+  --art-tone: var(--art-chip-tone, var(--color-primary));
+  color: color-mix(in srgb, var(--art-tone) 64%, var(--color-fg));
+  background-color: color-mix(in srgb, var(--art-tone) 15%, transparent);
+  background-image: linear-gradient(
+    145deg,
+    color-mix(in srgb, var(--art-tone) 22%, transparent),
+    transparent 72%
+  );
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--art-tone) 18%, transparent);
+}
+
+/* Account: numbered traits become little pastel chips instead of bare figures. */
+.acct-hub-page .acct-welcome-trait {
+  align-items: center;
+}
+.acct-hub-page .acct-welcome-trait-num {
+  display: inline-grid;
+  place-items: center;
+  grid-row: 1 / span 2;
+  width: 1.9rem;
+  height: 1.9rem;
+  border-radius: var(--radius-md);
+  letter-spacing: 0;
+}
+.acct-hub-page .acct-welcome-trait:nth-child(2) .acct-welcome-trait-num {
+  --art-chip-tone: var(--color-info);
+}
+.acct-hub-page .acct-welcome-trait:nth-child(3) .acct-welcome-trait-num {
+  --art-chip-tone: var(--color-success);
+}
+
+/* Pokédex: empty-state mark gets a soft halo; tracker icon joins the tones. */
+.pokedex-page .pokedex-detail-empty-mark {
+  --art-chip-tone: var(--color-info);
+  box-shadow:
+    inset 0 0 0 1px color-mix(in srgb, var(--art-chip-tone) 24%, transparent),
+    0 0 0 var(--space-2) color-mix(in srgb, var(--art-chip-tone) 8%, transparent),
+    0 0 0 var(--space-4) color-mix(in srgb, var(--art-chip-tone) 4%, transparent);
+}
+.pokedex-page .pokedex-tracker-icon {
+  --art-chip-tone: var(--color-primary);
+}
+
+/* ------------------------------------------------------------
+   4. Card & row motion — lift off the canvas, land softly
+   ------------------------------------------------------------ */
+
+@media (hover: hover) and (pointer: fine) {
+  .app-shell__body :is(
+    .home-route-card--link,
+    .gh-card,
+    .gh-mini,
+    .mt-card
+  ) {
+    transition:
+      transform var(--duration-fast) var(--ease-out),
+      border-color var(--duration-fast) var(--ease-out),
+      background-color var(--duration-fast) var(--ease-out),
+      box-shadow var(--duration-fast) var(--ease-out);
+  }
+
+  .app-shell__body :is(
+    .home-route-card--link,
+    .gh-card,
+    .gh-mini,
+    .mt-card
+  ):hover {
+    transform: translateY(var(--art-card-lift));
+    border-color: var(--color-border-hover);
+    box-shadow:
+      var(--elevation-2),
+      0 var(--space-4) var(--space-8) color-mix(in srgb, var(--brand-black) 14%, transparent);
+  }
+
+  .app-shell__body :is(.home-route-card--link, .gh-card, .gh-mini, .mt-card):active {
+    transform: translateY(0);
+  }
+
+  .team-builder-page .wizard-choice-card:hover:not(:disabled) {
+    box-shadow: var(--elevation-2);
+  }
+
+  .champion-page .cp-link:hover {
+    box-shadow: var(--elevation-1);
+  }
+
+  .reference-page .ref-quiz-option:hover:not(:disabled) {
+    border-color: color-mix(in srgb, var(--color-primary) 52%, var(--color-border));
+    background-color: var(--color-surface-hover);
+  }
+
+  .pokedex-page .pokedex-empty {
+    transition:
+      border-color var(--duration-fast) var(--ease-out),
+      background-color var(--duration-fast) var(--ease-out);
+  }
+  .pokedex-page .pokedex-empty:hover {
+    border-color: color-mix(in srgb, var(--color-primary) 45%, var(--color-border-strong));
+    background-color: color-mix(in srgb, var(--color-surface) 80%, transparent);
+  }
+
+  .my-teams-page .mt-card:hover .mt-card__sprite {
+    transform: rotate(-2deg) scale(1.03);
+  }
+}
+
+/* My teams: add a faint dot bed to the signed-out panel so it matches the
+   games hub's textured art as it stretches wider at >= xl. */
+.my-teams-page .mt-signed-out {
+  background-image:
+    radial-gradient(
+      circle at 8% 0%,
+      color-mix(in srgb, var(--color-primary) 18%, transparent),
+      transparent 52%
+    ),
+    radial-gradient(
+      circle,
+      color-mix(in srgb, var(--color-fg) 9%, transparent) 0 0.055rem,
+      transparent 0.07rem
+    );
+  background-size: auto, 1.375rem 1.375rem;
+  box-shadow: var(--elevation-1);
+}
+
+.my-teams-page .mt-card__sprite {
+  transition: transform var(--duration-slow) var(--ease-glide);
+}
+
+/* Slightly richer hover for the games hub's compact cards without
+   touching the tower-specific art (owned by a later slice). */
+.games-page .gh-mini {
+  position: relative;
+}
+.games-page .gh-mini::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  border-radius: inherit;
+  background: radial-gradient(
+    75% 65% at 100% 0%,
+    color-mix(in srgb, var(--gh-tone, var(--color-primary)) 9%, transparent),
+    transparent 62%
+  );
+  opacity: 0;
+  transition: opacity var(--duration-slow) var(--ease-out);
+}
+.games-page .gh-mini:hover::after {
+  opacity: 1;
+}
+
+/* ------------------------------------------------------------
+   5. Details: scrollbars, selection and reduced motion
+   ------------------------------------------------------------ */
+.app-shell__content::-webkit-scrollbar {
+  width: 0.625rem;
+  height: 0.625rem;
+}
+.app-shell__content::-webkit-scrollbar-track {
+  background: transparent;
+}
+.app-shell__content::-webkit-scrollbar-thumb {
+  border: 0.1875rem solid transparent;
+  border-radius: var(--radius-full);
+  background-clip: content-box;
+  background-color: var(--color-border-strong);
+}
+.app-shell__content::-webkit-scrollbar-thumb:hover {
+  background-color: var(--color-muted);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :where(
+    button.primary,
+    .nav-btn-primary,
+    button.bg-primary,
+    a.bg-primary,
+    .mt-btn--primary,
+    .gh-card__cta.is-primary,
+    .daily-cta,
+    .home-cta
+  ),
+  .app-shell__body :is(.home-route-card--link, .gh-card, .gh-mini, .mt-card),
+  .my-teams-page .mt-card__sprite,
+  .games-page .gh-mini::after {
+    transition: none;
+  }
+}
+
+::selection {
+  background-color: color-mix(in srgb, var(--color-primary) 32%, transparent);
+  color: var(--color-fg);
+}
