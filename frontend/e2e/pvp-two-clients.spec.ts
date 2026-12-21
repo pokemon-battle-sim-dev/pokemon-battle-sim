@@ -68,25 +68,20 @@ async function openClient(browser: Browser, token: string): Promise<{ context: B
 /** From the landing page: build a 6-mon squad in Team Builder, then open the PvP lobby. */
 async function buildSquadAndOpenLobby(page: Page) {
   await page.getByRole("button", { name: "Team Builder", exact: true }).first().click();
-  await expect(page.getByRole("heading", { name: "Prepare Your Team" })).toBeVisible({ timeout: 20_000 });
+  const modeGroup = page.getByRole("group", { name: "Mode" });
+  await expect(modeGroup).toBeVisible({ timeout: 20_000 });
 
-  // Wizard step 3 "Your Team".
-  await page.getByRole("button", { name: /Your Team/ }).first().click();
-  const quickSquad = page.getByRole("button", { name: /Quick Starter Squad/i }).first();
-  await expect(quickSquad).toBeVisible({ timeout: 15_000 });
-  // Each roll adds a random batch (3 mons for an empty squad); roll until 6/6.
-  for (let i = 0; i < 4; i += 1) {
-    if (await page.getByText("My Team · 6/6").isVisible().catch(() => false)) break;
-    await quickSquad.click({ timeout: 5_000 }).catch(() => undefined);
-    await page.waitForTimeout(900);
+  // The single-screen editor keeps the 1025-species pool visible; quick-add six Pokémon.
+  const quickAdd = page.locator("button[aria-label^='Quick add ']").first();
+  await expect(quickAdd).toBeEnabled({ timeout: 15_000 });
+  for (let i = 0; i < 6; i += 1) {
+    await quickAdd.click();
+    await page.waitForTimeout(200);
   }
-  await expect(page.getByText("My Team · 6/6")).toBeVisible({ timeout: 10_000 });
+  await expect(page.getByText("Team is full (6 Pokémon)")).toBeVisible({ timeout: 10_000 });
 
-  // Back to step 1 "Battle Mode" and enter the PvP card.
-  await page.getByRole("button", { name: /Battle Mode/ }).first().click();
-  const pvpCard = page.getByRole("button").filter({ hasText: "Online · Invite" }).first();
-  await expect(pvpCard).toBeVisible({ timeout: 10_000 });
-  await pvpCard.click();
+  // Switch the editor to PvP; the header action opens the lobby.
+  await modeGroup.getByRole("button", { name: "PvP", exact: true }).click();
 
   // PvpPage: needs both the signed-in account and a squad before it offers the forms.
   await expect(page.getByRole("button", { name: "Create private lobby" }).first()).toBeVisible({
