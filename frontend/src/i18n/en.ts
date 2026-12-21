@@ -74,6 +74,7 @@ const en = {
     shortPokedex: "Pokédex",
     shortBattle: "Battle",
     shortDaily: "Daily",
+    shortGames: "Games",
   },
 
   reference: {
