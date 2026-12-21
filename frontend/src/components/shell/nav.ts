@@ -103,7 +103,7 @@ export const RAIL_ROUTES: Record<RailNavId, RailRouteEntry> = {
   tierlist: { page: "ref", path: "#/ref/tierlist" },
   quiz: { page: "ref", path: "#/ref/quiz" },
   battlesFriends: { page: "ref", path: "#/ref/battles-friends" },
-  library: { page: "ref", path: "#/ref/library" },
+  library: { page: "library", path: "#/ref/library" },
   types: { page: "types", path: "#/types" },
   gyms: { page: "gyms", path: "#/gyms" },
   battle: { page: "battle", path: "#/battle" },

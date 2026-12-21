@@ -10,6 +10,7 @@ import { PokedexPage } from "./pages/PokedexPage";
 import { TeamBuilderPage } from "./pages/TeamBuilderPage";
 import { TypeChartPage } from "./pages/TypeChartPage";
 import { DamageCalcPage } from "./pages/DamageCalcPage";
+import { LibraryPage } from "./pages/LibraryPage";
 import { AccountPage } from "./pages/AccountPage";
 import { PvpPage } from "./pages/PvpPage";
 import { PvpBattlePage } from "./pages/PvpBattlePage";
@@ -56,6 +57,7 @@ export type Page =
   | "team"
   | "pokedex"
   | "types"
+  | "library"
   | "battle"
   | "local"
   | "daily"
@@ -77,6 +79,7 @@ function isStaticRailPage(page: Page): boolean {
     page === "team" ||
     page === "pokedex" ||
     page === "types" ||
+    page === "library" ||
     page === "ref" ||
     page === "gyms" ||
     page === "tower" ||
@@ -112,6 +115,7 @@ function toHeaderPage(page: Page, refPageId?: RailNavId | null): HeaderPage {
   if (page === "pokedex") return "pokedex";
   if (page === "types") return "types";
   if (page === "gyms") return "gyms";
+  if (page === "library") return "library";
   if (page === "landing") return "landing";
   if (page === "journeys") return "journeys";
   if (page === "account" || page === "teams") return "account";
@@ -312,6 +316,7 @@ function AppInner() {
           page === "ref" ||
           page === "gyms" ||
           page === "journeys" ||
+          page === "library" ||
           page === "tower" ||
           page === "games" ||
           page === "teams" ||
@@ -585,6 +590,8 @@ function AppInner() {
     );
   } else if (page === "journeys") {
     content = <JourneysPage />;
+  } else if (page === "library") {
+    content = <LibraryPage catalog={catalog} />;
   } else if (page === "pokedex") {
     content = catalog ? (
       <PokedexPage catalog={catalog} onBack={() => setPage("team")} onBuild={buildFromPokedex} />
