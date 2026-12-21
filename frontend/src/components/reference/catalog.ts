@@ -14,7 +14,6 @@
 // translated through the `reference.*` keys in the i18n catalogs.
 
 export type ReferencePageId =
-  | "journeys"
   | "forum"
   | "meta"
   | "tools"
@@ -68,67 +67,6 @@ export interface ReferencePageSpec {
 
 /** Order follows the reference sidebar's PokéData → Games → Community flow. */
 export const REFERENCE_PAGES: ReferencePageSpec[] = [
-  {
-    id: "journeys",
-    kind: "readonly",
-    kicker: "Trainer path",
-    title: "Journeys",
-    lead:
-      "Six levels of small missions that walk a new trainer from their first saved team to a pair of official wins. Each level hands over a badge when its missions are done.",
-    statusNote:
-      "Read-only preview: journey progress lives in the reference build's account. This simulator shows the level cards as a sample — nothing here is tracked.",
-    sections: [
-      {
-        id: "levels",
-        title: "Sample journey levels",
-        note: "Progress figures below are sample data from the reference, not your own.",
-        cards: [
-          {
-            title: "Level 1 · First steps",
-            meta: "1 of 4 missions",
-            body: "Save a first team, open the Pokédex and give the builder a try.",
-            tags: ["Sample", "+40 XP"],
-          },
-          {
-            title: "Level 3 · Finding your team",
-            meta: "2 of 5 missions",
-            body: "Cover every gap in a team's defensive chart and export it.",
-            tags: ["Sample"],
-          },
-          {
-            title: "Level 5 · The Champion's road",
-            meta: "0 of 5 missions",
-            body: "Beat the daily Champion and take a team into a friend battle.",
-            tags: ["Sample"],
-          },
-          {
-            title: "Level 6 · The two Champions",
-            meta: "0 of 5 missions",
-            body: "The final rung: a full run of missions against the day's best.",
-            tags: ["Sample"],
-          },
-        ],
-      },
-      {
-        id: "rewards",
-        title: "What a level gives back",
-        cards: [
-          {
-            title: "A journey badge",
-            body: "Each finished level awards one badge for the trainer's badge case.",
-          },
-          {
-            title: "Trainer XP",
-            body: "Missions feed the trainer level, which is earned and never spent.",
-          },
-        ],
-      },
-    ],
-    actions: [
-      { label: "Build a team", to: "#/team", primary: true },
-      { label: "Open the Pokédex", to: "#/pokedex" },
-    ],
-  },
   {
     id: "forum",
     kind: "deferred",

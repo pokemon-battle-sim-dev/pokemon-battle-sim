@@ -41,14 +41,11 @@ describe("ReferencePage", () => {
   });
 
   it("renders sample cards and jump actions for the read-only previews", () => {
-    const journeys = render("journeys");
-    expect(journeys).toContain("Level 1 · First steps");
-    expect(journeys).toContain('data-testid="reference-actions"');
-    expect(journeys).toContain('href="#/team"');
-
     const meta = render("meta");
     expect(meta).toContain("Sneasler");
     expect(meta).toContain("41.4% usage");
+    expect(meta).toContain('data-testid="reference-actions"');
+    expect(meta).toContain('href="#/types"');
 
     const library = render("library");
     expect(library).toContain("Thunderbolt");

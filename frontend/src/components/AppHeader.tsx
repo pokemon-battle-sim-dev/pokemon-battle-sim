@@ -5,6 +5,7 @@ import { AccountDropdown, type AccountHubTab } from "./account/AccountDropdown";
 
 export type HeaderPage =
   | "landing"
+  | "journeys"
   | "team"
   | "pokedex"
   | "types"
@@ -19,6 +20,7 @@ export type HeaderPage =
 
 export const HEADER_PAGE_KEYS: Record<HeaderPage, string> = {
   landing: "nav.home",
+  journeys: "nav.journeys",
   team: "nav.team",
   pokedex: "nav.pokedex",
   types: "nav.types",

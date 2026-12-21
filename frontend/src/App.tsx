@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { BattlePage } from "./pages/BattlePage";
 import { LandingPage } from "./pages/LandingPage";
+import { JourneysPage } from "./pages/JourneysPage";
 import { LocalBattlePage } from "./pages/LocalBattlePage";
 import { DailyChallengePage } from "./pages/DailyChallengePage";
 import { TowerPage } from "./pages/TowerPage";
@@ -50,6 +51,7 @@ import { ToastStack } from "./components/ToastStack";
 
 export type Page =
   | "landing"
+  | "journeys"
   | "team"
   | "pokedex"
   | "types"
@@ -70,6 +72,7 @@ export type Page =
 function isStaticRailPage(page: Page): boolean {
   return (
     page === "landing" ||
+    page === "journeys" ||
     page === "team" ||
     page === "pokedex" ||
     page === "types" ||
@@ -109,6 +112,7 @@ function toHeaderPage(page: Page, refPageId?: RailNavId | null): HeaderPage {
   if (page === "types") return "types";
   if (page === "gyms") return "gyms";
   if (page === "landing") return "landing";
+  if (page === "journeys") return "journeys";
   if (page === "account" || page === "teams") return "account";
   if (page === "guides") return "guides";
   if (page === "ref") return refPageId === "tierlist" ? "tierlist" : "landing";
@@ -306,6 +310,7 @@ function AppInner() {
         } else if (
           page === "ref" ||
           page === "gyms" ||
+          page === "journeys" ||
           page === "tower" ||
           page === "games" ||
           page === "teams" ||
@@ -577,6 +582,8 @@ function AppInner() {
     content = (
       <TypeChartPage />
     );
+  } else if (page === "journeys") {
+    content = <JourneysPage />;
   } else if (page === "pokedex") {
     content = catalog ? (
       <PokedexPage catalog={catalog} onBack={() => setPage("team")} onBuild={buildFromPokedex} />

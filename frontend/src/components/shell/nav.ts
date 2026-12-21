@@ -88,7 +88,7 @@ export interface ResolvedRailRoute extends RailRouteEntry {
 /** Every rail destination maps to a page and a hash path. */
 export const RAIL_ROUTES: Record<RailNavId, RailRouteEntry> = {
   landing: { page: "landing", path: "#/" },
-  journeys: { page: "ref", path: "#/ref/journeys" },
+  journeys: { page: "journeys", path: "#/journeys" },
   team: { page: "team", path: "#/team" },
   pokedex: { page: "pokedex", path: "#/pokedex" },
   forum: { page: "ref", path: "#/ref/forum" },
