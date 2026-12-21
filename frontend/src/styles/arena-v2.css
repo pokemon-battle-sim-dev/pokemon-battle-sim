@@ -1,5 +1,5 @@
 /* ============================================================================
-   Battle chrome v2 鈥?one match card, token-only surfaces.
+   Battle chrome v2 — one match card, token-only surfaces.
    Loaded after pages.css so the active battle owns the shell height and the
    toolbar lives inside the battlefield card instead of on a separate island.
    Tower and post-battle summary layouts are intentionally untouched.
@@ -343,7 +343,7 @@
 }
 
 /* ----------------------------------------------------------------------------
-   Battlefield stage 鈥?lives inside the match card, no second border
+   Battlefield stage — lives inside the match card, no second border
    ---------------------------------------------------------------------------- */
 .arena-shell .arena-main > .battlefield-stage {
   flex: 1 1 auto;
@@ -1227,10 +1227,12 @@
   }
 
   .arena-shell:not(.arena-shell--summary) .arena-command-box .command-card.command-move .command-copy small {
-    white-space: nowrap;
-    text-overflow: ellipsis;
-    -webkit-line-clamp: 1;
+    white-space: normal;
+    overflow: visible;
+    text-overflow: clip;
+    -webkit-line-clamp: unset;
     display: block;
+    overflow-wrap: break-word;
   }
 
   .arena-shell:not(.arena-shell--summary) .arena-command-box .command-arrow {
@@ -1307,6 +1309,5 @@
     padding: var(--space-4);
   }
 }
-
 
 

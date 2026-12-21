@@ -1,15 +1,15 @@
-﻿// Unified Battle Arena Shell shared identically by Online (`BattlePage`) and
+// Unified Battle Arena Shell shared identically by Online (`BattlePage`) and
 // Local (`LocalBattlePage`) modes.
 //
 // Guarantees:
 //   - Single-screen zero-scroll viewport (`100dvh`) during active battle on BOTH
 //     Desktop (>= 960px) and Mobile (< 960px).
 //   - Dedicated 2x2 CSS Grid battlefield (`opp-hud | opp-mon` / `ply-mon | ply-hud`)
-//     so HUD cards and Pok茅mon sprites can mathematically never overlap.
+//     so HUD cards and Pokémon sprites can mathematically never overlap.
 //   - Full Battle Log opens in an in-page drawer (`Log (N)`) instead of pushing
 //     content below the fold.
 //   - Only the post-battle Summary screen (`.arena-shell--summary`) scrolls,
-//     showing complete per-Pok茅mon damage/hit/KO stats and all battle records.
+//     showing complete per-Pokémon damage/hit/KO stats and all battle records.
 
 import { useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 import { useTranslation } from "react-i18next";
@@ -316,7 +316,7 @@ export function BattleArenaShell({
                 className={`coach-call-pill${bestAction.kind === "switch" ? " switch" : ""}`}
               >
                 {bestAction.kind === "switch"
-                  ? `Best: Switch 鈫?${titleCase(bestAction.label)} (${Math.round(bestAction.winRate * 100)}%)`
+                  ? `Best: Switch → ${titleCase(bestAction.label)} (${Math.round(bestAction.winRate * 100)}%)`
                   : `Best: ${titleCase(bestAction.label)} (${Math.round(bestAction.winRate * 100)}%)`}
               </span>
             )}
