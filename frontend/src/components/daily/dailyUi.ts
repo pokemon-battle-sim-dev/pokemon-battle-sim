@@ -6,7 +6,8 @@ import {
   type DailyBossTier,
   type DailyTierId,
 } from "../../utils/dailyChallengeConstants";
-import type { DailyCopy } from "../../utils/dailyCopy";
+import { formatCopy, type DailyCopy } from "../../utils/dailyCopy";
+import type { DailyRankingEntry, DailyRankingTab } from "./dailyRailModel";
 
 export function isZh(lang: string | undefined): boolean {
   return Boolean(lang && lang.toLowerCase().startsWith("zh"));
@@ -20,6 +21,40 @@ export function formatDateLabel(dayKey: string, lang: string | undefined): strin
     day: "numeric",
     weekday: "short",
   });
+}
+
+/** Localized countable label for ranking attempts ("1 attempt" / "2 attempts"). */
+export function dailyAttemptLabel(attempts: number, copy: DailyCopy): string {
+  return formatCopy(attempts === 1 ? copy.ranking.attemptOne : copy.ranking.attemptMany, { attempts });
+}
+
+/** Localized countable label for lifetime wins ("1 win" / "3 wins"). */
+export function dailyWinLabel(wins: number, copy: DailyCopy): string {
+  return formatCopy(wins === 1 ? copy.ranking.winOne : copy.ranking.winMany, { wins });
+}
+
+/** Week rows carry the date once, in the row name; other tabs show the trainer name only. */
+export function getDailyRowName(
+  tab: DailyRankingTab,
+  entry: DailyRankingEntry,
+  displayName: string,
+  lang: string | undefined,
+): string {
+  return tab === "week" && entry.dayKey ? `${displayName} · ${formatDateLabel(entry.dayKey, lang)}` : displayName;
+}
+
+/** Attempts / turns line for a ranking row. The Week date lives in the row name, never both. */
+export function getDailyRowMeta(entry: DailyRankingEntry, copy: DailyCopy): string {
+  const attempts = dailyAttemptLabel(entry.attempts, copy);
+  if (entry.kind === "lifetime") {
+    return formatCopy(copy.ranking.metaLifetime, {
+      wins: dailyWinLabel(entry.wins ?? 0, copy),
+      attempts,
+    });
+  }
+  return entry.won
+    ? formatCopy(copy.ranking.metaWonDay, { turns: entry.turns ?? "—", attempts })
+    : formatCopy(copy.ranking.metaTriedDay, { attempts });
 }
 
 export function dayUnit(count: number, lang: string | undefined): string {
