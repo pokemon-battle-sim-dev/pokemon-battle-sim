@@ -102,7 +102,7 @@ const en = {
     games: {
     tower: {
       desc: "Lock one squad into a ten-floor climb. Every win banks CP, every loss ends the run — server-verified from start to finish.",
-      meta: "10 floors · 5 bands · +20 CP per win",
+      meta: "10 floors · 5 bands · band-scaled CP rewards",
       cta: "Enter the tower",
       },
       champion: {
@@ -1072,20 +1072,20 @@ const en = {
     chips: {
       floors: "{{count}} floors",
       bands: "{{count}} difficulty bands",
-      reward: "+{{cp}} CP per floor",
+      reward: "Band-scaled CP rewards",
       locked: "One squad, locked for the run",
     },
     entry: {
       eyebrow: "Battle Tower",
       title: "Climb the Battle Tower",
-      body: "Ten floors of server-verified battles. Lock a squad, bank +{{cp}} CP for every win, and see how high you can climb.",
+      body: "Ten floors of server-verified battles. Lock a squad, bank CP for every win, and see how high you can climb.",
       cta: "Enter the tower",
       meta: "10 floors · persistent run",
       visualTop: "Floor 01 → 10",
       visualBottom: "Floor 1",
       visualTopNode: "Floor 10 · Tower top",
-      cpWin: "+{{cp}} CP / win",
-      cpBadge: "+{{cp}} CP",
+      cpWin: "Band-scaled rewards",
+      cpBadge: "CP rewards",
     },
     auth: {
       kicker: "Battle Tower",

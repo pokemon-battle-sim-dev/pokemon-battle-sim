@@ -103,7 +103,7 @@ const zh: Translation = {
     games: {
     tower: {
       desc: "锁定一支队伍挑战十层对战塔，每胜一层赢得 CP，落败即结束本次爬塔——全程由服务端验证。",
-      meta: "10 层 · 5 个难度段 · 每胜 +20 CP",
+      meta: "10 层 · 5 个难度段 · 按难度段发放 CP",
       cta: "进入对战塔",
       },
       champion: {
@@ -1047,20 +1047,20 @@ const zh: Translation = {
     chips: {
       floors: "共 {{count}} 层",
       bands: "{{count}} 个难度段",
-      reward: "每层 +{{cp}} CP",
+      reward: "按难度段发放 CP 奖励",
       locked: "一支队伍 · 全程锁定",
     },
     entry: {
       eyebrow: "对战塔",
       title: "挑战对战塔",
-      body: "十层由服务端验证的对战。锁定一支队伍，每胜一层赢得 +{{cp}} CP，看看你能爬到多高。",
+      body: "十层由服务端验证的对战。锁定一支队伍，每胜一层都能赢得 CP，看看你能爬到多高。",
       cta: "进入对战塔",
       meta: "10 层 · 进度持久保存",
       visualTop: "第 01 → 10 层",
       visualBottom: "第 1 层",
       visualTopNode: "第 10 层 · 塔顶",
-      cpWin: "每胜 +{{cp}} CP",
-      cpBadge: "+{{cp}} CP",
+      cpWin: "奖励随难度段提升",
+      cpBadge: "CP 奖励",
     },
     auth: {
       kicker: "对战塔",

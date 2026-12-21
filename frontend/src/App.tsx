@@ -86,7 +86,7 @@ function toHeaderPage(page: Page): HeaderPage {
   if (page === "battle" || page === "local") return "battle";
   if (page === "daily") return "daily";
   if (page === "champion") return "daily";
-  if (page === "tower") return "battle";
+  if (page === "tower") return "tower";
   if (page === "pokedex") return "pokedex";
   if (page === "types") return "types";
   if (page === "landing") return "landing";

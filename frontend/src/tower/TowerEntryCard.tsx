@@ -40,7 +40,7 @@ export function TowerEntryCard({ onOpen }: { onOpen: () => void }) {
             {t("tower.entry.title")}
           </h2>
           <p className="mb-5 mt-2 max-w-xl text-sm leading-relaxed text-fg-secondary">
-            {t("tower.entry.body", { cp: 20 })}
+            {t("tower.entry.body")}
           </p>
 
           <div className="flex flex-wrap items-center gap-3">
@@ -54,7 +54,7 @@ export function TowerEntryCard({ onOpen }: { onOpen: () => void }) {
             </button>
             <span className="inline-flex items-center gap-1.5 text-xs font-medium text-accent">
               <SparklesIcon size={13} aria-hidden="true" />
-              {t("tower.entry.cpWin", { cp: 20 })}
+              {t("tower.entry.cpWin")}
             </span>
           </div>
         </div>
@@ -68,7 +68,7 @@ export function TowerEntryCard({ onOpen }: { onOpen: () => void }) {
               {t("tower.entry.visualTop")}
             </span>
             <span className="tower-entry__cp rounded-full bg-primary/15 px-2.5 py-1 font-heading text-xs font-semibold text-primary">
-              {t("tower.entry.cpBadge", { cp: 20 })}
+              {t("tower.entry.cpBadge")}
             </span>
           </div>
           <div className="tower-entry__bars mt-4 flex h-24 items-end gap-1.5 sm:gap-2">

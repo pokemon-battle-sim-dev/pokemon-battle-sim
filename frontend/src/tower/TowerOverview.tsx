@@ -64,7 +64,7 @@ export function TowerOverview({
     {
       key: "reward",
       icon: <SparklesIcon size={14} aria-hidden="true" />,
-      text: t("tower.chips.reward", { cp: config.rewardCpPerFloor }),
+      text: t("tower.chips.reward"),
     },
     {
       key: "locked",
