@@ -54,7 +54,7 @@ describe("GamesHubPage", () => {
       "#/daily-challenge",
       "#/pvp",
       "#/local-battle",
-      "#/ref/quiz",
+      "#/quiz",
       "#/ref/tierlist",
       "#/ref/pokepuzzle",
       "#/ref/battles-friends",
@@ -80,7 +80,7 @@ describe("GamesHubPage", () => {
     expect(cardMarkup(onlineHtml, "tower")).toContain("gamesHub.status.open");
     expect(cardMarkup(onlineHtml, "daily")).toContain("gamesHub.status.open");
     expect(cardMarkup(onlineHtml, "local")).toContain("gamesHub.status.open");
-    expect(cardMarkup(onlineHtml, "quiz")).toContain("gamesHub.status.prototype");
+    expect(cardMarkup(onlineHtml, "quiz")).toContain("gamesHub.status.open");
     expect(cardMarkup(onlineHtml, "tierlist")).toContain("gamesHub.status.preview");
   });
 

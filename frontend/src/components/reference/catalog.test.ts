@@ -7,7 +7,6 @@ import {
   isReferencePageId,
   type ReferencePageKind,
 } from "./catalog";
-import { QUIZ_QUESTIONS } from "./quizData";
 
 /** Hash routes this simulator actually serves. */
 const KNOWN_ROUTES = new Set([
@@ -22,6 +21,7 @@ const KNOWN_ROUTES = new Set([
   "#/teams",
   "#/champion",
   "#/tower",
+  "#/quiz",
   "#/",
 ]);
 
@@ -31,7 +31,6 @@ const EXPECTED_IDS = [
   "tools",
   "pokepuzzle",
   "tierlist",
-  "quiz",
   "battlesFriends",
   "library",
 ];
@@ -67,7 +66,6 @@ describe("reference catalog", () => {
 
   it("has unique card titles inside each section and at least one sample card", () => {
     for (const page of REFERENCE_PAGES) {
-      if (page.id === "quiz") continue;
       expect(page.sections.length + (page.board ? 1 : 0)).toBeGreaterThan(0);
       for (const section of page.sections) {
         expect(section.title.trim().length).toBeGreaterThan(0);
@@ -89,7 +87,7 @@ describe("reference catalog", () => {
       expect(page.statusNote.toLowerCase()).toContain("not connected");
     }
     const prototypes = REFERENCE_PAGES.filter((page) => page.kind === "prototype");
-    expect(prototypes.map((page) => page.id)).toEqual(["quiz"]);
+    expect(prototypes.map((page) => page.id)).toEqual([]);
   });
 
   it("labels every sample tier-list row and keeps tiers unique", () => {
@@ -107,24 +105,9 @@ describe("reference catalog", () => {
       expect(isReferencePageId(id)).toBe(true);
       expect(getReferencePage(id)?.id).toBe(id);
     }
-    for (const bad of [null, undefined, "", "home", "battles_friends", "tower", "REF"]) {
+    for (const bad of [null, undefined, "", "home", "battles_friends", "tower", "quiz", "REF"]) {
       expect(isReferencePageId(bad)).toBe(false);
       expect(getReferencePage(bad)).toBeNull();
-    }
-  });
-});
-
-describe("quiz sample data", () => {
-  it("has five well-formed questions with the answer among the options", () => {
-    expect(QUIZ_QUESTIONS).toHaveLength(5);
-    const ids = QUIZ_QUESTIONS.map((question) => question.id);
-    expect(new Set(ids).size).toBe(ids.length);
-    for (const question of QUIZ_QUESTIONS) {
-      expect(question.entry.trim().length).toBeGreaterThan(20);
-      expect(question.types.length).toBeGreaterThan(0);
-      expect(question.options).toContain(question.answer);
-      expect(new Set(question.options).size).toBe(question.options.length);
-      expect(question.options.length).toBeGreaterThanOrEqual(3);
     }
   });
 });

@@ -100,10 +100,10 @@ export function getGamesHubCards(online: boolean): GamesHubCard[] {
       descriptionKey: "gamesHub.games.quiz.desc",
       metaKey: "gamesHub.games.quiz.meta",
       ctaKey: "gamesHub.games.quiz.cta",
-      href: "#/ref/quiz",
+      href: "#/quiz",
       icon: ZapIcon,
       tone: "var(--color-primary)",
-      status: "prototype",
+      status: "open",
       featured: false,
     },
     {

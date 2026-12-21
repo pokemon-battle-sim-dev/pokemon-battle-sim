@@ -260,12 +260,12 @@ export function HomeDashboard({
               </span>
             </article>
 
-            <a className="home-route-card home-route-card--link home-route-card--quiz" href="#/ref/quiz">
+            <a className="home-route-card home-route-card--link home-route-card--quiz" href="#/quiz">
               <div className="home-route-card__top">
                 <span className="home-route-card__icon" aria-hidden="true">
                   <BookIcon size={18} />
                 </span>
-                <span className="home-status">{t("landing.home.statusPreview")}</span>
+                <span className="home-status home-status--live">{t("landing.home.statusOpen")}</span>
               </div>
               <h3 className="home-route-card__title">{t("landing.home.routeQuizTitle")}</h3>
               <p className="home-route-card__desc">{t("landing.home.routeQuizDesc")}</p>

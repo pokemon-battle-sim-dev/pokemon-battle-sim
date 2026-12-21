@@ -75,7 +75,7 @@ describe("HomeDashboard structure", () => {
     expect(html).toContain('id="home-champion-title"');
     expect(html).toContain("landing.home.routeTitle");
     expect(html.match(/class="home-route-card /g)).toHaveLength(3);
-    expect(html).toContain('href="#/ref/quiz"');
+    expect(html).toContain('href="#/quiz"');
     expect(html).toContain('href="#/ref/tierlist"');
     expect(html).toContain('href="#/games"');
     expect(html.match(/class="home-cta"/g)).toHaveLength(1);

@@ -81,8 +81,7 @@ describe("shell navigation manifest", () => {
     expect(RAIL_ROUTES.tower).toEqual({ page: "tower", path: "#/tower" });
     expect(RAIL_ROUTES.myTeams).toEqual({ page: "teams", path: "#/teams" });
     expect(RAIL_ROUTES.guides).toEqual({ page: "guides", path: "#/guides" });
-    expect(RAIL_ROUTES.quiz.page).toBe("ref");
-    expect(RAIL_ROUTES.quiz.path).toBe("#/ref/quiz");
+    expect(RAIL_ROUTES.quiz).toEqual({ page: "quiz", path: "#/quiz" });
     expect(RAIL_ROUTES.account.page).toBe("account");
   });
 
@@ -90,7 +89,8 @@ describe("shell navigation manifest", () => {
     expect(findRailRouteByHash("")).toMatchObject({ id: "landing", page: "landing" });
     expect(findRailRouteByHash("#")).toMatchObject({ id: "landing", page: "landing" });
     expect(findRailRouteByHash("#/")).toMatchObject({ id: "landing", page: "landing" });
-    expect(findRailRouteByHash("#/ref/quiz")).toMatchObject({ id: "quiz", page: "ref" });
+    expect(findRailRouteByHash("#/quiz")).toMatchObject({ id: "quiz", page: "quiz" });
+    expect(findRailRouteByHash("#/ref/quiz")).toMatchObject({ id: "quiz", page: "quiz" });
     expect(findRailRouteByHash("#/types")).toMatchObject({ id: "types", page: "types" });
     expect(findRailRouteByHash("#/battle/abc")).toBeNull();
     expect(findRailRouteByHash("#/ref/unknown")).toBeNull();

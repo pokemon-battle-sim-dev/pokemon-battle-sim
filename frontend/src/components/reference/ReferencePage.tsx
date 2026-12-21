@@ -6,7 +6,6 @@ import {
   type ReferencePageKind,
   type ReferencePageSpec,
 } from "./catalog";
-import { QuizPrototype } from "./QuizPrototype";
 
 const KIND_TONE: Record<ReferencePageKind, string> = {
   readonly: "border-primary/30 bg-primary-soft text-primary",
@@ -101,8 +100,6 @@ function ReferencePageView({ spec }: { spec: ReferencePageSpec }) {
           <span>{spec.statusNote}</span>
         </p>
       </header>
-
-      {spec.id === "quiz" ? <QuizPrototype /> : null}
 
       {spec.sections.map((section) => (
         <section

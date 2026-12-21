@@ -2,7 +2,6 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import { REFERENCE_PAGES, REFERENCE_PAGE_IDS } from "./catalog";
-import { QUIZ_QUESTIONS } from "./quizData";
 import { ReferencePage } from "./ReferencePage";
 
 vi.mock("react-i18next", async (importOriginal) => {
@@ -77,24 +76,8 @@ describe("ReferencePage", () => {
     }
   });
 
-  it("renders the quiz prototype as an interactive first question with no result yet", () => {
-    const quiz = render("quiz");
-    expect(quiz).toContain('data-testid="ref-quiz"');
-    // React escapes the quotes in interpolated text nodes.
-    expect(quiz).toContain("current&quot;:1");
-    expect(quiz).toContain("total&quot;:5");
-    expect(quiz).toContain("reference.quiz.pick");
-    const first = QUIZ_QUESTIONS[0];
-    expect(quiz).toContain(first.entry);
-    for (const option of first.options) {
-      expect(quiz).toContain(`data-testid="ref-quiz-option-${option}"`);
-    }
-    expect(quiz).not.toContain('data-testid="ref-quiz-result"');
-    expect(quiz).not.toContain('data-testid="ref-quiz-next"');
-  });
-
   it("answers unknown reference ids with an honest not-found sheet", () => {
-    for (const bad of [null, undefined, "", "nope", "tower"]) {
+    for (const bad of [null, undefined, "", "nope", "tower", "quiz"]) {
       const html = render(bad);
       expect(html).toContain('data-testid="reference-not-found"');
       expect(html).toContain("reference.notFoundTitle");
