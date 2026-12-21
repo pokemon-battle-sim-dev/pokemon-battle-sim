@@ -1,14 +1,17 @@
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { api } from "../api/client";
 import type { PvpSeat } from "../api/pvpAdapter";
 import { AlertIcon, ArrowLeftIcon, RefreshIcon, ShieldIcon } from "../components/Icons";
 import { BattleArenaShell } from "../components/battle/BattleArenaShell";
+import { LeaveBattleDialog } from "../components/battle/LeaveBattleDialog";
 import { PvpConnectionChip } from "../components/pvp/PvpConnectionChip";
 import { useBattleAnimations } from "../hooks/useBattleAnimations";
 import { usePvpBattle, type PvpErrorCode } from "../hooks/usePvpBattle";
 import { useAccount } from "../store/account";
 import { mergeActive } from "../utils/presentation";
-import { loadPvpSession } from "../utils/pvpSession";
+import { settlePvpForfeit } from "../utils/pvpForfeit";
+import { clearPvpSession, loadPvpSession } from "../utils/pvpSession";
 import "../styles/pvp.css";
 
 export interface PvpBattlePageProps {
@@ -183,6 +186,66 @@ function PvpBattleStage({
   const arenaRef = useRef<HTMLElement>(null);
 
   const wrongBattleType = Boolean(state && state.battle_type !== "pvp");
+  const finished = Boolean(
+    state && !playing && (state.status === "finished" || state.winner != null)
+  );
+
+  const [exitOpen, setExitOpen] = useState(false);
+  const [forfeiting, setForfeiting] = useState(false);
+  const [exitError, setExitError] = useState<string | null>(null);
+
+  const leaveNow = () => {
+    clearPvpSession();
+    onExit();
+  };
+
+  const requestExit = () => {
+    // A finished/blocked/invalid battle has nothing left to concede.
+    if (finished || connection === "blocked" || wrongBattleType) {
+      leaveNow();
+      return;
+    }
+    setExitError(null);
+    setExitOpen(true);
+  };
+
+  const stayInBattle = () => {
+    if (forfeiting) return;
+    setExitOpen(false);
+    setExitError(null);
+  };
+
+  const confirmForfeit = async () => {
+    if (forfeiting) return;
+    setForfeiting(true);
+    setExitError(null);
+    const left = await settlePvpForfeit({
+      forfeit: () => api.forfeitPvpBattle(battleId),
+      clearSession: clearPvpSession,
+      onLeft: () => {
+        setExitOpen(false);
+        onExit();
+      },
+      onError: (key) => setExitError(t(`pvp.errors.${key}`)),
+    });
+    if (!left) setForfeiting(false);
+  };
+
+  const forfeitDialog = (
+    <LeaveBattleDialog
+      open={exitOpen}
+      onStay={stayInBattle}
+      onLeave={() => void confirmForfeit()}
+      title={t("pvp.forfeitTitle")}
+      body={t("pvp.forfeitBody")}
+      stayLabel={t("pvp.forfeitStay")}
+      leaveLabel={t("pvp.forfeitConfirm")}
+      pending={forfeiting}
+      pendingLabel={t("pvp.forfeiting")}
+      error={exitError}
+    />
+  );
+
   const playerMember =
     presentation && state
       ? mergeActive(state.player_active, state.player_team, presentation.player)
@@ -235,7 +298,7 @@ function PvpBattleStage({
             ? (error ?? t("pvp.errors.battleUnavailable"))
             : t("pvp.errors.battleUnavailable")
         }
-        onExit={onExit}
+        onExit={leaveNow}
         onRetry={connection === "blocked" && errorCode !== "battleUnavailable" ? resume : undefined}
       />
     );
@@ -243,18 +306,19 @@ function PvpBattleStage({
 
   if (!state) {
     return (
-      <MessageCard
-        loading
-        title={t("pvp.loadingBattle")}
-        body={t("pvp.loadingHint")}
-        error={error}
-        onExit={onExit}
-        onRetry={resume}
-      />
+      <>
+        <MessageCard
+          loading
+          title={t("pvp.loadingBattle")}
+          body={t("pvp.loadingHint")}
+          error={error}
+          onExit={requestExit}
+          onRetry={resume}
+        />
+        {forfeitDialog}
+      </>
     );
   }
-
-  const finished = !playing && (state.status === "finished" || state.winner != null);
 
   if (finished && !state.winner) {
     return (
@@ -273,7 +337,7 @@ function PvpBattleStage({
             </p>
             <button
               type="button"
-              onClick={onExit}
+              onClick={leaveNow}
               className="mt-6 inline-flex items-center justify-center gap-2 rounded-xl border border-transparent bg-primary px-5 py-3 text-sm font-semibold text-on-primary shadow-md transition-all hover:brightness-110 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
             >
               <ArrowLeftIcon size={16} />
@@ -310,40 +374,43 @@ function PvpBattleStage({
     ) : null;
 
   return (
-    <BattleArenaShell
-      id="battle"
-      isLocal={false}
-      mode={mode}
-      onModeChange={setMode}
-      onExit={onExit}
-      state={state}
-      playerMember={playerMember ?? state.player_active}
-      opponentMember={opponentMember ?? state.opponent_active}
-      events={events}
-      recent={recent}
-      playing={playing}
-      busy={busy || locked}
-      finished={finished}
-      needsSwitch={needsSwitch}
-      error={error}
-      typeChart={typeChart}
-      aiBadge={t("pvp.badge")}
-      opponentTag={t("pvp.badge")}
-      toolbarExtras={
-        <>
-          <PvpConnectionChip connection={connection} />
-          {reconnectButton}
-        </>
-      }
-      activeEvent={activeEvent}
-      enemySpriteRef={enemySpriteRef}
-      playerSpriteRef={playerSpriteRef}
-      arenaRef={arenaRef}
-      onMove={(index) => void doMove(index)}
-      onSwitch={(index) => void doSwitch(index)}
-      returnLabel={t("pvp.finishReturn")}
-      showRewards={false}
-    />
+    <>
+      <BattleArenaShell
+        id="battle"
+        isLocal={false}
+        mode={mode}
+        onModeChange={setMode}
+        onExit={requestExit}
+        state={state}
+        playerMember={playerMember ?? state.player_active}
+        opponentMember={opponentMember ?? state.opponent_active}
+        events={events}
+        recent={recent}
+        playing={playing}
+        busy={busy || locked}
+        finished={finished}
+        needsSwitch={needsSwitch}
+        error={error}
+        typeChart={typeChart}
+        aiBadge={t("pvp.badge")}
+        opponentTag={t("pvp.badge")}
+        toolbarExtras={
+          <>
+            <PvpConnectionChip connection={connection} />
+            {reconnectButton}
+          </>
+        }
+        activeEvent={activeEvent}
+        enemySpriteRef={enemySpriteRef}
+        playerSpriteRef={playerSpriteRef}
+        arenaRef={arenaRef}
+        onMove={(index) => void doMove(index)}
+        onSwitch={(index) => void doSwitch(index)}
+        returnLabel={t("pvp.finishReturn")}
+        showRewards={false}
+      />
+      {forfeitDialog}
+    </>
   );
 }
 
@@ -351,8 +418,12 @@ export function PvpBattlePage({ battleId, typeChart, onExit }: PvpBattlePageProp
   const { t } = useTranslation();
   const { account } = useAccount();
   const [session] = useState(() => loadPvpSession());
+  const leaveUnavailable = () => {
+    clearPvpSession();
+    onExit();
+  };
 
-  if (!account) return <AuthGate onExit={onExit} />;
+  if (!account) return <AuthGate onExit={leaveUnavailable} />;
 
   if (!session || session.battleId !== battleId) {
     return (
@@ -360,7 +431,7 @@ export function PvpBattlePage({ battleId, typeChart, onExit }: PvpBattlePageProp
         title={t("pvp.unavailableTitle")}
         body={t("pvp.sessionMissing")}
         error={t("pvp.errors.battleUnavailable")}
-        onExit={onExit}
+        onExit={leaveUnavailable}
       />
     );
   }

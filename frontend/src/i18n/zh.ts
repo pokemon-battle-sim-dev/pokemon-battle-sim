@@ -800,6 +800,11 @@ const zh: Translation = {
     retry: "重试",
     finishReturn: "返回好友对战大厅",
     sessionMissing: "此链接没有找到进行中的好友对战。请返回大厅开始新的对战。",
+    forfeitTitle: "退出并放弃这场 PvP 对战？",
+    forfeitBody: "认输后对手将立即获胜，此操作无法撤销。",
+    forfeitStay: "继续对战",
+    forfeitConfirm: "认输并退出",
+    forfeiting: "正在认输…",
   },
 };
 

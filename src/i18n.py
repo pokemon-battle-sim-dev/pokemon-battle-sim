@@ -25,6 +25,7 @@ STRINGS = {
         "turn_end": "Turn {turn} ended",
         "battle_end_win": "🏁 Battle over!",
         "battle_end_lose": "🏁 Battle over...",
+        "battle_forfeit": "🏳️ A trainer forfeited the battle!",
     },
     "zh": {
         "faint_player": "{name} 倒下了！",
@@ -36,6 +37,7 @@ STRINGS = {
         "turn_end": "第 {turn} 回合结束",
         "battle_end_win": "🏁 战斗结束！",
         "battle_end_lose": "🏁 战斗结束……",
+        "battle_forfeit": "🏳️ 有一方认输了，战斗结束。",
     },
 }
 

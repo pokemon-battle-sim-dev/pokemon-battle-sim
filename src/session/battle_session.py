@@ -48,6 +48,7 @@ from src.battle_events import (
     SWITCH_IN,
     TURN_END,
     BattleEvent,
+    BattleEventRecorder,
     _record,
     active_recorder,
     begin_recording,
@@ -426,6 +427,56 @@ class BattleSession:
     def pvp_pending_sides(self) -> List[str]:
         """Return seats whose regular action is parked for this turn."""
         return [s for s in self._PVP_SIDES if s in self._pvp_pending_actions]
+
+    def forfeit_pvp(self, side: str) -> TurnResult:
+        """End a PvP battle immediately, awarding the win to the other seat.
+
+        Forfeiting is final: any parked action or pending forced switch is
+        discarded, a closing ``battle_end`` event is committed and the session
+        moves to ``FINISHED``. The opponent sees the result on their next poll.
+        """
+        self._require_pvp()
+        if side not in self._PVP_SIDES:
+            raise ValueError(f"invalid side: {side!r}")
+        if self._status is SessionStatus.FINISHED:
+            raise ValueError("battle is already finished")
+        if self._status is SessionStatus.CREATED or self.state is None:
+            raise ValueError("battle has not been initialized")
+
+        state = self.state
+        state.winner = "opponent" if side == "player" else "player"
+        self._pvp_pending_actions.clear()
+        self._pvp_forced_sides = []
+        self._pending_turn_events = []
+        self._needs_switch = False
+
+        turn = state.turn_count
+        text = t(self.lang, "battle_forfeit")
+        recorder = BattleEventRecorder(
+            self.player_party.pokemon_at(state.player_idx),
+            self.opponent_party.pokemon_at(state.opponent_idx),
+            state.player_hp,
+            state.opponent_hp,
+        )
+        event = recorder.finalize(
+            BATTLE_END,
+            text=text,
+            hp_player=state.player_hp,
+            hp_opponent=state.opponent_hp,
+        )
+        events = self._commit_events([event], turn)
+        self.last_turn_summary = [text]
+        self.battle_log.extend([text])
+        self.battle_log_turns.append(turn)
+        self._status = SessionStatus.FINISHED
+        return TurnResult(
+            turn=turn,
+            logs=[text],
+            events=events,
+            winner=state.winner,
+            needs_switch=False,
+            status=self._status,
+        )
 
     def _pvp_team_and_party(self, side: str):
         if side == "player":

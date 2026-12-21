@@ -21,6 +21,15 @@
   border-color: color-mix(in srgb, var(--accent-2) 60%, var(--border));
 }
 
+.leave-dialog .leave-dialog-error {
+  color: var(--color-danger);
+}
+
+.leave-dialog-actions .nav-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
 /* The header gained a sixth navigation item. Below tablet width the tabs are
    icon-only; tighten the gap and hit areas a little so they still fit on
    narrow phones without wrapping or clipping. */
