@@ -28,6 +28,9 @@ import "./styles/shell.css";
 // Page-level restyle layer (Landing, Pokédex, Team Builder, Daily, Account,
 // Battle). Imported last so it wins over the legacy per-view stylesheets.
 import "./styles/pages.css";
+// Battle chrome v2: toolbar + battlefield become one match card with
+// token-only surfaces, compact controls and a single-screen console.
+import "./styles/arena-v2.css";
 
 ReactDOM.createRoot(document.getElementById("root")!).render(
   <React.StrictMode>

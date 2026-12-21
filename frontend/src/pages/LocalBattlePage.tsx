@@ -473,16 +473,8 @@ export function LocalBattlePage({
   const toolbarExtras = (
     <button
       type="button"
-      className={`arena-icon-btn${coachMode ? " active" : ""}`}
-      style={
-        coachMode
-          ? {
-              background: "linear-gradient(135deg, var(--accent), var(--accent-2))",
-              color: "var(--color-on-primary)",
-              borderColor: "transparent",
-            }
-          : undefined
-      }
+      className={`arena-icon-btn arena-coach-toggle${coachMode ? " is-on" : ""}`}
+      aria-pressed={coachMode}
       onClick={() => setCoachMode((v) => !v)}
       title="Toggle MCTS Coach Mode"
     >
