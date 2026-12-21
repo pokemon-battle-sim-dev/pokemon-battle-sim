@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
@@ -18,6 +20,9 @@ vi.mock("react-i18next", async (importOriginal) => {
 // The page reads device storage in its state initialisers; outside a browser
 // it must simply start with an empty, honest ladder.
 const html = renderToStaticMarkup(createElement(JourneysPage));
+
+const readSource = (relativePath: string) =>
+  readFileSync(fileURLToPath(new URL(relativePath, import.meta.url)), "utf8");
 
 describe("JourneysPage", () => {
   it("renders the hero, the ladder and the badge case", () => {
@@ -56,5 +61,34 @@ describe("JourneysPage", () => {
     for (const mission of linked) {
       expect(html).toContain(`href="${mission.to}"`);
     }
+  });
+});
+
+// t108 F1: the shared `button { padding: 9px 15px }` rule in global.css used to
+// turn the 24px mission tick into a blank 34px pill with a zero-width icon.
+describe("JourneysPage mission toggle", () => {
+  const pageSource = readSource("./JourneysPage.tsx");
+  const pageCss = readSource("../styles/journeys-page.css");
+
+  it("marks every mission checkbox with the dedicated journey-mission__check hook", () => {
+    const checkboxes = html.match(/role="checkbox"/g) ?? [];
+    expect(checkboxes.length).toBeGreaterThan(0);
+    expect((html.match(/journey-mission__check/g) ?? []).length).toBe(checkboxes.length);
+  });
+
+  it("zeroes the shared button padding and gap on the toggle, loaded after global.css", () => {
+    const rule = /\.journey-mission__check\s*\{([^}]*)\}/.exec(pageCss);
+    expect(rule).not.toBeNull();
+    const body = rule ? rule[1] : "";
+    expect(body).toMatch(/padding:\s*0\b/);
+    expect(body).toMatch(/gap:\s*0\b/);
+    expect(pageSource).toContain('import "../styles/journeys-page.css"');
+  });
+
+  it("keeps the checked and unchecked colours explicit against the shared button hover rule", () => {
+    expect(pageCss).toMatch(/\.journey-mission__check\[aria-checked="false"\]/);
+    expect(pageCss).toMatch(/\.journey-mission__check\[aria-checked="false"\]:hover:not\(:disabled\)/);
+    expect(pageCss).toMatch(/\.journey-mission__check\[aria-checked="true"\]/);
+    expect(pageCss).toMatch(/\.journey-mission__check\[aria-checked="true"\]:hover:not\(:disabled\)/);
   });
 });

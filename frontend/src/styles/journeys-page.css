@@ -29,3 +29,33 @@
   mask-image: linear-gradient(100deg, transparent 20%, currentColor 90%);
   -webkit-mask-image: linear-gradient(100deg, transparent 20%, currentColor 90%);
 }
+
+/* --- mission toggle ---------------------------------------------------------
+   The tick is a <button role="checkbox"> sized only by Tailwind utilities. The
+   shared unlayered `button` rule in global.css (padding 9px 15px, gap 7px and
+   its own hover background) otherwise wins: the 24px circle inflates into a
+   blank 34px pill and the tick's SVG collapses to zero width. This class is
+   loaded after global.css, so it zeroes the shared chrome and states the
+   checked/unchecked colours explicitly (the shared hover rule must not repaint
+   a done mission). Keep the round border from `rounded-full border-2`. */
+.journey-mission__check {
+  padding: 0;
+  gap: 0;
+}
+.journey-mission__check[aria-checked="false"],
+.journey-mission__check[aria-checked="false"]:hover:not(:disabled) {
+  background: transparent;
+  color: transparent;
+}
+.journey-mission__check[aria-checked="false"]:hover:not(:disabled) {
+  border-color: var(--color-primary);
+}
+.journey-mission__check[aria-checked="true"],
+.journey-mission__check[aria-checked="true"]:hover:not(:disabled) {
+  background: var(--color-success);
+  border-color: var(--color-success);
+  color: var(--color-on-primary);
+}
+.journey-mission__check:active:not(:disabled) {
+  transform: none;
+}

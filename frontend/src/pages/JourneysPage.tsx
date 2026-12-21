@@ -91,7 +91,7 @@ function MissionRow({
         aria-checked={done}
         aria-label={t(done ? "journeysPage.markUndone" : "journeysPage.markDone", { title })}
         onClick={onToggle}
-        className={`mt-0.5 inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full border-2 transition-colors motion-reduce:transition-none ${FOCUS_RING} ${
+        className={`journey-mission__check mt-0.5 inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full border-2 transition-colors motion-reduce:transition-none ${FOCUS_RING} ${
           done
             ? "border-success bg-success text-on-primary"
             : "border-dashed border-muted/70 bg-transparent text-transparent hover:border-primary"
