@@ -125,6 +125,7 @@ jobs:
 
           dry_run = False
           only_pr = None
+          event_pr_number = None
           trigger_sha = None
           trigger_desc = ""
 
@@ -135,8 +136,8 @@ jobs:
           elif event_name == "pull_request":
               pr_event = event.get("pull_request", {})
               trigger_sha = (pr_event.get("head") or {}).get("sha")
-              only_pr = pr_event.get("number")
-              trigger_desc = f"pull_request #{only_pr} action={event.get('action')!r} head={trigger_sha}"
+              event_pr_number = pr_event.get("number")
+              trigger_desc = f"pull_request #{event_pr_number} action={event.get('action')!r} head={trigger_sha}"
           elif event_name == "workflow_dispatch":
               inputs = event.get("inputs") or {}
               raw_pr = inputs.get("pr_number")
@@ -160,17 +161,21 @@ jobs:
                   print(f"Stale workflow_run head SHA {trigger_sha}: no open PR now has this head; ignoring.")
                   sys.exit(0)
 
-          if event_name == "pull_request" and only_pr is not None:
-              event_pr = next((p for p in prs if p["number"] == only_pr), None)
+          if event_name == "pull_request" and event_pr_number is not None:
+              event_pr = next((p for p in prs if p["number"] == event_pr_number), None)
               if event_pr is None:
-                  print(f"Event PR #{only_pr} is not an open PR targeting main; ignoring this event.")
+                  print(f"Event PR #{event_pr_number} is not an open PR targeting main; ignoring this event.")
                   sys.exit(0)
               if trigger_sha and event_pr.get("headRefOid") != trigger_sha:
                   print(
-                      f"Stale pull_request trigger for PR #{only_pr}: event head {trigger_sha} != live head "
+                      f"Stale pull_request trigger for PR #{event_pr_number}: event head {trigger_sha} != live head "
                       f"{event_pr.get('headRefOid')}; evaluating only live heads below."
                   )
 
+          # Every automatic trigger sweeps ALL open PRs against their live head SHAs.
+          # A single queued run catching up on label removals or late checks is thus
+          # never lost to concurrency pending-replacement. `pr_number` narrows a
+          # manual workflow_dispatch only.
           if only_pr is not None:
               prs = [p for p in prs if p["number"] == only_pr]
               if not prs:
