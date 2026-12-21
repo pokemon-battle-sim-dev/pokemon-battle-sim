@@ -75,6 +75,7 @@ const zh: Translation = {
     shortPokedex: "图鉴",
     shortBattle: "对战",
     shortDaily: "每日",
+    shortGames: "游戏",
   },
 
   reference: {
