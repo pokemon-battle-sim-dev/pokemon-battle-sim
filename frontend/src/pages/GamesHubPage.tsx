@@ -43,7 +43,7 @@ export function getGamesHubCards(online: boolean): GamesHubCard[] {
       href: "#/tower",
       icon: LayersIcon,
       tone: "var(--color-info)",
-      status: "soon",
+      status: "open",
       featured: true,
     },
     {

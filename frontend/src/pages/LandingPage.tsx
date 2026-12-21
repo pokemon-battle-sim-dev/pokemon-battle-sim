@@ -21,6 +21,7 @@ export function LandingPage({
   onStart,
   onLocalBattle,
   onDaily,
+  onTower,
 }: {
   catalog: PokedexCatalog | null;
   backendOnline?: boolean;
@@ -32,6 +33,7 @@ export function LandingPage({
   onOpenPokedex?: () => void;
   onLocalBattle?: () => void;
   onDaily?: () => void;
+  onTower?: () => void;
 }) {
   const { t } = useTranslation();
   const { account, trainerStats, openModal } = useAccount();
@@ -57,6 +59,7 @@ export function LandingPage({
         onStart={onStart}
         onLocalBattle={onLocalBattle}
         onDaily={onDaily}
+        onTower={onTower}
         onOpenAccount={handleOpenAccount}
         onRetry={onRetry}
       />

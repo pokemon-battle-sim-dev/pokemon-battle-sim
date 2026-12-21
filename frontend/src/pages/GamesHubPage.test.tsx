@@ -71,12 +71,13 @@ describe("GamesHubPage", () => {
     expect(getGamesHubCards(true).filter((card) => !card.featured)).toHaveLength(6);
   });
 
-  it("keeps unbuilt modes honest: Tower and Champion are not shown as open", () => {
-    for (const id of ["tower", "champion", "pokepuzzle"]) {
+  it("shows Tower as open while keeping other unbuilt modes honest", () => {
+    for (const id of ["champion", "pokepuzzle"]) {
       const markup = cardMarkup(onlineHtml, id);
       expect(markup).toContain("gamesHub.status.soon");
       expect(markup).not.toContain("gamesHub.status.open");
     }
+    expect(cardMarkup(onlineHtml, "tower")).toContain("gamesHub.status.open");
     expect(cardMarkup(onlineHtml, "daily")).toContain("gamesHub.status.open");
     expect(cardMarkup(onlineHtml, "local")).toContain("gamesHub.status.open");
     expect(cardMarkup(onlineHtml, "quiz")).toContain("gamesHub.status.prototype");

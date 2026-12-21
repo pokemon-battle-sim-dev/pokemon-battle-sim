@@ -18,6 +18,7 @@ import {
   ZapIcon,
 } from "../Icons";
 import { buildWeekActivity, getGreetingKey, getSeasonPhase } from "./homeModel";
+import { TowerEntryCard } from "../../tower/TowerEntryCard";
 
 const SQUAD_ART = ["garchomp", "gengar", "dragonite", "metagross", "milotic", "tyranitar"];
 const ONBOARD_ART = ["pikachu", "eevee", "bulbasaur"];
@@ -38,6 +39,7 @@ export interface HomeDashboardProps {
   onStart: () => void;
   onLocalBattle?: () => void;
   onDaily?: () => void;
+  onTower?: () => void;
   onOpenAccount: () => void;
   onRetry?: () => void;
 }
@@ -59,6 +61,7 @@ export function HomeDashboard({
   onStart,
   onLocalBattle,
   onDaily,
+  onTower,
   onOpenAccount,
   onRetry,
 }: HomeDashboardProps) {
@@ -213,6 +216,12 @@ export function HomeDashboard({
             <span className="home-champion__vs">VS</span>
           </div>
         </section>
+
+        {onTower && (
+          <div className="home-tower-entry">
+            <TowerEntryCard onOpen={onTower} />
+          </div>
+        )}
 
         <section className="home-route" aria-labelledby="home-route-title">
           <div className="home-route__head">

@@ -170,12 +170,18 @@ def test_config_is_public_and_lists_floor_bands(monkeypatch, tmp_path):
     assert body["maxFloors"] == 10
     assert body["rewardCpPerFloor"] == 20
     assert body["seedVersion"] == 1
+    assert body["bonuses"] == {
+        "bandFirstClearCp": 50,
+        "championFloor": 10,
+        "championFirstClearCp": 100,
+        "championRepeatClearCp": 25,
+    }
     assert body["bands"] == [
-        {"floorMin": 1, "floorMax": 2, "teamSize": 3, "aiLevel": "easy", "ivMin": 0.82, "ivMax": 0.90},
-        {"floorMin": 3, "floorMax": 4, "teamSize": 3, "aiLevel": "normal", "ivMin": 0.84, "ivMax": 0.92},
-        {"floorMin": 5, "floorMax": 6, "teamSize": 4, "aiLevel": "hard", "ivMin": 0.88, "ivMax": 0.96},
-        {"floorMin": 7, "floorMax": 8, "teamSize": 4, "aiLevel": "hard", "ivMin": 0.96, "ivMax": 1.02},
-        {"floorMin": 9, "floorMax": 10, "teamSize": 5, "aiLevel": "hard", "ivMin": 0.90, "ivMax": 0.98},
+        {"floorMin": 1, "floorMax": 2, "teamSize": 3, "aiLevel": "easy", "ivMin": 0.82, "ivMax": 0.90, "rewardCp": 10},
+        {"floorMin": 3, "floorMax": 4, "teamSize": 3, "aiLevel": "normal", "ivMin": 0.84, "ivMax": 0.92, "rewardCp": 15},
+        {"floorMin": 5, "floorMax": 6, "teamSize": 4, "aiLevel": "hard", "ivMin": 0.88, "ivMax": 0.96, "rewardCp": 20},
+        {"floorMin": 7, "floorMax": 8, "teamSize": 4, "aiLevel": "hard", "ivMin": 0.96, "ivMax": 1.02, "rewardCp": 30},
+        {"floorMin": 9, "floorMax": 10, "teamSize": 5, "aiLevel": "hard", "ivMin": 0.90, "ivMax": 0.98, "rewardCp": 40},
     ]
 
 
