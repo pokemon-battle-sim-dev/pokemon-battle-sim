@@ -15,6 +15,9 @@ const zh: Translation = {
     appName: "宝可梦对战模拟器",
     docTitle: "宝可梦对战模拟器",
     loading: "加载中…",
+    dismiss: "关闭",
+    confirm: "确认",
+    notifications: "通知",
   },
 
   nav: {

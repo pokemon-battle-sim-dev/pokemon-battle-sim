@@ -219,4 +219,14 @@ describe("theme token audit", () => {
       expect(themesCss).not.toContain(`data-theme="${old}"`);
     }
   });
+
+  it("moves the theme toggle motion into the shared primitives sheet", () => {
+    expect(pickerCss).not.toContain(".theme-toggle__icon");
+    expect(pickerCss).not.toContain(".theme-toggle__rays");
+    expect(toggleSource).toContain("clipPath={`url(#${clipId})`}");
+    const clipGroup = toggleSource.match(/<g clipPath=\{`url\(\#\$\{clipId\}\)`\}>([\s\S]*?)<\/g>/);
+    expect(clipGroup).not.toBeNull();
+    expect(clipGroup?.[1]).not.toContain("theme-toggle__rays");
+    expect(transitionSource).toContain("flushSync(apply)");
+  });
 });

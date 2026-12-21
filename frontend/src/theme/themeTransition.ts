@@ -2,6 +2,8 @@
 // pressed. Falls back to an instant switch when View Transitions or motion are
 // unavailable, so the theme itself never depends on the animation.
 
+import { flushSync } from "react-dom";
+
 export interface RevealOrigin {
   x: number;
   y: number;
@@ -67,7 +69,9 @@ export function runThemeTransition(apply: () => void, origin: RevealOrigin | nul
     root.style.setProperty("--theme-reveal-y", `${origin.y}px`);
     root.style.setProperty("--theme-reveal-radius", `${revealRadius(origin.x, origin.y, width, height)}px`);
     root.setAttribute("data-theme-transition", "");
-    const transition = doc.startViewTransition(() => apply());
+    const transition = doc.startViewTransition(() => {
+      flushSync(apply);
+    });
     transition.finished.finally(cleanup);
   } catch {
     cleanup();

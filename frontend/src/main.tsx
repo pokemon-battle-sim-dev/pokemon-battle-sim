@@ -20,6 +20,7 @@ import "./index.css";
 // Theme palettes come after the foundation so each theme can override both the
 // new --color-* tokens and the legacy variable aliases with one data-theme flip.
 import "./styles/themes.css";
+import "./styles/interactions.css";
 import "./styles/fonts.css";
 // App shell density + rail/dock geometry. Imported last so its root density
 // (15.264px at the default UI scale) wins over the foundation's 100% root.
