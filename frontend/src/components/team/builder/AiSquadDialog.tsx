@@ -1,4 +1,4 @@
-﻿import { useEffect, useRef, type ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { CloseIcon } from "../../Icons";
 
@@ -41,7 +41,7 @@ export function AiSquadDialog({
 
   return (
     <div
-      className="fixed inset-0 z-[100] flex items-center justify-center bg-black/70 p-3 backdrop-blur-sm sm:p-5"
+      className="tb-dialog-scrim"
       onMouseDown={(event) => {
         if (event.target === event.currentTarget) onClose();
       }}
@@ -50,13 +50,10 @@ export function AiSquadDialog({
         role="dialog"
         aria-modal="true"
         aria-labelledby="tb-ai-dialog-title"
-        className="flex max-h-[min(90vh,56rem)] w-full max-w-5xl flex-col overflow-hidden rounded-3xl border border-border bg-surface-raised shadow-2xl"
+        className="tb-dialog"
       >
-        <header className="flex items-center justify-between gap-3 border-b border-border px-4 py-3.5 sm:px-5">
-          <h2
-            id="tb-ai-dialog-title"
-            className="font-heading text-lg font-bold tracking-tight text-fg sm:text-xl"
-          >
+        <header className="tb-dialog__head">
+          <h2 id="tb-ai-dialog-title" className="tb-dialog__title">
             {t("builderUi.opponent.dialogTitle")}
           </h2>
           <button
@@ -65,12 +62,12 @@ export function AiSquadDialog({
             aria-label={t("builderUi.opponent.close")}
             title={t("builderUi.opponent.close")}
             onClick={onClose}
-            className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-border bg-surface p-0 text-fg-secondary transition-colors hover:bg-surface-hover hover:text-fg"
+            className="tb-dialog__close"
           >
             <CloseIcon size={16} />
           </button>
         </header>
-        <div className="min-h-0 flex-1 overflow-y-auto p-3 sm:p-5">{children}</div>
+        <div className="tb-dialog__body">{children}</div>
       </div>
     </div>
   );

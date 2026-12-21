@@ -737,6 +737,10 @@ const zh: Translation = {
     suggestedAdditions: "推荐补强",
     wellBalanced: "防守均衡",
     sharedWeakCount: "{{count}} 个共同弱点",
+    stripWeakness: "最集中的共同弱点",
+    stripResistance: "抵抗 / 中性",
+    stripRating: "评级档位",
+    identityAria: "队伍洞察与特征",
   },
 
   pokedex: {
@@ -1345,6 +1349,7 @@ const zh: Translation = {
       trackAria: "已填满 {{count}}/{{max}} 个栏位",
       addSlot: "将宝可梦加入第 {{slot}} 个栏位",
       editSlot: "编辑第 {{slot}} 个栏位的 {{name}}",
+      emptySlotLabel: "空余位置 {{num}}",
       named: "当前队伍已命名为“{{name}}”。",
     },
     actions: {

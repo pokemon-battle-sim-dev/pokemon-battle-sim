@@ -95,31 +95,22 @@ export function BuilderHeaderBar({
     };
   }, [menuOpen]);
 
-  const modeClass = (active: boolean) =>
-    `inline-flex h-10 items-center justify-center gap-1.5 rounded-xl border-0 px-3 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
-      active
-        ? "bg-primary text-on-primary shadow-sm"
-        : "bg-transparent text-fg-secondary hover:bg-surface-hover hover:text-fg disabled:cursor-not-allowed disabled:opacity-45"
-    }`;
+  const modeClass = (active: boolean) => `tb-mode-btn${active ? " is-active" : ""}`;
 
-  const ghostButton =
-    "inline-flex h-10 items-center justify-center gap-1.5 rounded-xl border border-border bg-surface px-3 text-xs font-semibold text-fg-secondary transition-colors hover:bg-surface-hover hover:text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:cursor-not-allowed disabled:opacity-45";
-  const labelClass =
-    "mb-1 block text-[10px] font-bold uppercase tracking-[0.14em] text-fg-secondary";
-  const selectClass =
-    "h-10 w-full rounded-xl border border-border bg-surface px-2.5 text-xs font-semibold text-fg outline-none transition focus:border-primary/60 focus:ring-2 focus:ring-primary/20";
+  const ghostButton = "tb-btn tb-btn--ghost";
+  const labelClass = "tb-field-label";
+  const selectClass = "tb-select";
 
   return (
-    <header className="tb-header rounded-3xl border border-border bg-surface-raised p-3 shadow-lg sm:p-4">
-      <div className="flex flex-col gap-3">
-        <div className="flex flex-col gap-3 xl:flex-row xl:items-end xl:justify-between">
-          <div className="flex min-w-0 flex-col gap-3 lg:flex-row lg:items-end">
-            <div className="min-w-0 lg:shrink-0">
+    <header className="tb-header">
+      <div className="tb-header__row">
+          <div className="tb-header__controls">
+            <div className="min-w-0">
               <span className={labelClass}>{t("builderUi.bar.mode")}</span>
               <div
                 role="group"
                 aria-label={t("builderUi.bar.mode")}
-                className="grid w-full grid-cols-3 gap-1 rounded-xl border border-border bg-surface p-1 lg:w-auto"
+                className="tb-mode-group"
               >
                 <button
                   type="button"
@@ -151,8 +142,8 @@ export function BuilderHeaderBar({
               </div>
             </div>
 
-            <div className="grid min-w-0 grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)] gap-2 sm:flex sm:items-end">
-              <label className="block min-w-0 sm:w-[7.25rem]">
+            <div className="tb-header__pickers">
+              <label className="tb-field tb-field--ai">
                 <span className={labelClass}>{t("builderUi.bar.ai")}</span>
                 <select
                   value={aiDifficulty}
@@ -167,7 +158,7 @@ export function BuilderHeaderBar({
                   ))}
                 </select>
               </label>
-              <label className="block min-w-0 sm:w-[11.75rem]">
+              <label className="tb-field tb-field--opponent">
                 <span className={labelClass}>{t("builderUi.bar.opponent")}</span>
                 <select
                   value={opponentTier}
@@ -194,18 +185,18 @@ export function BuilderHeaderBar({
               type="button"
               onClick={onOpenCustomOpponent}
               disabled={opponentBusy}
-              className={`${ghostButton} w-full sm:w-auto`}
+              className={`${ghostButton} tb-header__customize`}
             >
               <LayersIcon size={14} />
               <span>{t("builderUi.bar.customizeOpponent")}</span>
             </button>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2 xl:justify-end">
+          <div className="tb-header__actions">
             <button
               type="button"
               onClick={onSaveSquad}
-              className="inline-flex h-10 items-center justify-center gap-1.5 rounded-xl border border-primary/40 bg-primary-soft px-3 text-xs font-semibold text-primary-text transition-colors hover:border-primary hover:bg-primary hover:text-on-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+              className="tb-btn tb-btn--save"
             >
               <SparklesIcon size={14} />
               <span>{t("builderUi.actions.save")}</span>
@@ -222,7 +213,7 @@ export function BuilderHeaderBar({
                 aria-haspopup="menu"
                 aria-expanded={menuOpen}
                 onClick={() => setMenuOpen((value) => !value)}
-                className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-border bg-surface p-0 text-base font-bold tracking-widest text-fg-secondary transition-colors hover:bg-surface-hover hover:text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                className="tb-btn tb-btn--icon"
               >
                 <span aria-hidden="true" className="relative -top-1.5 leading-none">...</span>
               </button>
@@ -230,7 +221,7 @@ export function BuilderHeaderBar({
                 <div
                   role="menu"
                   aria-label={t("builderUi.bar.more")}
-                  className="absolute right-0 top-full z-50 mt-2 w-60 rounded-2xl border border-border bg-surface-raised p-1.5 shadow-2xl"
+                  className="tb-menu"
                 >
                   <button
                     type="button"
@@ -240,7 +231,7 @@ export function BuilderHeaderBar({
                       setMenuOpen(false);
                       onQuickStarter();
                     }}
-                    className="flex h-10 w-full items-center gap-2 rounded-xl border-0 bg-transparent px-3 text-left text-xs font-semibold text-fg transition-colors hover:bg-surface-hover disabled:cursor-not-allowed disabled:opacity-45"
+                    className="tb-menu__item"
                   >
                     <SparklesIcon size={14} className="text-primary-text" />
                     <span>{t("team.quickStarter")}</span>
@@ -253,7 +244,7 @@ export function BuilderHeaderBar({
                       setMenuOpen(false);
                       onClearSquad();
                     }}
-                    className="flex h-10 w-full items-center gap-2 rounded-xl border-0 bg-transparent px-3 text-left text-xs font-semibold text-danger transition-colors hover:bg-danger/10 disabled:cursor-not-allowed disabled:opacity-45"
+                    className="tb-menu__item tb-menu__item--danger"
                   >
                     <TrashIcon size={14} />
                     <span>{t("team.clearTeam")}</span>
@@ -262,10 +253,10 @@ export function BuilderHeaderBar({
               )}
             </div>
           </div>
-        </div>
+      </div>
 
-        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-end">
-          <button type="button" onClick={onOpenPokedex} className={`${ghostButton} w-full sm:w-auto`}>
+        <div className="tb-header__run">
+          <button type="button" onClick={onOpenPokedex} className={`${ghostButton} tb-header__start`}>
             <BookIcon size={15} />
             <span>{t("team.openPokedex")}</span>
           </button>
@@ -273,7 +264,7 @@ export function BuilderHeaderBar({
             type="button"
             disabled={startDisabled}
             onClick={onStartBattle}
-            className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl border-0 bg-primary px-5 text-sm font-bold text-on-primary shadow-lg shadow-primary/20 transition-[filter,background-color] hover:brightness-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-surface-raised disabled:cursor-not-allowed disabled:opacity-45 sm:w-auto"
+            className="tb-btn tb-btn--primary tb-header__start disabled:cursor-not-allowed"
           >
             <SwordsIcon size={17} />
             <span>
@@ -286,7 +277,6 @@ export function BuilderHeaderBar({
             {!busy && <ArrowRightIcon size={15} />}
           </button>
         </div>
-      </div>
     </header>
   );
 }
