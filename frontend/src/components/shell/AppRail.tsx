@@ -17,10 +17,11 @@ import {
   PRIMARY_RAIL_IDS,
   RAIL_GROUPS,
   RAIL_ITEMS,
+  SUPPORT_URL,
   type RailIconName,
   type RailNavId,
 } from "./nav";
-import { AccountIcon, PanelToggleIcon } from "./ShellIcons";
+import { AccountIcon, CoffeeIcon, PanelToggleIcon, SettingsIcon } from "./ShellIcons";
 
 interface AppRailProps {
   active: RailNavId;
@@ -93,6 +94,8 @@ export function AppRail({ active, collapsed, onToggle, onSelect, onAccount }: Ap
   const accountLabel = t("nav.account");
   const accountName = account?.displayName || account?.username || "";
   const avatar = account?.avatarSpecies || "pikachu";
+  const supportLabel = t("shell.support");
+  const settingsLabel = t("shell.settings");
 
   return (
     <aside
@@ -144,38 +147,71 @@ export function AppRail({ active, collapsed, onToggle, onSelect, onAccount }: Ap
       </nav>
 
       <div className="app-rail__footer">
-        <button
-          type="button"
-          className={`app-rail__account${active === "account" ? " is-active" : ""}`}
-          aria-label={account ? `${accountLabel} — ${accountName}` : accountLabel}
-          aria-current={active === "account" ? "page" : undefined}
-          data-nav-id="account"
-          onClick={onAccount}
-          onMouseEnter={(event) => showTip(accountLabel, event.currentTarget)}
+        <a
+          className="app-rail__support"
+          href={SUPPORT_URL}
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-label={supportLabel}
+          data-nav-id="support"
+          onClick={() => setTip(null)}
+          onMouseEnter={(event) => showTip(supportLabel, event.currentTarget)}
           onMouseLeave={() => setTip(null)}
-          onFocus={(event) => showTip(accountLabel, event.currentTarget)}
+          onFocus={(event) => showTip(supportLabel, event.currentTarget)}
           onBlur={() => setTip(null)}
         >
-          {account ? (
-            <>
-              <span className="app-rail__avatar" aria-hidden="true">
-                <img src={getPokemonImage(avatar, "thumb")} alt="" />
-              </span>
-              <span className="app-rail__account-text">
-                <span className="app-rail__account-name">{accountName}</span>
-              </span>
-            </>
-          ) : (
-            <>
-              <span className="app-rail__icon" aria-hidden="true">
-                <AccountIcon size={18} />
-              </span>
-              <span className="app-rail__account-text">
-                <span className="app-rail__account-name">{accountLabel}</span>
-              </span>
-            </>
+          <CoffeeIcon size={18} />
+          <span className="app-rail__support-label">{supportLabel}</span>
+        </a>
+        <div className="app-rail__account-row">
+          <button
+            type="button"
+            className={`app-rail__account${active === "account" ? " is-active" : ""}`}
+            aria-label={account ? `${accountLabel} — ${accountName}` : accountLabel}
+            aria-current={active === "account" ? "page" : undefined}
+            data-nav-id="account"
+            onClick={onAccount}
+            onMouseEnter={(event) => showTip(accountLabel, event.currentTarget)}
+            onMouseLeave={() => setTip(null)}
+            onFocus={(event) => showTip(accountLabel, event.currentTarget)}
+            onBlur={() => setTip(null)}
+          >
+            {account ? (
+              <>
+                <span className="app-rail__avatar" aria-hidden="true">
+                  <img src={getPokemonImage(avatar, "thumb")} alt="" />
+                </span>
+                <span className="app-rail__account-text">
+                  <span className="app-rail__account-name">{accountName}</span>
+                </span>
+              </>
+            ) : (
+              <>
+                <span className="app-rail__icon" aria-hidden="true">
+                  <AccountIcon size={18} />
+                </span>
+                <span className="app-rail__account-text">
+                  <span className="app-rail__account-name">{accountLabel}</span>
+                </span>
+              </>
+            )}
+          </button>
+          {!collapsed && (
+            <button
+              type="button"
+              className={`app-rail__settings${active === "account" ? " is-active" : ""}`}
+              aria-label={settingsLabel}
+              title={settingsLabel}
+              data-nav-id="settings"
+              onClick={() => {
+                setTip(null);
+                onAccount();
+              }}
+            >
+              <SettingsIcon size={18} />
+            </button>
           )}
-        </button>
+        </div>
       </div>
 
       {collapsed && tip && typeof document !== "undefined"
