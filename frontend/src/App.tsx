@@ -14,6 +14,7 @@ import { PvpBattlePage } from "./pages/PvpBattlePage";
 import { GamesHubPage } from "./pages/GamesHubPage";
 import { MyTeamsPage } from "./pages/MyTeamsPage";
 import { ChampionPage } from "./pages/ChampionPage";
+import { GymsPage } from "./pages/GymsPage";
 import { ReferencePage } from "./components/reference/ReferencePage";
 import { parsePvpHash, pvpBattleHash, type PvpRoute } from "./api/pvpAdapter";
 import { useBootstrap } from "./hooks/useBootstrap";
@@ -51,6 +52,7 @@ export type Page =
   | "account"
   | "pvp"
   | "ref"
+  | "gyms"
   | "tower"
   | "games"
   | "teams"
@@ -64,6 +66,7 @@ function isStaticRailPage(page: Page): boolean {
     page === "pokedex" ||
     page === "types" ||
     page === "ref" ||
+    page === "gyms" ||
     page === "tower" ||
     page === "games" ||
     page === "teams" ||
@@ -89,6 +92,7 @@ function toHeaderPage(page: Page): HeaderPage {
   if (page === "tower") return "tower";
   if (page === "pokedex") return "pokedex";
   if (page === "types") return "types";
+  if (page === "gyms") return "gyms";
   if (page === "landing") return "landing";
   if (page === "account" || page === "teams") return "account";
   if (page === "ref" || page === "games") return "landing";
@@ -275,6 +279,7 @@ function AppInner() {
           setPage("team");
         } else if (
           page === "ref" ||
+          page === "gyms" ||
           page === "tower" ||
           page === "games" ||
           page === "teams" ||
@@ -575,6 +580,10 @@ function AppInner() {
     // static catalog in components/reference (S1): read-only previews, honest
     // deferred empty states, and one local quiz prototype.
     content = <ReferencePage pageId={refPageId} />;
+  } else if (page === "gyms") {
+    // WP12: the Kanto gym leaders and the Pokémon League as cards, with a
+    // device-local challenge application, beaten marks and badge case.
+    content = <GymsPage catalog={catalog} />;
   } else if (page === "games") {
     content = <GamesHubPage online={backendOnline} />;
   } else if (page === "teams") {

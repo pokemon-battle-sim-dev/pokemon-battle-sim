@@ -96,7 +96,9 @@ describe("shell navigation manifest", () => {
 
   it("returns a reference page id only for the generic ref route", () => {
     expect(parseRefHash("#/ref/battles-friends")).toBe("battlesFriends");
-    expect(parseRefHash("#/ref/gyms")).toBe("gyms");
+    // Gyms is a native page now (WP12), so the old reference hash is not a route.
+    expect(parseRefHash("#/ref/gyms")).toBeNull();
+    expect(findRailRouteByHash("#/gyms")?.id).toBe("gyms");
     expect(parseRefHash("#/types")).toBeNull();
     expect(parseRefHash("#/ref/unknown")).toBeNull();
   });

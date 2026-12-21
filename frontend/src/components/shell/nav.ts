@@ -105,7 +105,7 @@ export const RAIL_ROUTES: Record<RailNavId, RailRouteEntry> = {
   battlesFriends: { page: "ref", path: "#/ref/battles-friends" },
   library: { page: "ref", path: "#/ref/library" },
   types: { page: "types", path: "#/types" },
-  gyms: { page: "ref", path: "#/ref/gyms" },
+  gyms: { page: "gyms", path: "#/gyms" },
   battle: { page: "battle", path: "#/battle" },
   daily: { page: "daily", path: "#/daily-challenge" },
   pvp: { page: "pvp", path: "#/pvp" },

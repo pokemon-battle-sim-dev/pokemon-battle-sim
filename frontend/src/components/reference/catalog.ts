@@ -23,8 +23,7 @@ export type ReferencePageId =
   | "tierlist"
   | "quiz"
   | "battlesFriends"
-  | "library"
-  | "gyms";
+  | "library";
 
 export type ReferencePageKind = "readonly" | "deferred" | "prototype";
 
@@ -494,81 +493,6 @@ export const REFERENCE_PAGES: ReferencePageSpec[] = [
     ],
     actions: [
       { label: "Open the Pokédex", to: "#/pokedex", primary: true },
-      { label: "Open the Type Chart", to: "#/types" },
-    ],
-  },
-  {
-    id: "gyms",
-    kind: "readonly",
-    kicker: "PokéData",
-    title: "Gyms",
-    lead:
-      "Kanto's eight gym leaders and the Pokémon League in challenge order, with the badge each one hands over.",
-    statusNote:
-      "Read-only preview: gym progress is not tracked in this simulator. The list follows the reference's Kanto Red / Blue order and shows sample teams.",
-    sections: [
-      {
-        id: "leaders",
-        title: "Kanto gyms · sample",
-        note: "Leaders in reference order. Levels are the reference's sample teams.",
-        cards: [
-          {
-            title: "1 · Brock",
-            meta: "Pewter City · Boulder Badge · Rock",
-            body: "Geodude Lv 12 · Onix Lv 14",
-            tags: ["Sample"],
-          },
-          {
-            title: "2 · Misty",
-            meta: "Cerulean City · Cascade Badge · Water",
-            tags: ["Sample"],
-          },
-          {
-            title: "3 · Lt. Surge",
-            meta: "Vermilion City · Thunder Badge · Electric",
-            tags: ["Sample"],
-          },
-          {
-            title: "4 · Erika",
-            meta: "Celadon City · Rainbow Badge · Grass",
-            tags: ["Sample"],
-          },
-          {
-            title: "5 · Koga",
-            meta: "Fuchsia City · Soul Badge · Poison",
-            tags: ["Sample"],
-          },
-          {
-            title: "6 · Sabrina",
-            meta: "Saffron City · Marsh Badge · Psychic",
-            tags: ["Sample"],
-          },
-          {
-            title: "7 · Blaine",
-            meta: "Cinnabar Island · Volcano Badge · Fire",
-            tags: ["Sample"],
-          },
-          {
-            title: "8 · Giovanni",
-            meta: "Viridian City · Earth Badge · Ground",
-            tags: ["Sample"],
-          },
-        ],
-      },
-      {
-        id: "league",
-        title: "Pokémon League · sample",
-        cards: [
-          { title: "Lorelei", meta: "Elite Four · Ice", tags: ["Sample"] },
-          { title: "Bruno", meta: "Elite Four · Fighting", tags: ["Sample"] },
-          { title: "Agatha", meta: "Elite Four · Ghost", tags: ["Sample"] },
-          { title: "Lance", meta: "Elite Four · Dragon", tags: ["Sample"] },
-          { title: "Blue", meta: "Champion · Lv 65", tags: ["Sample"] },
-        ],
-      },
-    ],
-    actions: [
-      { label: "Build a team", to: "#/team", primary: true },
       { label: "Open the Type Chart", to: "#/types" },
     ],
   },
