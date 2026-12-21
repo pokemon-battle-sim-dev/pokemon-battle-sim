@@ -52,6 +52,22 @@ export function towerFloorList(config: TowerConfig | null): number[] {
   return Array.from({ length: max }, (_, index) => index + 1);
 }
 
+/**
+ * Legacy configs (and older test fixtures) predate the per-band `rewardCp`
+ * field. The server is the source of truth; the fallback only keeps the
+ * preview usable when talking to an older backend.
+ */
+const LEGACY_BAND_REWARDS = [10, 15, 20, 30, 40] as const;
+
+/** Base CP for winning `floor`, or `null` when the floor is outside the ladder. */
+export function towerFloorReward(config: TowerConfig | null, floor: number): number | null {
+  const band = towerBandForFloor(config, floor);
+  if (!band || !config) return null;
+  if (typeof band.rewardCp === "number") return band.rewardCp;
+  const index = config.bands.indexOf(band);
+  return LEGACY_BAND_REWARDS[index] ?? null;
+}
+
 export type TowerFloorResult = "won" | "lost";
 
 /** Map the authoritative session winner onto the only two results the API accepts. */

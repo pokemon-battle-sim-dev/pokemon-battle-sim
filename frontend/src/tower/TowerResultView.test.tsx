@@ -20,10 +20,18 @@ const CONFIG: TowerConfig = {
   maxFloors: 10,
   rewardCpPerFloor: 20,
   seedVersion: 1,
+  bonuses: {
+    bandFirstClearCp: 50,
+    championFloor: 10,
+    championFirstClearCp: 100,
+    championRepeatClearCp: 25,
+  },
   bands: [
-    { floorMin: 1, floorMax: 2, teamSize: 3, aiLevel: "easy", ivMin: 0.82, ivMax: 0.9 },
-    { floorMin: 3, floorMax: 4, teamSize: 3, aiLevel: "normal", ivMin: 0.84, ivMax: 0.92 },
-    { floorMin: 5, floorMax: 10, teamSize: 5, aiLevel: "hard", ivMin: 0.84, ivMax: 0.92 },
+    { floorMin: 1, floorMax: 2, teamSize: 3, aiLevel: "easy", ivMin: 0.82, ivMax: 0.9, rewardCp: 10 },
+    { floorMin: 3, floorMax: 4, teamSize: 3, aiLevel: "normal", ivMin: 0.84, ivMax: 0.92, rewardCp: 15 },
+    { floorMin: 5, floorMax: 6, teamSize: 4, aiLevel: "hard", ivMin: 0.88, ivMax: 0.96, rewardCp: 20 },
+    { floorMin: 7, floorMax: 8, teamSize: 4, aiLevel: "hard", ivMin: 0.96, ivMax: 1.02, rewardCp: 30 },
+    { floorMin: 9, floorMax: 10, teamSize: 5, aiLevel: "hard", ivMin: 0.9, ivMax: 0.98, rewardCp: 40 },
   ],
 };
 
@@ -80,6 +88,8 @@ describe("TowerResultView", () => {
     expect(html).toContain("tower.result.wonTitle");
     expect(html).toContain("tower.result.rewardEarned");
     expect(html).toContain("tower.result.nextKicker");
+    expect(html).toContain("tower.result.nextReward");
+    expect(html).toContain("tower.record.cpScopeNote");
     expect(html).toContain("Pidgey");
     expect(html).toContain("Rattata");
     expect(html).toContain("tower.result.continue");
@@ -108,6 +118,7 @@ describe("TowerResultView", () => {
     expect(html).toContain("tower.result.closedBody");
     expect(html).toContain("tower.result.climbAgain");
     expect(html).not.toContain("tower.result.nextKicker");
+    expect(html).not.toContain("tower.result.nextReward");
     expect(html).not.toContain(">tower.result.retire<");
     expect(html).not.toContain("tower.result.nextBody");
   });
@@ -130,6 +141,7 @@ describe("TowerResultView", () => {
     expect(html).toContain("tower.result.rewardNone");
     expect(html).toContain("tower.result.climbAgain");
     expect(html).not.toContain("tower.result.nextKicker");
+    expect(html).not.toContain("tower.result.nextReward");
     expect(html).not.toContain(">tower.result.retire<");
     expect(html).not.toContain("tower.result.wonTitle");
   });

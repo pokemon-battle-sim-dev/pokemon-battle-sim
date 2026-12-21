@@ -67,6 +67,7 @@ class TowerBand:
             "aiLevel": self.ai_level,
             "ivMin": self.iv_min,
             "ivMax": self.iv_max,
+            "rewardCp": TOWER_BAND_REWARD_CP[TOWER_BANDS.index(self)],
         }
 
 
@@ -108,6 +109,12 @@ def tower_config() -> Dict[str, Any]:
         "bands": bands,
         "rewardCpPerFloor": TOWER_REWARD_CP_PER_FLOOR,
         "seedVersion": SEED_VERSION,
+        "bonuses": {
+            "bandFirstClearCp": TOWER_BAND_FIRST_CLEAR_BONUS_CP,
+            "championFloor": TOWER_CHAMPION_FLOOR,
+            "championFirstClearCp": TOWER_CHAMPION_BONUS_CP,
+            "championRepeatClearCp": TOWER_REPEAT_CLEAR_BONUS_CP,
+        },
     }
 
 

@@ -17,7 +17,7 @@ import {
   TowerOpponentSquad,
   TowerRecordCard,
 } from "./TowerParts";
-import { towerBandForFloor } from "./towerModel";
+import { towerBandForFloor, towerFloorReward } from "./towerModel";
 import type { TowerResultState } from "./towerState";
 import type { TowerConfig, TowerRecord } from "./types";
 
@@ -59,6 +59,7 @@ export function TowerResultView({
   const isRetired = result.floorResult === "retired";
   const nextFloor = isMidWin ? result.nextFloor : null;
   const nextBand = nextFloor ? towerBandForFloor(config, nextFloor) : null;
+  const nextReward = nextFloor ? towerFloorReward(config, nextFloor) : null;
   const reachedBand = towerBandForFloor(config, run.current_floor);
   const bandLabel = reachedBand ? t(`tower.bands.${reachedBand.aiLevel}`) : null;
   const baseRewardCp = Math.max(0, result.rewardCp - result.bonusCp);
@@ -218,7 +219,15 @@ export function TowerResultView({
                       })}
                     </p>
                   </div>
-                  {nextBand && <BandBadge level={nextBand.aiLevel} />}
+                  <div className="flex flex-wrap items-center justify-end gap-2">
+                    {nextBand && <BandBadge level={nextBand.aiLevel} />}
+                    {nextReward !== null && (
+                      <span className="tower-chip tower-next-reward">
+                        <SparklesIcon size={13} aria-hidden="true" />
+                        {t("tower.result.nextReward", { cp: nextReward })}
+                      </span>
+                    )}
+                  </div>
                 </div>
                 <div className="mt-4">
                   {result.nextPreview.length > 0 ? (

@@ -19,7 +19,7 @@ import {
   TowerRecordCard,
   TowerSquadList,
 } from "./TowerParts";
-import type { TowerTeamOption } from "./towerModel";
+import { towerFloorReward, type TowerTeamOption } from "./towerModel";
 import type { TowerConfig, TowerRecord } from "./types";
 
 export interface TowerOverviewProps {
@@ -50,6 +50,12 @@ export function TowerOverview({
   const { t } = useTranslation();
   const selected = teamOptions.find((option) => option.id === selectedTeamId) ?? teamOptions[0] ?? null;
   const bandCount = config.bands.length;
+  const floorRewards = config.bands
+    .map((band) => towerFloorReward(config, band.floorMin))
+    .filter((value): value is number => value !== null);
+  const minReward = floorRewards.length > 0 ? Math.min(...floorRewards) : null;
+  const maxReward = floorRewards.length > 0 ? Math.max(...floorRewards) : null;
+  const bonuses = config.bonuses;
   const chips: { key: string; icon: ReactNode; text: string }[] = [
     {
       key: "floors",
@@ -61,11 +67,15 @@ export function TowerOverview({
       icon: <BarChartIcon size={14} aria-hidden="true" />,
       text: t("tower.chips.bands", { count: bandCount }),
     },
-    {
-      key: "reward",
-      icon: <SparklesIcon size={14} aria-hidden="true" />,
-      text: t("tower.chips.reward"),
-    },
+    ...(minReward !== null && maxReward !== null
+      ? [
+          {
+            key: "reward",
+            icon: <SparklesIcon size={14} aria-hidden="true" />,
+            text: t("tower.chips.reward", { min: minReward, max: maxReward }),
+          },
+        ]
+      : []),
     {
       key: "locked",
       icon: <ShieldIcon size={14} aria-hidden="true" />,
@@ -127,7 +137,20 @@ export function TowerOverview({
               <BandBadge level="hard" />
             </div>
           </div>
-          <TowerFloorLadder config={config} />
+          <TowerFloorLadder config={config} currentFloor={record?.bestFloor ?? 0} />
+          {bonuses && (
+            <p className="tower-bonus-note mt-4 flex max-w-4xl items-start gap-2 text-xs leading-relaxed text-fg-secondary">
+              <SparklesIcon size={14} className="mt-0.5 shrink-0 text-primary-text" aria-hidden="true" />
+              <span>
+                {t("tower.overview.bonusNote", {
+                  bandBonus: bonuses.bandFirstClearCp,
+                  championFloor: bonuses.championFloor,
+                  championBonus: bonuses.championFirstClearCp,
+                  repeatBonus: bonuses.championRepeatClearCp,
+                })}
+              </span>
+            </p>
+          )}
         </section>
 
         <section id="tower-setup" className="tower-panel mt-6 rounded-3xl border border-border bg-surface-raised/75 p-5 sm:p-6" aria-labelledby="tower-setup-title">

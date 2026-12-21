@@ -394,7 +394,6 @@ export function TowerPage({ onExit, onGoTeam, onProgressChange }: TowerPageProps
     content = (
       <TowerBattleStage
         battle={battle}
-        run={run}
         config={config}
         band={towerBandForFloor(config, battle.floor)}
         settling={settling}

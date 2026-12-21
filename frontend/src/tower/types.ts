@@ -9,6 +9,16 @@ export interface TowerBand {
   aiLevel: TowerAiLevel;
   ivMin: number;
   ivMax: number;
+  /** Base CP for winning a floor in this band (published by `/tower/config`). */
+  rewardCp?: number;
+}
+
+/** One-time and repeat bonus amounts published alongside the band rewards. */
+export interface TowerBonuses {
+  bandFirstClearCp: number;
+  championFloor: number;
+  championFirstClearCp: number;
+  championRepeatClearCp: number;
 }
 
 export interface TowerConfig {
@@ -16,6 +26,7 @@ export interface TowerConfig {
   bands: TowerBand[];
   rewardCpPerFloor: number;
   seedVersion: number;
+  bonuses?: TowerBonuses;
 }
 
 export type TowerRunStatus = "active" | "retired" | "finished";

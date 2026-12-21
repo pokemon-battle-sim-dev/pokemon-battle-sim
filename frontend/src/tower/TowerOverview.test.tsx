@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { BuiltPokemon, TeamEntryInput } from "../types";
 import { TowerEntryCard } from "./TowerEntryCard";
 import { TowerOverview } from "./TowerOverview";
+import { TowerRunBar } from "./TowerParts";
 import type { TowerTeamOption } from "./towerModel";
 import type { TowerConfig, TowerRecord } from "./types";
 
@@ -22,12 +23,18 @@ const CONFIG: TowerConfig = {
   maxFloors: 10,
   rewardCpPerFloor: 20,
   seedVersion: 1,
+  bonuses: {
+    bandFirstClearCp: 50,
+    championFloor: 10,
+    championFirstClearCp: 100,
+    championRepeatClearCp: 25,
+  },
   bands: [
-    { floorMin: 1, floorMax: 2, teamSize: 3, aiLevel: "easy", ivMin: 0.82, ivMax: 0.9 },
-    { floorMin: 3, floorMax: 4, teamSize: 3, aiLevel: "normal", ivMin: 0.84, ivMax: 0.92 },
-    { floorMin: 5, floorMax: 6, teamSize: 4, aiLevel: "normal", ivMin: 0.86, ivMax: 0.94 },
-    { floorMin: 7, floorMax: 8, teamSize: 4, aiLevel: "hard", ivMin: 0.96, ivMax: 1.02 },
-    { floorMin: 9, floorMax: 10, teamSize: 5, aiLevel: "hard", ivMin: 0.84, ivMax: 0.92 },
+    { floorMin: 1, floorMax: 2, teamSize: 3, aiLevel: "easy", ivMin: 0.82, ivMax: 0.9, rewardCp: 10 },
+    { floorMin: 3, floorMax: 4, teamSize: 3, aiLevel: "normal", ivMin: 0.84, ivMax: 0.92, rewardCp: 15 },
+    { floorMin: 5, floorMax: 6, teamSize: 4, aiLevel: "hard", ivMin: 0.88, ivMax: 0.96, rewardCp: 20 },
+    { floorMin: 7, floorMax: 8, teamSize: 4, aiLevel: "hard", ivMin: 0.96, ivMax: 1.02, rewardCp: 30 },
+    { floorMin: 9, floorMax: 10, teamSize: 5, aiLevel: "hard", ivMin: 0.9, ivMax: 0.98, rewardCp: 40 },
   ],
 };
 
@@ -128,6 +135,30 @@ describe("TowerOverview", () => {
     expect(html).toContain("tower.errors.invalidTeam");
   });
 
+  it("previews band rewards on every rung and marks the best floor as current", () => {
+    const html = renderOverview();
+    expect(html.match(/aria-current="step"/g)).toHaveLength(1);
+    expect(html).toContain('aria-label="tower.overview.floorAriaReward" aria-current="step"');
+    expect(html.match(/tower-ladder__reward/g)).toHaveLength(10);
+    expect(html).toContain("tower.overview.floorRewardNote");
+    expect(html).toContain("tower.chips.reward");
+    expect(html).toContain("tower.overview.bonusNote");
+    expect(html).toContain("tower.record.cpScopeNote");
+  });
+
+  it("keeps reward previews usable when an older server omits bonus metadata", () => {
+    const html = renderOverview({ config: { ...CONFIG, bonuses: undefined } });
+    expect(html).not.toContain("tower.overview.bonusNote");
+    expect(html.match(/tower-ladder__reward/g)).toHaveLength(10);
+    expect(html).toContain("tower.chips.reward");
+  });
+
+  it("marks no rung current before the first floor has been cleared", () => {
+    const html = renderOverview({ record: { bestFloor: 0, totalWins: 0, totalRuns: 0, totalCp: 0 } });
+    expect(html).not.toContain('aria-current="step"');
+    expect(html).not.toContain("is-current");
+  });
+
   it("renders the landing entry card as a navigational call to action", () => {
     const html = renderToStaticMarkup(createElement(TowerEntryCard, { onOpen: () => undefined }));
     expect(html).toContain('data-testid="tower-entry-card"');
@@ -137,5 +168,32 @@ describe("TowerOverview", () => {
     expect(html).toContain("tower.entry.cpWin");
     const bars = html.match(/class="tower-entry__bar(?:\s|")/g) ?? [];
     expect(bars).toHaveLength(10);
+  });
+
+  it("previews this floor's reward in the battle run bar and hides it when unknown", () => {
+    const band = CONFIG.bands[2];
+    const html = renderToStaticMarkup(
+      createElement(TowerRunBar, {
+        floor: 5,
+        maxFloors: 10,
+        band,
+        rewardCp: 20,
+        onRetire: () => undefined,
+      })
+    );
+    expect(html).toContain("tower.battle.rewardPreview");
+    expect(html).toContain("tower.battle.rewardPreviewAria");
+    expect(html).not.toContain("tower.battle.cpChip");
+    const hidden = renderToStaticMarkup(
+      createElement(TowerRunBar, {
+        floor: 5,
+        maxFloors: 10,
+        band,
+        rewardCp: null,
+        onRetire: () => undefined,
+      })
+    );
+    expect(hidden).not.toContain("tower-run-bar__cp");
+    expect(hidden).toContain("tower.battle.floorChip");
   });
 });

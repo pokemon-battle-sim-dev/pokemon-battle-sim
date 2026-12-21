@@ -10,7 +10,7 @@ import {
 } from "../components/Icons";
 import { PokemonAnimatedSprite } from "../components/PokemonAnimatedSprite";
 import { titleCase, typeColor } from "../utils/format";
-import { towerBandForFloor, towerFloorList } from "./towerModel";
+import { towerBandForFloor, towerFloorList, towerFloorReward } from "./towerModel";
 import type { TowerAiLevel, TowerBand, TowerConfig, TowerOpponentPreview, TowerRecord } from "./types";
 
 export function TowerBackdrop() {
@@ -229,6 +229,9 @@ export function TowerRecordCard({
           </div>
         ))}
       </dl>
+      <p className="tower-record-scope mt-4 border-t border-border/60 pt-3 text-[11px] leading-relaxed text-fg-secondary">
+        {t("tower.record.cpScopeNote")}
+      </p>
     </section>
   );
 }
@@ -255,11 +258,16 @@ export function TowerFloorLadder({
                 ? "is-current"
                 : "is-upcoming";
           const bandLabel = t(`tower.bands.${band.aiLevel}`);
+          const reward = towerFloorReward(config, floor);
+          const ariaLabel =
+            reward !== null
+              ? t("tower.overview.floorAriaReward", { floor, band: bandLabel, cp: reward })
+              : t("tower.overview.floorAria", { floor, band: bandLabel });
           return (
             <li
               key={floor}
               className={`tower-ladder__step tower-ladder__step--${band.aiLevel} ${state}`}
-              aria-label={t("tower.overview.floorAria", { floor, band: bandLabel })}
+              aria-label={ariaLabel}
               aria-current={state === "is-current" ? "step" : undefined}
             >
               <span className="tower-ladder__node">
@@ -273,6 +281,11 @@ export function TowerFloorLadder({
               <span className="tower-ladder__meta">
                 {t("tower.overview.teamSizeNote", { count: band.teamSize })}
               </span>
+              {reward !== null && (
+                <span className="tower-ladder__reward">
+                  {t("tower.overview.floorRewardNote", { cp: reward })}
+                </span>
+              )}
             </li>
           );
         })}
@@ -363,14 +376,15 @@ export function TowerRunBar({
   floor,
   maxFloors,
   band,
-  cp,
+  rewardCp,
   onRetire,
   disabled = false,
 }: {
   floor: number;
   maxFloors: number;
   band: TowerBand | null;
-  cp: number;
+  /** Base CP for winning this floor; hidden when the config does not publish it. */
+  rewardCp: number | null;
   onRetire: () => void;
   disabled?: boolean;
 }) {
@@ -394,10 +408,15 @@ export function TowerRunBar({
           ))}
         </span>
         <span className="tower-run-bar__spacer" />
-        <span className="tower-run-bar__cp">
-          <SparklesIcon size={13} aria-hidden="true" />
-          {t("tower.battle.cpChip", { cp })}
-        </span>
+        {rewardCp !== null && (
+          <span
+            className="tower-run-bar__cp"
+            title={t("tower.battle.rewardPreviewAria", { cp: rewardCp })}
+          >
+            <SparklesIcon size={13} aria-hidden="true" />
+            {t("tower.battle.rewardPreview", { cp: rewardCp })}
+          </span>
+        )}
         <button
           type="button"
           className="tower-run-bar__retire"

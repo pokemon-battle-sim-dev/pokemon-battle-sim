@@ -7,11 +7,11 @@ import { useBattle } from "../hooks/useBattle";
 import { useBattleAnimations } from "../hooks/useBattleAnimations";
 import { mergeActive } from "../utils/presentation";
 import { TowerBackdrop, TowerRunBar, PRIMARY_BUTTON, SECONDARY_BUTTON, DANGER_BUTTON, TowerNotice } from "./TowerParts";
-import type { TowerBand, TowerBattleInfo, TowerConfig, TowerRun } from "./types";
+import { towerFloorReward } from "./towerModel";
+import type { TowerBand, TowerBattleInfo, TowerConfig } from "./types";
 
 export interface TowerBattleStageProps {
   battle: TowerBattleInfo;
-  run: TowerRun;
   config: TowerConfig;
   band: TowerBand | null;
   typeChart?: Record<string, Record<string, number>>;
@@ -30,7 +30,6 @@ export interface TowerBattleStageProps {
  */
 export function TowerBattleStage({
   battle,
-  run,
   config,
   band,
   typeChart,
@@ -156,7 +155,7 @@ export function TowerBattleStage({
       floor={battle.floor}
       maxFloors={config.maxFloors}
       band={band}
-      cp={run.earned_cp}
+      rewardCp={towerFloorReward(config, battle.floor)}
       onRetire={onRequestRetire}
       disabled={settling}
     />
