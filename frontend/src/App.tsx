@@ -16,6 +16,7 @@ import { MyTeamsPage } from "./pages/MyTeamsPage";
 import { ChampionPage } from "./pages/ChampionPage";
 import { GymsPage } from "./pages/GymsPage";
 import { TierListPage } from "./pages/TierListPage";
+import { GuidesPage } from "./pages/GuidesPage";
 import { ReferencePage } from "./components/reference/ReferencePage";
 import { parsePvpHash, pvpBattleHash, type PvpRoute } from "./api/pvpAdapter";
 import { useBootstrap } from "./hooks/useBootstrap";
@@ -30,7 +31,12 @@ import { AppHeader, type HeaderPage } from "./components/AppHeader";
 import { AppRail } from "./components/shell/AppRail";
 import { MobileTabBar } from "./components/shell/MobileTabBar";
 import { useRailCollapsed } from "./components/shell/useRailCollapsed";
-import { RAIL_ROUTES, findRailRouteByHash, type RailNavId } from "./components/shell/nav";
+import {
+  RAIL_ROUTES,
+  findRailRouteByHash,
+  parseGuideHash,
+  type RailNavId,
+} from "./components/shell/nav";
 import {
   OnboardingModal,
   shouldShowOnboarding,
@@ -57,7 +63,8 @@ export type Page =
   | "tower"
   | "games"
   | "teams"
-  | "champion";
+  | "champion"
+  | "guides";
 
 /** Pages whose hash paths are resolved directly from RAIL_ROUTES. */
 function isStaticRailPage(page: Page): boolean {
@@ -71,13 +78,20 @@ function isStaticRailPage(page: Page): boolean {
     page === "tower" ||
     page === "games" ||
     page === "teams" ||
-    page === "champion"
+    page === "champion" ||
+    page === "guides"
   );
 }
 
 function refIdFromLocation(): RailNavId | null {
   const route = findRailRouteByHash(window.location.hash);
   return route?.page === "ref" ? route.id : null;
+}
+
+/** `#/guides/<slug>` → the slug; `#/guides`, other hashes or a malformed slug → null. */
+function guideSlugFromLocation(): string | null {
+  const slug = parseGuideHash(window.location.hash);
+  return slug ? slug : null;
 }
 
 interface PendingLeave {
@@ -96,6 +110,7 @@ function toHeaderPage(page: Page, refPageId?: RailNavId | null): HeaderPage {
   if (page === "gyms") return "gyms";
   if (page === "landing") return "landing";
   if (page === "account" || page === "teams") return "account";
+  if (page === "guides") return "guides";
   if (page === "ref") return refPageId === "tierlist" ? "tierlist" : "landing";
   if (page === "games") return "landing";
   return "team";
@@ -131,6 +146,7 @@ function pageFromLocation(): Page {
   if (isLocalBattleHash()) return "local";
   if (isDailyChallengeHash()) return "daily";
   if (accountRouteFromHash()) return "account";
+  if (parseGuideHash(hash) !== null) return "guides";
   const route = findRailRouteByHash(hash);
   if (route && isStaticRailPage(route.page)) return route.page;
   return "landing";
@@ -155,6 +171,7 @@ function AppInner() {
   const { openNewBuilder } = useTeamBuilder();
   const [page, setPage] = useState<Page>(pageFromLocation);
   const [refPageId, setRefPageId] = useState<RailNavId | null>(refIdFromLocation);
+  const [guideSlug, setGuideSlug] = useState<string | null>(guideSlugFromLocation);
   const [accountTab, setAccountTab] = useState<AccountHubTab>(
     () => accountRouteFromHash()?.tab ?? "overview"
   );
@@ -258,6 +275,13 @@ function AppInner() {
           setPage("battle");
           return;
         }
+        const guide = parseGuideHash(window.location.hash);
+        if (guide !== null) {
+          setGuideSlug(guide || null);
+          if (page === "pvp") setPvpRoute(null);
+          setPage("guides");
+          return;
+        }
         const railRoute = findRailRouteByHash(window.location.hash);
         if (
           railRoute &&
@@ -285,7 +309,8 @@ function AppInner() {
           page === "tower" ||
           page === "games" ||
           page === "teams" ||
-          page === "champion"
+          page === "champion" ||
+          page === "guides"
         ) {
           setPage("landing");
         }
@@ -614,6 +639,8 @@ function AppInner() {
     content = <MyTeamsPage onOpenBuilder={() => handleRailSelect("team")} />;
   } else if (page === "champion") {
     content = <ChampionPage />;
+  } else if (page === "guides") {
+    content = <GuidesPage slug={guideSlug} />;
   } else if (page === "tower") {
     content = (
       <TowerPage

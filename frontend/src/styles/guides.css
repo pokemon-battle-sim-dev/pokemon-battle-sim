@@ -1,0 +1,46 @@
+/*
+ * WP7 Guides — only what Tailwind utilities cannot express cleanly.
+ * Layout, cards and typography live in pages/GuidesPage.tsx as utility
+ * classes; this sheet adds the hero's decorative backdrop and the card
+ * hover transition, all built from semantic tokens so light and dark themes
+ * follow the same rules as the other pages.
+ */
+
+.guides-page .guide-hero::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(120% 140% at 100% 0%, color-mix(in srgb, var(--color-primary) 26%, transparent), transparent 55%),
+    radial-gradient(90% 120% at 0% 100%, color-mix(in srgb, var(--color-accent) 16%, transparent), transparent 55%);
+}
+
+.guides-page .guide-hero::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  opacity: 0.5;
+  background-image: radial-gradient(circle, color-mix(in srgb, var(--color-fg) 12%, transparent) 1px, transparent 1.2px);
+  background-size: 22px 22px;
+  mask-image: linear-gradient(100deg, transparent 20%, currentColor 90%);
+  -webkit-mask-image: linear-gradient(100deg, transparent 20%, currentColor 90%);
+}
+
+.guides-page .guide-card {
+  transition: border-color var(--duration-fast, 150ms) ease, background-color var(--duration-fast, 150ms) ease;
+}
+
+.guides-page .guide-card:hover {
+  border-color: var(--color-border-hover, var(--color-border-strong));
+  background-color: var(--color-surface-hover);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .guides-page .guide-card {
+    transition: none;
+  }
+}

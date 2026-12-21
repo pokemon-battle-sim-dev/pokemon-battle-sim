@@ -18,7 +18,6 @@ export type ReferencePageId =
   | "forum"
   | "meta"
   | "tools"
-  | "guides"
   | "pokepuzzle"
   | "tierlist"
   | "quiz"
@@ -248,52 +247,6 @@ export const REFERENCE_PAGES: ReferencePageSpec[] = [
             meta: "By format",
             body: "Which Pokémon outspeed yours under common spreads.",
             tags: ["Planned"],
-          },
-        ],
-      },
-    ],
-    actions: [
-      { label: "Open the Type Chart", to: "#/types", primary: true },
-      { label: "Open Team Builder", to: "#/team" },
-    ],
-  },
-  {
-    id: "guides",
-    kind: "readonly",
-    kicker: "Learn",
-    title: "Guides",
-    lead:
-      "Short, practical write-ups on building a team: from the first six picks to reading tournament data.",
-    statusNote:
-      "Static article previews — the full guides are not written for this simulator yet. The cards show the reference's four topics.",
-    sections: [
-      {
-        id: "articles",
-        title: "Guide topics",
-        cards: [
-          {
-            title: "VGC, step by step",
-            meta: "Reading time · 8 min",
-            body: "From choosing a restricted lead to your first best-of-three.",
-            tags: ["Sample article"],
-          },
-          {
-            title: "Reading tournament data",
-            meta: "Reading time · 6 min",
-            body: "What usage and win rate can — and cannot — tell you.",
-            tags: ["Sample article"],
-          },
-          {
-            title: "Team builders compared",
-            meta: "Reading time · 5 min",
-            body: "How a builder's coverage view changes the way you pick Pokémon.",
-            tags: ["Sample article"],
-          },
-          {
-            title: "The type chart, explained",
-            meta: "Reading time · 7 min",
-            body: "Why dual types multiply, and how to spot a defensive gap fast.",
-            tags: ["Sample article"],
           },
         ],
       },
