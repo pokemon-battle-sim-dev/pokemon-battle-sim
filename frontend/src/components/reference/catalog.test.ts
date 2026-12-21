@@ -36,7 +36,6 @@ const EXPECTED_IDS = [
   "quiz",
   "battlesFriends",
   "library",
-  "gyms",
 ];
 
 describe("reference catalog", () => {

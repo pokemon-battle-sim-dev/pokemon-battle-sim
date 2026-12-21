@@ -54,10 +54,6 @@ describe("ReferencePage", () => {
     expect(library).toContain("Thunderbolt");
     expect(library).toContain("Leftovers");
 
-    const gyms = render("gyms");
-    expect(gyms).toContain("Brock");
-    expect(gyms).toContain("Boulder Badge");
-    expect(gyms).toContain("Blue");
   });
 
   it("shows deferred pages as an explanation, never with a mock interactive widget", () => {

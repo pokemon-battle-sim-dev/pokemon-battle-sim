@@ -1,0 +1,30 @@
+/*
+ * WP12 Gyms — only what Tailwind utilities cannot express cleanly.
+ * Layout, cards and typography live in pages/GymsPage.tsx as utility classes;
+ * this sheet adds the hero's decorative backdrop, built from semantic tokens
+ * so light and dark themes follow the same rules.
+ */
+
+.gyms-page .gym-hero::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(120% 140% at 100% 0%, color-mix(in srgb, var(--color-primary) 26%, transparent), transparent 55%),
+    radial-gradient(90% 120% at 0% 100%, color-mix(in srgb, var(--color-warning, var(--color-accent)) 14%, transparent), transparent 55%);
+}
+
+.gyms-page .gym-hero::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  opacity: 0.5;
+  background-image: radial-gradient(circle, color-mix(in srgb, var(--color-fg) 12%, transparent) 1px, transparent 1.2px);
+  background-size: 22px 22px;
+  mask-image: linear-gradient(100deg, transparent 20%, currentColor 90%);
+  -webkit-mask-image: linear-gradient(100deg, transparent 20%, currentColor 90%);
+}
