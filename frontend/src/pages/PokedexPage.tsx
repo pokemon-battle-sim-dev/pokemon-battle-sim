@@ -1,4 +1,4 @@
-import { useMemo, useState, type CSSProperties } from "react";
+import { useEffect, useMemo, useState, type CSSProperties } from "react";
 import { useTranslation } from "react-i18next";
 import type { PokedexCatalog } from "../types";
 import {
@@ -12,7 +12,7 @@ import {
 import { getPokemonImage } from "../utils/pokemonAssets";
 import { PokedexDetail } from "../components/pokedex/PokedexDetail";
 import { TypeBadge, TypeIcon } from "../components/TypeIcon";
-import { ArrowLeftIcon, DenseGridIcon, GridIcon, SearchIcon } from "../components/Icons";
+import { ArrowLeftIcon, CloseIcon, DenseGridIcon, GridIcon, SearchIcon } from "../components/Icons";
 
 type ExtendedSort = SortOrder | "bst";
 
@@ -36,6 +36,17 @@ export function PokedexPage({
   const [typeFilter, setTypeFilter] = useState<string | null>(null);
   const [sortOrder, setSortOrder] = useState<ExtendedSort>("asc");
   const [dense, setDense] = useState(false);
+  const [wide, setWide] = useState(
+    () => typeof window !== "undefined" && window.matchMedia("(min-width: 1280px)").matches
+  );
+
+  useEffect(() => {
+    const media = window.matchMedia("(min-width: 1280px)");
+    const sync = () => setWide(media.matches);
+    sync();
+    media.addEventListener("change", sync);
+    return () => media.removeEventListener("change", sync);
+  }, []);
 
   const filtered = useMemo(() => {
     const base = filterAndSortSpecies(
@@ -52,7 +63,7 @@ export function PokedexPage({
     return base;
   }, [catalog, query, typeFilter, sortOrder]);
 
-  if (selected) {
+  if (selected && !wide) {
     return (
       <PokedexDetail
         name={selected}
@@ -63,29 +74,8 @@ export function PokedexPage({
     );
   }
 
-  return (
-    <div className="app">
-      <div className="page-heading">
-        <div>
-          <div className="nav-kicker">{t("pokedex.kicker")}</div>
-          <h1>{t("pokedex.title")}</h1>
-        </div>
-        <div className="heading-actions">
-          <button
-            type="button"
-            className="nav-btn nav-btn-secondary"
-            onClick={() => setDense((v) => !v)}
-          >
-            {dense ? <GridIcon size={15} /> : <DenseGridIcon size={15} />}
-            <span>{dense ? t("pokedex.looseGrid") : t("pokedex.denseGrid")}</span>
-          </button>
-          <button type="button" className="nav-btn nav-btn-quiet" onClick={onBack}>
-            <ArrowLeftIcon size={15} />
-            <span>{t("pokedex.backToTeam")}</span>
-          </button>
-        </div>
-      </div>
-
+  const list = (
+    <div className="pokedex-list-pane">
       <div className="filter-bar">
         <div className="search-input-wrap">
           <SearchIcon size={15} />
@@ -136,11 +126,12 @@ export function PokedexPage({
           return (
             <div
               key={name}
-              className="species-cell"
+              className={`species-cell${selected === name ? " is-selected" : ""}`}
               style={{ "--type-accent": typeColor(p.types[0] ?? "normal") } as CSSProperties}
               onClick={() => setSelected(name)}
               role="button"
               tabIndex={0}
+              aria-pressed={selected === name}
               onKeyDown={(e) => {
                 if (e.key === "Enter" || e.key === " ") {
                   e.preventDefault();
@@ -197,6 +188,72 @@ export function PokedexPage({
             {t("pokedex.clearFilter")}
           </button>
         </div>
+      )}
+    </div>
+  );
+
+  return (
+    <div className="app pokedex-page">
+      <div className="page-heading">
+        <div>
+          <div className="nav-kicker">{t("pokedex.kicker")}</div>
+          <h1>{t("pokedex.title")}</h1>
+        </div>
+        <div className="heading-actions">
+          <button
+            type="button"
+            className="nav-btn nav-btn-secondary"
+            onClick={() => setDense((v) => !v)}
+          >
+            {dense ? <GridIcon size={15} /> : <DenseGridIcon size={15} />}
+            <span>{dense ? t("pokedex.looseGrid") : t("pokedex.denseGrid")}</span>
+          </button>
+          <button type="button" className="nav-btn nav-btn-quiet" onClick={onBack}>
+            <ArrowLeftIcon size={15} />
+            <span>{t("pokedex.backToTeam")}</span>
+          </button>
+        </div>
+      </div>
+
+      {wide ? (
+        <div className="pokedex-split">
+          {list}
+          <aside className="pokedex-detail-pane" aria-label={t("pokedex.detailPane")}>
+            {selected ? (
+              <>
+                <div className="pokedex-detail-pane-head">
+                  <span>{t("pokedex.detailPane")}</span>
+                  <button
+                    type="button"
+                    className="pokedex-detail-close"
+                    onClick={() => setSelected(null)}
+                    aria-label={t("pokedex.closeDetail")}
+                  >
+                    <CloseIcon size={15} />
+                  </button>
+                </div>
+                <PokedexDetail
+                  key={selected}
+                  name={selected}
+                  catalog={catalog}
+                  onBack={() => setSelected(null)}
+                  onBuild={onBuild}
+                  embedded
+                />
+              </>
+            ) : (
+              <div className="pokedex-detail-empty">
+                <span className="pokedex-detail-empty-mark">
+                  <SearchIcon size={20} />
+                </span>
+                <strong>{t("pokedex.detailPaneEmptyTitle")}</strong>
+                <p>{t("pokedex.detailPaneEmptyBody")}</p>
+              </div>
+            )}
+          </aside>
+        </div>
+      ) : (
+        list
       )}
     </div>
   );

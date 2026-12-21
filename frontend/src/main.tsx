@@ -25,6 +25,9 @@ import "./styles/fonts.css";
 // App shell density + rail/dock geometry. Imported last so its root density
 // (15.264px at the default UI scale) wins over the foundation's 100% root.
 import "./styles/shell.css";
+// Page-level restyle layer (Landing, Pokédex, Team Builder, Daily, Account,
+// Battle). Imported last so it wins over the legacy per-view stylesheets.
+import "./styles/pages.css";
 
 ReactDOM.createRoot(document.getElementById("root")!).render(
   <React.StrictMode>

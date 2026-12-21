@@ -679,7 +679,7 @@ export function DailyChallengePage({
         className="pointer-events-none absolute inset-x-0 top-0 h-[460px] opacity-90"
         style={{
           background:
-            "radial-gradient(60% 100% at 15% 0%, rgba(235,87,96,0.20) 0%, transparent 65%), radial-gradient(45% 80% at 90% 5%, rgba(244,199,91,0.16) 0%, transparent 70%)",
+            "radial-gradient(60% 100% at 15% 0%, color-mix(in srgb, var(--color-danger) 16%, transparent) 0%, transparent 65%), radial-gradient(45% 80% at 90% 5%, color-mix(in srgb, var(--color-accent) 12%, transparent) 0%, transparent 70%)",
         }}
       />
       <div className="relative mx-auto w-full max-w-6xl px-4 pb-16 pt-5 sm:px-6 lg:pt-8">
