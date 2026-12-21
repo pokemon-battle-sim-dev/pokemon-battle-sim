@@ -147,7 +147,8 @@ export function getDayReceipt(
     if (key === todayKey) todayRecords.push(record);
   }
 
-  todayRecords.sort((a, b) => a.endedAt - b.endedAt);
+  // Newest first: the receipt always shows the latest four battles of the day.
+  todayRecords.sort((a, b) => b.endedAt - a.endedAt);
   const todayLines = todayRecords.map(toReceiptLine);
   return {
     todayLines,

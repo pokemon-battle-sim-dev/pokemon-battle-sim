@@ -297,6 +297,7 @@
 
 .acct-profile-actions .acct-edit-btn {
   gap: var(--space-2);
+  min-height: 2.75rem;
 }
 
 .acct-profile-edit {
@@ -339,6 +340,7 @@
 }
 
 .acct-art-main .acct-hub-tab {
+  min-height: 2.75rem;
   padding: var(--space-3) var(--space-3_5);
   border-bottom-width: 2px;
   color: var(--color-muted);
@@ -798,7 +800,7 @@
 
 .acct-receipt-cta {
   margin-top: var(--space-4);
-  min-height: 2.35rem;
+  min-height: 2.75rem;
   padding: var(--space-2) var(--space-4);
   border-radius: var(--radius-full);
   background: var(--color-primary);
@@ -822,7 +824,8 @@
 
 .acct-receipt-link {
   margin-top: var(--space-3);
-  padding: var(--space-1) var(--space-2);
+  min-height: 2.75rem;
+  padding: var(--space-2) var(--space-3);
   border-radius: var(--radius-md);
   color: var(--receipt-ink);
   font-family: var(--font-mono);
@@ -924,12 +927,20 @@
   }
 
   .acct-profile-stat dt {
-    font-size: 0.59rem;
+    font-size: 0.6875rem;
     letter-spacing: 0.04em;
   }
 
   .acct-art-main .acct-hub-tab {
+    flex: 1 1 auto;
+    justify-content: center;
     padding-inline: var(--space-2_5);
+  }
+
+  .acct-art-main .acct-hub-tabs {
+    flex-wrap: wrap;
+    overflow-x: visible;
+    row-gap: var(--space-1);
   }
 
   .acct-mastery-card {
@@ -955,12 +966,37 @@
 
   .acct-evo-pill {
     padding-inline: var(--space-2);
-    font-size: 0.59rem;
+    font-size: 0.6875rem;
     letter-spacing: -0.02em;
   }
 
   .acct-receipt {
     padding: var(--space-5) var(--space-4) var(--space-4);
+  }
+
+  .acct-receipt-sub,
+  .acct-receipt-cols,
+  .acct-receipt-date span,
+  .acct-receipt-id,
+  .acct-receipt-stamp > span {
+    font-size: 0.6875rem;
+  }
+
+  .acct-receipt-row,
+  .acct-receipt-more,
+  .acct-receipt-hint {
+    font-size: 0.75rem;
+    line-height: 1.45;
+  }
+
+  .acct-receipt-summary span {
+    font-size: 0.6875rem;
+    letter-spacing: 0.03em;
+    line-height: 1.3;
+  }
+
+  .acct-receipt-stamp strong {
+    font-size: var(--text-sm);
   }
 }
 

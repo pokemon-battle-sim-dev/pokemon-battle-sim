@@ -1,6 +1,7 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
+import i18n from "../../i18n";
 import type { AccountProfile } from "../../data/accountStore";
 import { TRAINER_TITLES } from "../../utils/trainerProfile";
 import { DayReceiptCard } from "./DayReceiptCard";
@@ -9,6 +10,10 @@ import { ProfileBannerCard } from "./ProfileBannerCard";
 
 const now = new Date(2026, 11, 22, 15, 0, 0).getTime();
 const morning = new Date(2026, 11, 22, 9, 0, 0).getTime();
+
+afterEach(async () => {
+  await i18n.changeLanguage("en");
+});
 
 const account: AccountProfile = {
   username: "tester",
@@ -95,7 +100,8 @@ describe("Account art cards", () => {
     expect(zh).toContain("它是谁？");
   });
 
-  it("renders today's ledger, stats and a primary daily challenge CTA", () => {
+  it("renders today's ledger, stats and a primary daily challenge CTA", async () => {
+    await i18n.changeLanguage("en");
     const html = renderToStaticMarkup(
       createElement(DayReceiptCard, { account, isZh: false, now })
     );
@@ -110,6 +116,44 @@ describe("Account art cards", () => {
     expect(html).toContain("TRAINER ID");
     expect(html).toContain("1 played");
 
+    await i18n.changeLanguage("zh");
+    const zh = renderToStaticMarkup(
+      createElement(DayReceiptCard, {
+        account: {
+          ...account,
+          battleHistory: [
+            { ...account.battleHistory[0], id: "zh-normal", endedAt: morning },
+            {
+              ...account.battleHistory[0],
+              id: "zh-hard",
+              aiDifficulty: "hard",
+              endedAt: morning + 60_000,
+            },
+            {
+              ...account.battleHistory[0],
+              id: "zh-mcts",
+              aiDifficulty: "mcts",
+              endedAt: morning + 120_000,
+            },
+          ],
+        },
+        isZh: true,
+        now,
+      })
+    );
+    expect(zh).toContain("本地对战 · 普通");
+    expect(zh).toContain("本地对战 · 困难");
+    expect(zh).toContain("本地对战 · 蒙特卡洛");
+    expect(zh).toContain("胜 +15 积分");
+    expect(zh).toContain("今日");
+    expect(zh).toContain("训练家 ID");
+    expect(zh).not.toContain("Normal");
+    expect(zh).not.toContain("Hard");
+    expect(zh).not.toContain("Mcts");
+    expect(zh).not.toContain("+15 pts");
+    expect(zh).not.toContain("TODAY");
+    expect(zh).not.toContain("TRAINER ID");
+
     const empty = renderToStaticMarkup(
       createElement(DayReceiptCard, {
         account: { ...account, battleHistory: [] },
@@ -120,5 +164,25 @@ describe("Account art cards", () => {
     expect(empty).toContain("尚无已结算对战");
     expect(empty).toContain("进入每日挑战");
     expect(empty).toContain("0 场对战");
+  });
+
+  it("shows the newest four battles of a six-battle day and counts the hidden older ones", async () => {
+    await i18n.changeLanguage("en");
+    const sixBattles = Array.from({ length: 6 }, (_, index) => ({
+      ...account.battleHistory[0],
+      id: `b${index}`,
+      endedAt: morning + index * 60_000,
+      aiDifficulty: "hard",
+      winner: (index < 2 ? "opponent" : "player") as "opponent" | "player",
+    }));
+    const html = renderToStaticMarkup(
+      createElement(DayReceiptCard, {
+        account: { ...account, battleHistory: sixBattles },
+        now,
+      })
+    );
+    expect(html.match(/Win \+20 pts/g)).toHaveLength(4);
+    expect(html).not.toContain("Loss +2 pts");
+    expect(html).toContain("+2 more in the full receipt");
   });
 });

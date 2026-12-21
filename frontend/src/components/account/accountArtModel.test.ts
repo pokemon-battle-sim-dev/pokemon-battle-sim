@@ -94,7 +94,7 @@ describe("accountArtModel day receipt", () => {
     expect(localDayKey(new Date(2026, 0, 5, 0, 1, 0).getTime())).toBe("2026-01-05");
   });
 
-  it("collects only today's record lines, sorted by ending time", () => {
+  it("collects only today's record lines, newest first", () => {
     const receipt = getDayReceipt(
       [
         battle("yesterday-win", yesterday, { winner: "player" }),
@@ -111,19 +111,38 @@ describe("accountArtModel day receipt", () => {
     expect(receipt.todayBattles).toBe(2);
     expect(receipt.todayWins).toBe(1);
     expect(receipt.activeDays).toBe(2);
-    expect(receipt.todayLines.map((line) => line.id)).toEqual(["today-win", "today-loss"]);
+    expect(receipt.todayLines.map((line) => line.id)).toEqual(["today-loss", "today-win"]);
     expect(receipt.todayLines[0]).toMatchObject({
-      result: "win",
-      points: 15,
-      mode: "local",
-      difficulty: "normal",
-    });
-    expect(receipt.todayLines[1]).toMatchObject({
       result: "loss",
       points: 2,
       mode: "online",
       turns: 9,
     });
+    expect(receipt.todayLines[1]).toMatchObject({
+      result: "win",
+      points: 15,
+      mode: "local",
+      difficulty: "normal",
+    });
+  });
+
+  it("orders a six-battle day newest first so the latest four survive the receipt slice", () => {
+    const sixBattles = Array.from({ length: 6 }, (_, index) =>
+      battle(`today-${index}`, morning + index * 60_000, {
+        aiDifficulty: "hard",
+        winner: index < 2 ? "opponent" : "player",
+      })
+    );
+    const receipt = getDayReceipt(sixBattles, now);
+    expect(receipt.todayLines.map((line) => line.id)).toEqual([
+      "today-5",
+      "today-4",
+      "today-3",
+      "today-2",
+      "today-1",
+      "today-0",
+    ]);
+    expect(receipt.todayLines.slice(0, 4).every((line) => line.result === "win")).toBe(true);
   });
 
   it("handles draws, tower records and an empty history", () => {
