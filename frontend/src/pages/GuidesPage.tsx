@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { useEffect, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { ArrowLeftIcon, ArrowRightIcon, BookIcon, ClockIcon } from "../components/Icons";
 import {
@@ -22,11 +22,19 @@ import "../styles/guides.css";
 const FOCUS_RING =
   "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-bg";
 
+/*
+ * T106 F3: `--color-primary-text` is the light violet chosen to pass AA as text
+ * on the dark palettes; on the light palettes that same violet is only 3.1:1 on
+ * white. `--guide-accent` (styles/guides.css) is this page's text-safe accent:
+ * the dark-palette text token by default, each theme's own primary otherwise.
+ */
+const ACCENT_TEXT = "text-[color:var(--guide-accent)]";
+
 const BACK_LINK =
-  `inline-flex w-fit items-center gap-1.5 text-sm font-semibold text-fg-secondary no-underline transition-colors hover:text-fg ${FOCUS_RING}`;
+  `inline-flex min-h-[44px] w-fit items-center gap-1.5 text-sm font-semibold text-fg-secondary no-underline transition-colors hover:text-fg ${FOCUS_RING}`;
 
 const CHIP_LINK =
-  `inline-flex items-center gap-1.5 rounded-lg border border-border bg-surface px-3 py-1.5 text-sm font-semibold text-primary no-underline transition-colors hover:border-primary/50 hover:bg-primary-soft hover:text-primary ${FOCUS_RING}`;
+  `inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border border-border bg-surface px-3 py-1.5 text-sm font-semibold ${ACCENT_TEXT} no-underline transition-colors hover:border-primary/50 hover:bg-primary-soft hover:text-[color:var(--guide-accent)] ${FOCUS_RING}`;
 
 function BackLink({ href, label }: { href: string; label: string }) {
   return (
@@ -50,7 +58,7 @@ function Hero({
 }) {
   return (
     <header className="guide-hero relative isolate overflow-hidden rounded-3xl border border-border bg-surface-raised p-6 shadow-lg sm:p-8 lg:p-10">
-      <span className="inline-flex items-center gap-2 rounded-full border border-primary/25 bg-primary-soft px-2.5 py-1 text-2xs font-semibold uppercase tracking-[0.18em] text-primary">
+      <span className={`inline-flex items-center gap-2 rounded-full border border-primary/25 bg-primary-soft px-2.5 py-1 text-2xs font-semibold uppercase tracking-[0.18em] ${ACCENT_TEXT}`}>
         <BookIcon className="h-3.5 w-3.5" aria-hidden="true" />
         {kicker}
       </span>
@@ -98,7 +106,7 @@ function GuideIndex() {
                 </div>
                 <h2 className="font-heading text-xl leading-snug text-fg sm:text-2xl">{article.title}</h2>
                 <p className="text-sm leading-relaxed text-fg-secondary">{article.description}</p>
-                <span className="mt-auto inline-flex items-center gap-1.5 pt-1 text-sm font-semibold text-primary">
+                <span className={`mt-auto inline-flex items-center gap-1.5 pt-1 text-sm font-semibold ${ACCENT_TEXT}`}>
                   {t("guides.read")}
                   <ArrowRightIcon className="h-4 w-4" aria-hidden="true" />
                 </span>
@@ -129,7 +137,7 @@ function SectionCard({ slug, index, section }: { slug: GuideSlug; index: number;
         </div>
       ) : null}
       {section.steps && section.steps.length > 0 ? (
-        <ol className="mt-3 flex list-decimal flex-col gap-2.5 pl-5 text-sm leading-relaxed text-fg-secondary marker:font-semibold marker:text-primary sm:text-[15px]">
+      <ol className="mt-3 flex list-decimal flex-col gap-2.5 pl-5 text-sm leading-relaxed text-fg-secondary marker:font-semibold marker:text-[color:var(--guide-accent)] sm:text-[15px]">
           {section.steps.map((step) => (
             <li key={step.slice(0, 48)} className="pl-1">
               {step}
@@ -174,7 +182,9 @@ function GuideArticleView({ entry }: { entry: GuideEntry }) {
         />
       </Hero>
 
-      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_16rem]">
+      {/* T106 F1: no `items-start` here — the aside must stretch to the full row
+          height so its sticky table of contents has somewhere to travel. */}
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_16rem]">
         <article className="flex min-w-0 flex-col gap-4">
           {article.sections.map((section, index) => (
             <SectionCard key={section.heading} slug={entry.slug} index={index} section={section} />
@@ -206,7 +216,7 @@ function GuideArticleView({ entry }: { entry: GuideEntry }) {
                       className={`guide-card flex min-w-0 flex-1 items-center justify-between gap-3 rounded-xl border border-border bg-surface-raised p-4 text-sm font-semibold text-fg no-underline shadow-sm ${FOCUS_RING}`}
                     >
                       <span className="min-w-0">{otherArticle.title}</span>
-                      <ArrowRightIcon className="h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
+                      <ArrowRightIcon className={`h-4 w-4 shrink-0 ${ACCENT_TEXT}`} aria-hidden="true" />
                     </a>
                   </li>
                 );
@@ -267,6 +277,14 @@ function GuideNotFound() {
  * The page re-renders on hashchange because App owns the route state.
  */
 export function GuidesPage({ slug = null }: { slug?: string | null }) {
+  // T106 F2: guide → guide navigation (e.g. via "More guides") keeps this view
+  // mounted, so the shell scroller would hold the previous article's offset.
+  useEffect(() => {
+    const scroller = document.querySelector<HTMLElement>(".app-shell__content");
+    if (scroller) scroller.scrollTop = 0;
+    else window.scrollTo(0, 0);
+  }, [slug]);
+
   const entry = getGuide(slug);
   if (!entry) {
     return slug ? <GuideNotFound /> : <GuideIndex />;

@@ -39,6 +39,26 @@
   background-color: var(--color-surface-hover);
 }
 
+/*
+ * T106 F3 — text-safe accent for this page.
+ * `--color-primary-text` (#A47BFF) is the light violet tuned for dark surfaces;
+ * on the light palettes' white cards it drops to 3.06:1. The light palettes and
+ * the blue/amber dark ones already carry a `--color-primary` that reads on
+ * their own surfaces, so the accent follows the theme's primary there and only
+ * keeps the violet text token on the default dark palette.
+ */
+.guides-page {
+  --guide-accent: var(--color-primary-text);
+}
+
+:root[data-theme="light"] .guides-page,
+:root[data-theme="daybreak"] .guides-page,
+:root[data-theme="solar"] .guides-page,
+:root[data-theme="eclipse"] .guides-page,
+:root[data-theme="midnight"] .guides-page {
+  --guide-accent: var(--color-primary);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .guides-page .guide-card {
     transition: none;
