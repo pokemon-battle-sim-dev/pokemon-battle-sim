@@ -145,6 +145,20 @@ def _play(client, battle_id, max_turns=30):
     raise AssertionError(f"battle {battle_id} did not finish: {last}")
 
 
+def _force_win(client, battle_id):
+    """Mark a live tower session as an authoritative player win (fast tests)."""
+    session = client.app.state.manager.get_session(battle_id)
+    session.state.winner = "player"
+    session.state.turn_count = 1
+
+
+def _forced_next_win(client, token, run_id, battle_id, floor):
+    _force_win(client, battle_id)
+    resp = _next(client, token, run_id, "won", floor=floor)
+    assert resp.status_code == 200, resp.text
+    return resp.json()
+
+
 # ---------------------------------------------------------------------------
 # Config, auth, request validation
 # ---------------------------------------------------------------------------
@@ -159,9 +173,9 @@ def test_config_is_public_and_lists_floor_bands(monkeypatch, tmp_path):
     assert body["bands"] == [
         {"floorMin": 1, "floorMax": 2, "teamSize": 3, "aiLevel": "easy", "ivMin": 0.82, "ivMax": 0.90},
         {"floorMin": 3, "floorMax": 4, "teamSize": 3, "aiLevel": "normal", "ivMin": 0.84, "ivMax": 0.92},
-        {"floorMin": 5, "floorMax": 6, "teamSize": 4, "aiLevel": "normal", "ivMin": 0.86, "ivMax": 0.94},
+        {"floorMin": 5, "floorMax": 6, "teamSize": 4, "aiLevel": "hard", "ivMin": 0.88, "ivMax": 0.96},
         {"floorMin": 7, "floorMax": 8, "teamSize": 4, "aiLevel": "hard", "ivMin": 0.96, "ivMax": 1.02},
-        {"floorMin": 9, "floorMax": 10, "teamSize": 5, "aiLevel": "hard", "ivMin": 0.84, "ivMax": 0.92},
+        {"floorMin": 9, "floorMax": 10, "teamSize": 5, "aiLevel": "hard", "ivMin": 0.90, "ivMax": 0.98},
     ]
 
 
@@ -309,10 +323,13 @@ def test_full_climb_to_top_floor_pays_cp_and_records_history(monkeypatch, tmp_pa
     assert one.status_code == 200, one.text
     body = one.json()
     assert body["finished"] is False
-    assert body["rewardCp"] == 20
+    assert body["rewardCp"] == 10
+    assert body["bonusCp"] == 50
+    assert body["totalRewardCp"] == 60
+    assert body["milestonesUnlocked"] == ["B1"]
     assert body["run"]["current_floor"] == 2
     assert body["run"]["best_floor"] == 1
-    assert body["run"]["earned_cp"] == 20
+    assert body["run"]["earned_cp"] == 60
     assert body["run"]["status"] == "active"
     assert body["next"]["floor"] == 2
     second_battle = body["next"]["battle_id"]
@@ -336,16 +353,19 @@ def test_full_climb_to_top_floor_pays_cp_and_records_history(monkeypatch, tmp_pa
     assert two.status_code == 200, two.text
     final = two.json()
     assert final["finished"] is True
-    assert final["rewardCp"] == 20
+    assert final["rewardCp"] == 10
+    assert final["bonusCp"] == 0
+    assert final["totalRewardCp"] == 10
+    assert final["milestonesUnlocked"] == []
     assert final["next"] is None
     assert final["run"]["status"] == "finished"
     assert final["run"]["current_floor"] == 2
     assert final["run"]["best_floor"] == 2
-    assert final["run"]["earned_cp"] == 40
+    assert final["run"]["earned_cp"] == 70
 
     assert _active(client, token) == {"active": False}
     assert _record(client, token) == {
-        "bestFloor": 2, "totalWins": 2, "totalRuns": 1, "totalCp": 40,
+        "bestFloor": 2, "totalWins": 2, "totalRuns": 1, "totalCp": 70,
     }
 
     history = client.get("/api/v1/account", headers=_auth(token)).json()["battleHistory"]
@@ -363,7 +383,7 @@ def test_full_climb_to_top_floor_pays_cp_and_records_history(monkeypatch, tmp_pa
     assert after.json()["detail"]["code"] == "RUN_NOT_ACTIVE"
     retired = client.post(f"/api/v1/tower/runs/{run_id}/retire", headers=_auth(token))
     assert retired.status_code == 200
-    assert retired.json()["bankedCp"] == 40
+    assert retired.json()["bankedCp"] == 70
     assert retired.json()["run"]["status"] == "finished"
 
 
@@ -381,6 +401,9 @@ def test_loss_finishes_run_without_cp_or_history(monkeypatch, tmp_path):
     body = resp.json()
     assert body["finished"] is True
     assert body["rewardCp"] == 0
+    assert body["bonusCp"] == 0
+    assert body["totalRewardCp"] == 0
+    assert body["milestonesUnlocked"] == []
     assert body["next"] is None
     assert body["run"]["status"] == "finished"
     assert body["run"]["best_floor"] == 0
@@ -419,9 +442,9 @@ def test_mid_climb_loss_keeps_earned_cp_and_best_floor(monkeypatch, tmp_path):
     assert body["rewardCp"] == 0
     assert body["run"]["status"] == "finished"
     assert body["run"]["best_floor"] == 1
-    assert body["run"]["earned_cp"] == 20
+    assert body["run"]["earned_cp"] == 60
     assert _record(client, token) == {
-        "bestFloor": 1, "totalWins": 1, "totalRuns": 1, "totalCp": 20,
+        "bestFloor": 1, "totalWins": 1, "totalRuns": 1, "totalCp": 60,
     }
     history = client.get("/api/v1/account", headers=_auth(token)).json()["battleHistory"]
     assert len(history) == 1
@@ -505,7 +528,10 @@ def test_next_rejects_a_team_swap_during_the_run(monkeypatch, tmp_path):
     session.player_team[0]["pokemon"].name = "tower-champion"
     ok = _next(client, token, run_id, "won")
     assert ok.status_code == 200
-    assert ok.json()["rewardCp"] == 20
+    assert ok.json()["rewardCp"] == 10
+    assert ok.json()["bonusCp"] == 50
+    assert ok.json()["totalRewardCp"] == 60
+    assert _record(client, token)["totalCp"] == 60
 
 
 def test_next_requires_a_winner_not_a_draw(monkeypatch, tmp_path):
@@ -574,20 +600,20 @@ def test_retire_banks_earned_cp_and_is_idempotent(monkeypatch, tmp_path):
     resp = client.post(f"/api/v1/tower/runs/{run_id}/retire", headers=_auth(token))
     assert resp.status_code == 200, resp.text
     body = resp.json()
-    assert body["bankedCp"] == 20
+    assert body["bankedCp"] == 60
     assert body["run"]["status"] == "retired"
-    assert body["run"]["earned_cp"] == 20
+    assert body["run"]["earned_cp"] == 60
     assert body["run"]["best_floor"] == 1
     assert _active(client, token) == {"active": False}
     assert _record(client, token) == {
-        "bestFloor": 1, "totalWins": 1, "totalRuns": 1, "totalCp": 20,
+        "bestFloor": 1, "totalWins": 1, "totalRuns": 1, "totalCp": 60,
     }
 
     again = client.post(f"/api/v1/tower/runs/{run_id}/retire", headers=_auth(token))
     assert again.status_code == 200
-    assert again.json()["bankedCp"] == 20
+    assert again.json()["bankedCp"] == 60
     assert again.json()["run"]["status"] == "retired"
-    assert _record(client, token)["totalCp"] == 20
+    assert _record(client, token)["totalCp"] == 60
 
     blocked = _next(client, token, run_id, "won")
     assert blocked.status_code == 409
@@ -607,3 +633,108 @@ def test_record_is_scoped_per_user(monkeypatch, tmp_path):
         "bestFloor": 0, "totalWins": 0, "totalRuns": 0, "totalCp": 0,
     }
     assert _active(client, misty_token) == {"active": False}
+
+
+# ---------------------------------------------------------------------------
+# T1.2 band-scaled rewards and one-time bonuses
+# ---------------------------------------------------------------------------
+def test_full_ten_floor_climb_pays_band_rewards_and_one_time_bonuses(monkeypatch, tmp_path):
+    client = _setup_client(monkeypatch, tmp_path)
+    token, user_id = _register(client)
+
+    base_by_floor = [10, 10, 15, 15, 20, 20, 30, 30, 40, 40]
+    expected_ai = {
+        1: "easy", 2: "easy", 3: "normal", 4: "normal", 5: "hard",
+        6: "hard", 7: "hard", 8: "hard", 9: "hard", 10: "hard",
+    }
+    milestones_by_floor = [
+        ["B1"], [], ["B2"], [], ["B3"], [], ["B4"], [], ["B5"], ["CHAMPION"],
+    ]
+    bonuses_by_floor = [50, 0, 50, 0, 50, 0, 50, 0, 50, 100]
+
+    started = _start(client, token)
+    assert started["run"]["earned_cp"] == 0
+    run_id = started["run"]["run_id"]
+    battle_id = started["battle_id"]
+    earned = 0
+
+    for index, floor in enumerate(range(1, 11)):
+        assert client.app.state.manager.get_session(battle_id).ai_difficulty == expected_ai[floor]
+        body = _forced_next_win(client, token, run_id, battle_id, floor)
+        earned += base_by_floor[index] + bonuses_by_floor[index]
+
+        assert body["rewardCp"] == base_by_floor[index]
+        assert body["bonusCp"] == bonuses_by_floor[index]
+        assert body["totalRewardCp"] == base_by_floor[index] + bonuses_by_floor[index]
+        assert body["milestonesUnlocked"] == milestones_by_floor[index]
+        assert body["run"]["earned_cp"] == earned
+        assert body["run"]["best_floor"] == floor
+        assert body["finished"] is (floor == 10)
+        if floor < 10:
+            assert body["run"]["current_floor"] == floor + 1
+            assert body["next"]["floor"] == floor + 1
+            assert "rewardCp" not in body["next"]
+            battle_id = body["next"]["battle_id"]
+        else:
+            assert body["next"] is None
+
+    assert earned == 580
+    assert _active(client, token) == {"active": False}
+    assert _record(client, token) == {
+        "bestFloor": 10, "totalWins": 10, "totalRuns": 1, "totalCp": 580,
+    }
+    stored = tower_db.get_run(run_id)
+    assert stored["earnedCp"] == 580
+    assert tower_db.get_record(user_id)["milestones"] == [
+        "B1", "B2", "B3", "B4", "B5", "CHAMPION",
+    ]
+
+    # A second full clear pays the base curve again plus only the repeat
+    # Champion bonus; every first-clear bonus stays one-time.
+    second = _start(client, token)
+    second_run_id = second["run"]["run_id"]
+    battle_id = second["battle_id"]
+    earned = 0
+    for index, floor in enumerate(range(1, 11)):
+        body = _forced_next_win(client, token, second_run_id, battle_id, floor)
+        bonus = 25 if floor == 10 else 0
+        earned += base_by_floor[index] + bonus
+        assert body["rewardCp"] == base_by_floor[index]
+        assert body["bonusCp"] == bonus
+        assert body["totalRewardCp"] == base_by_floor[index] + bonus
+        assert body["milestonesUnlocked"] == []
+        assert body["run"]["earned_cp"] == earned
+        if body["next"] is not None:
+            battle_id = body["next"]["battle_id"]
+
+    assert earned == 255
+    assert _record(client, token) == {
+        "bestFloor": 10, "totalWins": 20, "totalRuns": 2, "totalCp": 835,
+    }
+    assert _record(client, token)["totalCp"] - stored["earnedCp"] == 255
+
+
+def test_retired_run_does_not_let_first_clear_bonuses_be_farmed_again(monkeypatch, tmp_path):
+    client = _setup_client(monkeypatch, tmp_path)
+    token, _ = _register(client)
+    started = _start(client, token)
+    run_id = started["run"]["run_id"]
+    first = _forced_next_win(client, token, run_id, started["battle_id"], 1)
+    assert first["totalRewardCp"] == 60
+    assert first["run"]["earned_cp"] == 60
+
+    retired = client.post(f"/api/v1/tower/runs/{run_id}/retire", headers=_auth(token))
+    assert retired.status_code == 200
+    assert retired.json()["bankedCp"] == 60
+
+    second = _start(client, token)
+    second_battle = second["battle_id"]
+    won = _forced_next_win(client, token, second["run"]["run_id"], second_battle, 1)
+    assert won["rewardCp"] == 10
+    assert won["bonusCp"] == 0
+    assert won["totalRewardCp"] == 10
+    assert won["milestonesUnlocked"] == []
+    assert won["run"]["earned_cp"] == 10
+    record = _record(client, token)
+    assert record["bestFloor"] == 1
+    assert record["totalCp"] == 70

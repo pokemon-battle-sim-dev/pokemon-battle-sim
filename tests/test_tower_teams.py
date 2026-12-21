@@ -19,12 +19,20 @@ from src.server.tower_teams import (
     TOWER_BANDS,
     TOWER_LEVEL,
     TOWER_NATURES,
+    TOWER_BAND_FIRST_CLEAR_BONUS_CP,
+    TOWER_BAND_REWARD_CP,
+    TOWER_CHAMPION_BONUS_CP,
+    TOWER_CHAMPION_FLOOR,
+    TOWER_CHAMPION_MILESTONE,
+    TOWER_REPEAT_CLEAR_BONUS_CP,
     TOWER_REWARD_CP_PER_FLOOR,
     band_for_floor,
     build_tower_opponent_entries,
+    earned_milestones_for_floor,
     floor_seed,
     max_floors,
     opponent_preview,
+    reward_cp_for_floor,
     tower_config,
 )
 
@@ -59,15 +67,21 @@ def test_default_config_matches_design_bands():
         "bands": [
             {"floorMin": 1, "floorMax": 2, "teamSize": 3, "aiLevel": "easy", "ivMin": 0.82, "ivMax": 0.90},
             {"floorMin": 3, "floorMax": 4, "teamSize": 3, "aiLevel": "normal", "ivMin": 0.84, "ivMax": 0.92},
-            {"floorMin": 5, "floorMax": 6, "teamSize": 4, "aiLevel": "normal", "ivMin": 0.86, "ivMax": 0.94},
+            {"floorMin": 5, "floorMax": 6, "teamSize": 4, "aiLevel": "hard", "ivMin": 0.88, "ivMax": 0.96},
             {"floorMin": 7, "floorMax": 8, "teamSize": 4, "aiLevel": "hard", "ivMin": 0.96, "ivMax": 1.02},
-            {"floorMin": 9, "floorMax": 10, "teamSize": 5, "aiLevel": "hard", "ivMin": 0.84, "ivMax": 0.92},
+            {"floorMin": 9, "floorMax": 10, "teamSize": 5, "aiLevel": "hard", "ivMin": 0.90, "ivMax": 0.98},
         ],
     }
     assert SEED_VERSION == 1
     assert SEED_PREFIX == "pbs-tower-v1"
     assert TOWER_LEVEL == 50
     assert TOWER_REWARD_CP_PER_FLOOR == 20
+    assert TOWER_BAND_REWARD_CP == (10, 15, 20, 30, 40)
+    assert TOWER_BAND_FIRST_CLEAR_BONUS_CP == 50
+    assert TOWER_CHAMPION_FLOOR == 10
+    assert TOWER_CHAMPION_BONUS_CP == 100
+    assert TOWER_REPEAT_CLEAR_BONUS_CP == 25
+    assert TOWER_CHAMPION_MILESTONE == "CHAMPION"
     assert len(TOWER_NATURES) == len(set(TOWER_NATURES))
     assert sum(band.team_size for band in TOWER_BANDS) > 0
 
@@ -77,7 +91,9 @@ def test_max_floors_env_clips_config_and_band_lookup(monkeypatch):
     config = tower_config()
     assert config["maxFloors"] == 6
     assert [(b["floorMin"], b["floorMax"]) for b in config["bands"]] == [(1, 2), (3, 4), (5, 6)]
-    assert band_for_floor(6).ai_level == "normal"
+    assert band_for_floor(6).ai_level == "hard"
+    assert band_for_floor(6).iv_min == 0.88
+    assert band_for_floor(6).iv_max == 0.96
     with pytest.raises(ValueError):
         band_for_floor(7)
 
@@ -113,7 +129,7 @@ def test_band_for_floor_maps_every_floor_to_the_design_band(monkeypatch):
     expected = {
         1: ("easy", 3), 2: ("easy", 3),
         3: ("normal", 3), 4: ("normal", 3),
-        5: ("normal", 4), 6: ("normal", 4),
+        5: ("hard", 4), 6: ("hard", 4),
         7: ("hard", 4), 8: ("hard", 4),
         9: ("hard", 5), 10: ("hard", 5),
     }
@@ -121,6 +137,43 @@ def test_band_for_floor_maps_every_floor_to_the_design_band(monkeypatch):
         band = band_for_floor(floor)
         assert band.ai_level == ai_level
         assert band.team_size == team_size
+
+
+def test_band_tuning_uses_hard_ai_in_b3_and_monotonic_iv_ranges(monkeypatch):
+    monkeypatch.delenv("TOWER_MAX_FLOORS", raising=False)
+    b3 = band_for_floor(5)
+    b5 = band_for_floor(9)
+    assert b3 == tower_teams.TowerBand(5, 6, 4, "hard", 0.88, 0.96, 440, 479)
+    assert b5 == tower_teams.TowerBand(9, 10, 5, "hard", 0.90, 0.98, 570, 720)
+    # B1/B2/B4 remain unchanged from the original tuning.
+    assert band_for_floor(1) == tower_teams.TowerBand(1, 2, 3, "easy", 0.82, 0.90, 260, 399)
+    assert band_for_floor(3) == tower_teams.TowerBand(3, 4, 3, "normal", 0.84, 0.92, 400, 439)
+    assert band_for_floor(7) == tower_teams.TowerBand(7, 8, 4, "hard", 0.96, 1.02, 480, 569)
+
+
+def test_reward_curve_and_milestones_match_the_design(monkeypatch):
+    monkeypatch.delenv("TOWER_MAX_FLOORS", raising=False)
+    assert [reward_cp_for_floor(floor) for floor in range(1, 11)] == [
+        10, 10, 15, 15, 20, 20, 30, 30, 40, 40,
+    ]
+    assert sum(reward_cp_for_floor(floor) for floor in range(1, 11)) == 230
+    assert earned_milestones_for_floor(1) == ["B1"]
+    assert earned_milestones_for_floor(2) == ["B1"]
+    assert earned_milestones_for_floor(3) == ["B1", "B2"]
+    assert earned_milestones_for_floor(6) == ["B1", "B2", "B3"]
+    assert earned_milestones_for_floor(8) == ["B1", "B2", "B3", "B4"]
+    assert earned_milestones_for_floor(9) == ["B1", "B2", "B3", "B4", "B5"]
+    assert earned_milestones_for_floor(10) == ["B1", "B2", "B3", "B4", "B5", "CHAMPION"]
+
+
+def test_reward_helpers_validate_floors(monkeypatch):
+    monkeypatch.delenv("TOWER_MAX_FLOORS", raising=False)
+    for floor in (0, -1, 11, True, "1"):
+        with pytest.raises(ValueError):
+            reward_cp_for_floor(floor)  # type: ignore[arg-type]
+    for floor in (-1, True, "1"):
+        with pytest.raises(ValueError):
+            earned_milestones_for_floor(floor)  # type: ignore[arg-type]
 
 
 def test_floor_seed_follows_documented_sha256_formula():
