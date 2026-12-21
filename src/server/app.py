@@ -22,7 +22,7 @@ from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
-from src.server import account_db, pvp_db
+from src.server import account_db, pvp_db, tower_db
 from src.server.account_db import AccountError, init_db
 from src.server.observability import (
     REQUEST_ID_HEADER,
@@ -35,6 +35,7 @@ from src.server.routes.accounts import router as accounts_router
 from src.server.routes.battles import router as battles_router
 from src.server.routes.pokedex import router as pokedex_router
 from src.server.routes.pvp import router as pvp_router
+from src.server.routes.tower import router as tower_router
 from src.server.schemas import HealthResponse
 from src.server.session_manager import BattleSessionManager
 
@@ -77,6 +78,7 @@ def create_app(manager: BattleSessionManager | None = None) -> FastAPI:
             {"name": "battle-planning", "description": "Move and ability recommendations."},
             {"name": "account", "description": "Trainer accounts, auth and cross-device saved data."},
             {"name": "pvp", "description": "Invite-code PvP lobbies and two-human battles."},
+            {"name": "tower", "description": "Server-authoritative Battle Tower runs and records."},
         ],
     )
     app.state.manager = manager if manager is not None else BattleSessionManager()
@@ -166,10 +168,12 @@ def create_app(manager: BattleSessionManager | None = None) -> FastAPI:
     app.include_router(pokedex_router, prefix="/api/v1")
     app.include_router(accounts_router, prefix="/api/v1")
     app.include_router(pvp_router, prefix="/api/v1")
+    app.include_router(tower_router, prefix="/api/v1")
 
     # Ensure the SQLite schemas exist (idempotent; honours ACCOUNT_DB_PATH / PVP_DB_PATH).
     init_db()
     pvp_db.init_db()
+    tower_db.init_db()
     return app
 
 
