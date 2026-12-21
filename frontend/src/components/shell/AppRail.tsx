@@ -4,17 +4,22 @@ import { useTranslation } from "react-i18next";
 import { useAccount } from "../../store/account";
 import { getPokemonImage } from "../../utils/pokemonAssets";
 import {
+  ActivityIcon,
+  BarChartIcon,
   BookIcon,
+  CompassIcon,
+  GridIcon,
   HomeIcon,
   LayersIcon,
   PokeballIcon,
   ShieldIcon,
+  SlidersIcon,
   SparklesIcon,
   SwordsIcon,
+  TrophyIcon,
   TypeIcon,
 } from "../Icons";
 import {
-  PRIMARY_RAIL_IDS,
   RAIL_GROUPS,
   RAIL_ITEMS,
   SUPPORT_URL,
@@ -33,9 +38,24 @@ interface AppRailProps {
 
 const GLYPHS: Record<RailIconName, ComponentType<{ size?: number }>> = {
   home: HomeIcon,
+  journeys: LayersIcon,
   team: LayersIcon,
   pokedex: BookIcon,
+  forum: CompassIcon,
+  myTeams: LayersIcon,
+  meta: ActivityIcon,
+  tools: SlidersIcon,
+  guides: BookIcon,
+  games: GridIcon,
+  pokepuzzle: SparklesIcon,
+  champion: TrophyIcon,
+  tower: SwordsIcon,
+  tierlist: BarChartIcon,
+  quiz: SparklesIcon,
+  battlesFriends: ShieldIcon,
+  library: BookIcon,
   types: TypeIcon,
+  gyms: TrophyIcon,
   battle: SwordsIcon,
   daily: SparklesIcon,
   pvp: ShieldIcon,
@@ -135,12 +155,15 @@ export function AppRail({ active, collapsed, onToggle, onSelect, onAccount }: Ap
       </div>
 
       <nav className="app-rail__nav" aria-label={t("shell.navLabel")}>
-        <div className="app-rail__group app-rail__group--primary">
-          {PRIMARY_RAIL_IDS.map(renderItem)}
-        </div>
         {RAIL_GROUPS.map((group) => (
-          <div className="app-rail__group" key={group.id}>
-            <div className="app-rail__group-label">{t(group.labelKey)}</div>
+          <div
+            className={`app-rail__group${group.id === "primary" ? " app-rail__group--primary" : ""}`}
+            key={group.id}
+            data-rail-group={group.id}
+          >
+            {group.labelKey ? (
+              <div className="app-rail__group-label">{t(group.labelKey)}</div>
+            ) : null}
             {group.items.map(renderItem)}
           </div>
         ))}

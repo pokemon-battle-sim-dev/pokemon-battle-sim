@@ -2,14 +2,33 @@
  * Single source of truth for the app shell's navigation.
  *
  * The rail and the mobile dock / More sheet both read this manifest, so a
- * destination's label, icon, tone and grouping never drift between layouts.
+ * destination's label, icon, tone, route and grouping never drift between
+ * layouts. Existing routes keep their ids and paths; the full reference rail
+ * adds read-only placeholder destinations behind the generic `ref` page.
  */
+
+import type { Page } from "../../App";
 
 export type RailNavId =
   | "landing"
+  | "journeys"
   | "team"
   | "pokedex"
+  | "forum"
+  | "myTeams"
+  | "meta"
+  | "tools"
+  | "guides"
+  | "games"
+  | "pokepuzzle"
+  | "champion"
+  | "tower"
+  | "tierlist"
+  | "quiz"
+  | "battlesFriends"
+  | "library"
   | "types"
+  | "gyms"
   | "battle"
   | "daily"
   | "pvp"
@@ -17,9 +36,24 @@ export type RailNavId =
 
 export type RailIconName =
   | "home"
+  | "journeys"
   | "team"
   | "pokedex"
+  | "forum"
+  | "myTeams"
+  | "meta"
+  | "tools"
+  | "guides"
+  | "games"
+  | "pokepuzzle"
+  | "champion"
+  | "tower"
+  | "tierlist"
+  | "quiz"
+  | "battlesFriends"
+  | "library"
   | "types"
+  | "gyms"
   | "battle"
   | "daily"
   | "pvp"
@@ -37,19 +71,82 @@ export interface RailItem {
 }
 
 export interface RailGroup {
-  id: "play" | "library";
+  id: "primary" | "competitive" | "games" | "pokedata";
   labelKey: string;
   items: RailNavId[];
 }
 
-/** Pinned entries at the top of the rail (the reference's "primary" block). */
-export const PRIMARY_RAIL_IDS: RailNavId[] = ["landing", "team", "pokedex"];
+export interface RailRouteEntry {
+  page: Page;
+  path: string;
+}
 
-/** Quiet, never-folding sections below the pinned block. */
+export interface ResolvedRailRoute extends RailRouteEntry {
+  id: RailNavId;
+}
+
+/** Every rail destination maps to a page and a hash path. */
+export const RAIL_ROUTES: Record<RailNavId, RailRouteEntry> = {
+  landing: { page: "landing", path: "#/" },
+  journeys: { page: "ref", path: "#/ref/journeys" },
+  team: { page: "team", path: "#/team" },
+  pokedex: { page: "pokedex", path: "#/pokedex" },
+  forum: { page: "ref", path: "#/ref/forum" },
+  myTeams: { page: "teams", path: "#/teams" },
+  meta: { page: "ref", path: "#/ref/meta" },
+  tools: { page: "ref", path: "#/ref/tools" },
+  guides: { page: "ref", path: "#/ref/guides" },
+  games: { page: "games", path: "#/games" },
+  pokepuzzle: { page: "ref", path: "#/ref/pokepuzzle" },
+  champion: { page: "champion", path: "#/champion" },
+  tower: { page: "tower", path: "#/tower" },
+  tierlist: { page: "ref", path: "#/ref/tierlist" },
+  quiz: { page: "ref", path: "#/ref/quiz" },
+  battlesFriends: { page: "ref", path: "#/ref/battles-friends" },
+  library: { page: "ref", path: "#/ref/library" },
+  types: { page: "types", path: "#/types" },
+  gyms: { page: "ref", path: "#/ref/gyms" },
+  battle: { page: "battle", path: "#/battle" },
+  daily: { page: "daily", path: "#/daily-challenge" },
+  pvp: { page: "pvp", path: "#/pvp" },
+  account: { page: "account", path: "#/account" },
+};
+
+/** The four quiet sections of the desktop rail (19 entries including Tower). */
 export const RAIL_GROUPS: RailGroup[] = [
-  { id: "play", labelKey: "shell.groupPlay", items: ["battle", "daily", "pvp"] },
-  { id: "library", labelKey: "shell.groupLibrary", items: ["types"] },
+  {
+    id: "primary",
+    labelKey: "",
+    items: ["landing", "journeys", "team", "pokedex", "forum", "myTeams"],
+  },
+  {
+    id: "competitive",
+    labelKey: "shell.groupCompetitive",
+    items: ["meta", "tools", "guides"],
+  },
+  {
+    id: "games",
+    labelKey: "shell.groupGames",
+    items: [
+      "games",
+      "pokepuzzle",
+      "champion",
+      "tower",
+      "tierlist",
+      "quiz",
+      "battlesFriends",
+    ],
+  },
+  {
+    id: "pokedata",
+    labelKey: "shell.groupPokeData",
+    items: ["library", "types", "gyms"],
+  },
 ];
+
+/** Pinned entries at the top of the rail (the reference's "primary" block). */
+export const PRIMARY_RAIL_IDS: RailNavId[] =
+  RAIL_GROUPS.find((group) => group.id === "primary")?.items ?? [];
 
 export const RAIL_ITEMS: Record<RailNavId, RailItem> = {
   landing: {
@@ -58,6 +155,12 @@ export const RAIL_ITEMS: Record<RailNavId, RailItem> = {
     shortLabelKey: "shell.shortHome",
     icon: "home",
     tone: "var(--color-info)",
+  },
+  journeys: {
+    id: "journeys",
+    labelKey: "nav.journeys",
+    icon: "journeys",
+    tone: "var(--color-success)",
   },
   team: {
     id: "team",
@@ -72,6 +175,96 @@ export const RAIL_ITEMS: Record<RailNavId, RailItem> = {
     shortLabelKey: "shell.shortPokedex",
     icon: "pokedex",
     tone: "var(--color-danger)",
+  },
+  forum: {
+    id: "forum",
+    labelKey: "nav.forum",
+    icon: "forum",
+    tone: "var(--color-info)",
+  },
+  myTeams: {
+    id: "myTeams",
+    labelKey: "nav.myTeams",
+    icon: "myTeams",
+    tone: "var(--color-primary)",
+  },
+  meta: {
+    id: "meta",
+    labelKey: "nav.meta",
+    icon: "meta",
+    tone: "var(--color-warning)",
+  },
+  tools: {
+    id: "tools",
+    labelKey: "nav.tools",
+    icon: "tools",
+    tone: "var(--color-info)",
+  },
+  guides: {
+    id: "guides",
+    labelKey: "nav.guides",
+    icon: "guides",
+    tone: "var(--color-accent)",
+  },
+  games: {
+    id: "games",
+    labelKey: "nav.games",
+    icon: "games",
+    tone: "var(--color-primary)",
+  },
+  pokepuzzle: {
+    id: "pokepuzzle",
+    labelKey: "nav.pokepuzzle",
+    icon: "pokepuzzle",
+    tone: "var(--color-accent)",
+  },
+  champion: {
+    id: "champion",
+    labelKey: "nav.champion",
+    icon: "champion",
+    tone: "var(--color-warning)",
+  },
+  tower: {
+    id: "tower",
+    labelKey: "nav.tower",
+    icon: "tower",
+    tone: "var(--color-danger)",
+  },
+  tierlist: {
+    id: "tierlist",
+    labelKey: "nav.tierlist",
+    icon: "tierlist",
+    tone: "var(--color-info)",
+  },
+  quiz: {
+    id: "quiz",
+    labelKey: "nav.quiz",
+    icon: "quiz",
+    tone: "var(--color-success)",
+  },
+  battlesFriends: {
+    id: "battlesFriends",
+    labelKey: "nav.battlesFriends",
+    icon: "battlesFriends",
+    tone: "var(--color-info)",
+  },
+  library: {
+    id: "library",
+    labelKey: "nav.library",
+    icon: "library",
+    tone: "var(--color-accent)",
+  },
+  types: {
+    id: "types",
+    labelKey: "nav.types",
+    icon: "types",
+    tone: "var(--color-accent)",
+  },
+  gyms: {
+    id: "gyms",
+    labelKey: "nav.gyms",
+    icon: "gyms",
+    tone: "var(--color-warning)",
   },
   battle: {
     id: "battle",
@@ -93,12 +286,6 @@ export const RAIL_ITEMS: Record<RailNavId, RailItem> = {
     icon: "pvp",
     tone: "var(--color-info)",
   },
-  types: {
-    id: "types",
-    labelKey: "nav.types",
-    icon: "types",
-    tone: "var(--color-accent)",
-  },
   account: {
     id: "account",
     labelKey: "nav.account",
@@ -109,6 +296,24 @@ export const RAIL_ITEMS: Record<RailNavId, RailItem> = {
 
 /** Phone dock: four destinations plus the More sheet. */
 export const MOBILE_TAB_IDS: RailNavId[] = ["landing", "team", "pokedex", "battle"];
+
+/**
+ * Resolves a hash path against RAIL_ROUTES. An empty hash is the home route.
+ * Returns null for unknown or partial paths (for example #/battle/{id}).
+ */
+export function findRailRouteByHash(hash: string): ResolvedRailRoute | null {
+  const normalized = hash === "" || hash === "#" ? "#/" : hash;
+  const id = (Object.keys(RAIL_ROUTES) as RailNavId[]).find(
+    (candidate) => RAIL_ROUTES[candidate].path === normalized
+  );
+  return id ? { id, ...RAIL_ROUTES[id] } : null;
+}
+
+/** Returns the reference destination id for a `#/ref/{pageId}` hash. */
+export function parseRefHash(hash: string): RailNavId | null {
+  const route = findRailRouteByHash(hash);
+  return route?.page === "ref" ? route.id : null;
+}
 
 export const RAIL_STORAGE_KEY = "pokemon-battle:rail";
 export const RAIL_COLLAPSE_BREAKPOINT = 1280;

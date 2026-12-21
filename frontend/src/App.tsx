@@ -23,7 +23,12 @@ import { AppHeader, type HeaderPage } from "./components/AppHeader";
 import { AppRail } from "./components/shell/AppRail";
 import { MobileTabBar } from "./components/shell/MobileTabBar";
 import { useRailCollapsed } from "./components/shell/useRailCollapsed";
-import type { RailNavId } from "./components/shell/nav";
+import {
+  RAIL_ITEMS,
+  RAIL_ROUTES,
+  findRailRouteByHash,
+  type RailNavId,
+} from "./components/shell/nav";
 import {
   OnboardingModal,
   shouldShowOnboarding,
@@ -35,7 +40,7 @@ import { RefreshIcon, SwordsIcon } from "./components/Icons";
 import { ConfirmHost } from "./components/ConfirmHost";
 import { ToastStack } from "./components/ToastStack";
 
-type Page =
+export type Page =
   | "landing"
   | "team"
   | "pokedex"
@@ -44,7 +49,32 @@ type Page =
   | "local"
   | "daily"
   | "account"
-  | "pvp";
+  | "pvp"
+  | "ref"
+  | "tower"
+  | "games"
+  | "teams"
+  | "champion";
+
+/** Pages whose hash paths are resolved directly from RAIL_ROUTES. */
+function isStaticRailPage(page: Page): boolean {
+  return (
+    page === "landing" ||
+    page === "team" ||
+    page === "pokedex" ||
+    page === "types" ||
+    page === "ref" ||
+    page === "tower" ||
+    page === "games" ||
+    page === "teams" ||
+    page === "champion"
+  );
+}
+
+function refIdFromLocation(): RailNavId | null {
+  const route = findRailRouteByHash(window.location.hash);
+  return route?.page === "ref" ? route.id : null;
+}
 
 interface PendingLeave {
   action: () => void;
@@ -55,10 +85,13 @@ function toHeaderPage(page: Page): HeaderPage {
   if (page === "pvp") return "pvp";
   if (page === "battle" || page === "local") return "battle";
   if (page === "daily") return "daily";
+  if (page === "champion") return "daily";
+  if (page === "tower") return "battle";
   if (page === "pokedex") return "pokedex";
   if (page === "types") return "types";
   if (page === "landing") return "landing";
-  if (page === "account") return "account";
+  if (page === "account" || page === "teams") return "account";
+  if (page === "ref" || page === "games") return "landing";
   return "team";
 }
 
@@ -85,6 +118,18 @@ function isDailyChallengeHash(): boolean {
   return window.location.hash === "#/daily-challenge";
 }
 
+function pageFromLocation(): Page {
+  const hash = window.location.hash;
+  if (parsePvpHash(hash)) return "pvp";
+  if (battleIdFromHash()) return "battle";
+  if (isLocalBattleHash()) return "local";
+  if (isDailyChallengeHash()) return "daily";
+  if (accountRouteFromHash()) return "account";
+  const route = findRailRouteByHash(hash);
+  if (route && isStaticRailPage(route.page)) return route.page;
+  return "landing";
+}
+
 export default function App() {
   return (
     <AccountProvider>
@@ -102,19 +147,8 @@ function AppInner() {
   const { catalog, backendOnline, status, error, retry } = useBootstrap();
   const imagePreload = useImagePreload(catalog);
   const { openNewBuilder } = useTeamBuilder();
-  const [page, setPage] = useState<Page>(() =>
-    parsePvpHash(window.location.hash)
-      ? "pvp"
-      : battleIdFromHash()
-        ? "battle"
-        : isLocalBattleHash()
-          ? "local"
-          : isDailyChallengeHash()
-            ? "daily"
-            : accountRouteFromHash()
-              ? "account"
-              : "landing"
-  );
+  const [page, setPage] = useState<Page>(pageFromLocation);
+  const [refPageId, setRefPageId] = useState<RailNavId | null>(refIdFromLocation);
   const [accountTab, setAccountTab] = useState<AccountHubTab>(
     () => accountRouteFromHash()?.tab ?? "overview"
   );
@@ -207,7 +241,20 @@ function AppInner() {
         if (id) {
           setBattleId(id);
           setPage("battle");
-        } else if (page === "pvp") {
+          return;
+        }
+        const railRoute = findRailRouteByHash(window.location.hash);
+        if (
+          railRoute &&
+          railRoute.page !== "landing" &&
+          isStaticRailPage(railRoute.page)
+        ) {
+          if (railRoute.page === "ref") setRefPageId(railRoute.id);
+          if (page === "pvp") setPvpRoute(null);
+          setPage(railRoute.page);
+          return;
+        }
+        if (page === "pvp") {
           setPvpRoute(null);
           setBattleId(null);
           setPage("landing");
@@ -217,6 +264,14 @@ function AppInner() {
         } else if (page === "battle" || page === "local" || page === "account") {
           setBattleId(null);
           setPage("team");
+        } else if (
+          page === "ref" ||
+          page === "tower" ||
+          page === "games" ||
+          page === "teams" ||
+          page === "champion"
+        ) {
+          setPage("landing");
         }
       };
       guardLeave(applyRoute, battleHashRef.current);
@@ -289,56 +344,6 @@ function AppInner() {
     window.location.hash = "";
   };
 
-  const performNavigate = (target: HeaderPage) => {
-    if (target === "daily") {
-      launchDailyChallenge();
-      return;
-    }
-    if (target === "pvp") {
-      openPvpLobby();
-      return;
-    }
-    if (target === "battle") {
-      if (battleId) {
-        setPage("battle");
-        window.location.hash = `#/battle/${battleId}`;
-        return;
-      }
-      launchLocalBattle();
-      return;
-    }
-    if (target === "landing") {
-      setPage("landing");
-      window.location.hash = "";
-      return;
-    }
-    if (target === "pokedex") {
-      setPage("pokedex");
-      window.location.hash = "";
-      return;
-    }
-    if (target === "types") {
-      setPage("types");
-      window.location.hash = "";
-      return;
-    }
-    setPage("team");
-    window.location.hash = "";
-  };
-
-  const navigate = (target: HeaderPage) => {
-    if (target === page) return;
-    if (page === "pvp") {
-      performNavigate(target);
-      return;
-    }
-    if (target === "battle" && page !== "daily") {
-      performNavigate(target);
-      return;
-    }
-    guardLeave(() => performNavigate(target));
-  };
-
   const guardedExitBattle = () => guardLeave(exitBattle);
   const guardedExitDaily = () => guardLeave(exitDailyChallenge);
   const goTeamFromDaily = () => {
@@ -360,15 +365,55 @@ function AppInner() {
     setPage("team");
   };
 
-  const railActive: RailNavId =
-    page === "local" ? "battle" : page === "account" ? "account" : page;
+  let railActive: RailNavId;
+  if (page === "local") railActive = "battle";
+  else if (page === "tower") railActive = "tower";
+  else if (page === "account") railActive = "account";
+  else if (page === "teams") railActive = "myTeams";
+  else if (page === "ref") railActive = refPageId ?? "team";
+  else railActive = page as RailNavId;
 
   const handleRailSelect = (id: RailNavId) => {
+    if (id === railActive) return;
+
     if (id === "account") {
       openAccountHub("overview");
       return;
     }
-    navigate(id);
+
+    const route = RAIL_ROUTES[id];
+    if (route.page === "account") {
+      openAccountHub("overview");
+      return;
+    }
+    if (route.page === "pvp") {
+      guardLeave(openPvpLobby);
+      return;
+    }
+    if (route.page === "daily") {
+      guardLeave(launchDailyChallenge);
+      return;
+    }
+    if (route.page === "battle") {
+      if (battleId) {
+        guardLeave(() => {
+          setPvpRoute(null);
+          setPage("battle");
+          window.location.hash = `#/battle/${battleId}`;
+        });
+      } else {
+        guardLeave(launchLocalBattle);
+      }
+      return;
+    }
+
+    guardLeave(() => {
+      if (page === "pvp") setPvpRoute(null);
+      if (route.page === "ref") setRefPageId(id);
+      setBattleId(null);
+      setPage(route.page);
+      window.location.hash = route.path;
+    });
   };
 
   let content: JSX.Element;
@@ -488,6 +533,44 @@ function AppInner() {
             <button type="button" className="nav-btn nav-btn-primary" onClick={launchLocalBattle}>
               <SwordsIcon size={15} />
               <span>{t("landing.localBattleCta")}</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  } else if (
+    page === "ref" ||
+    page === "games" ||
+    page === "tower" ||
+    page === "teams" ||
+    page === "champion"
+  ) {
+    const placeholderId: RailNavId =
+      page === "ref" ? (refPageId ?? "journeys") : page === "teams" ? "myTeams" : page;
+    const placeholder = RAIL_ITEMS[placeholderId];
+    content = (
+      <div className="app">
+        <div className="page-heading">
+          <div>
+            <div className="nav-kicker">{t("shell.placeholderKicker")}</div>
+            <h1>{t(placeholder.labelKey)}</h1>
+            <p>{t("shell.placeholderBody")}</p>
+          </div>
+        </div>
+        <div className="status-banner-card">
+          <div className="status-banner-copy">
+            <div>
+              <strong>{t(placeholder.labelKey)}</strong>
+              <p>{t("shell.placeholderBody")}</p>
+            </div>
+          </div>
+          <div className="status-banner-actions">
+            <button
+              type="button"
+              className="nav-btn nav-btn-secondary"
+              onClick={() => handleRailSelect("landing")}
+            >
+              {t("nav.home")}
             </button>
           </div>
         </div>

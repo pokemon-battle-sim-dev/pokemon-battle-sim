@@ -1,4 +1,4 @@
-import { useEffect, useState, type CSSProperties } from "react";
+import { Fragment, useEffect, useState, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 import {
@@ -15,6 +15,9 @@ interface MobileTabBarProps {
   onSelect: (id: RailNavId) => void;
   onAccount: () => void;
 }
+
+/** Legacy play destinations stay in the phone sheet until the S3 dock pass. */
+const PLAY_SHEET_IDS: RailNavId[] = ["battle", "daily", "pvp"];
 
 /**
  * Phone navigation: a floating pill dock (four destinations + More) and a
@@ -38,7 +41,31 @@ export function MobileTabBar({ active, onSelect, onAccount }: MobileTabBarProps)
     onSelect(id);
   };
 
-  const playItems = RAIL_GROUPS.find((group) => group.id === "play")?.items ?? [];
+  const moreGroups = RAIL_GROUPS.map((group) => ({
+    ...group,
+    items: group.items.filter((id) => !MOBILE_TAB_IDS.includes(id)),
+  })).filter((group) => group.items.length > 0);
+
+  const renderSheetItem = (id: RailNavId) => {
+    const item = RAIL_ITEMS[id];
+    const isActive = active === id;
+    return (
+      <button
+        key={id}
+        type="button"
+        className={`app-sheet__card${isActive ? " is-active" : ""}`}
+        style={{ "--rail-tone": item.tone } as CSSProperties}
+        data-nav-id={id}
+        aria-current={isActive ? "page" : undefined}
+        onClick={() => selectFromSheet(id)}
+      >
+        <span className="app-sheet__icon" aria-hidden="true">
+          <RailGlyph name={item.icon} />
+        </span>
+        <span className="app-sheet__card-label">{t(item.labelKey)}</span>
+      </button>
+    );
+  };
 
   return (
     <>
@@ -109,46 +136,22 @@ export function MobileTabBar({ active, onSelect, onAccount }: MobileTabBarProps)
                   </button>
                 </div>
                 <p className="app-sheet__section-label">{t("shell.groupPlay")}</p>
+                <div className="app-sheet__grid">{PLAY_SHEET_IDS.map(renderSheetItem)}</div>
+                {moreGroups.map((group) => (
+                  <Fragment key={group.id}>
+                    <p className="app-sheet__section-label">
+                      {t(group.labelKey || "shell.groupPrimary")}
+                    </p>
+                    <div className="app-sheet__grid">{group.items.map(renderSheetItem)}</div>
+                  </Fragment>
+                ))}
+                <p className="app-sheet__section-label">{t("shell.accountSection")}</p>
                 <div className="app-sheet__grid">
-                  {playItems
-                    .map((id) => {
-                      const item = RAIL_ITEMS[id];
-                      const isActive = active === id;
-                      return (
-                        <button
-                          key={id}
-                          type="button"
-                          className={`app-sheet__card${isActive ? " is-active" : ""}`}
-                          style={{ "--rail-tone": item.tone } as CSSProperties}
-                          aria-current={isActive ? "page" : undefined}
-                          onClick={() => selectFromSheet(id)}
-                        >
-                          <span className="app-sheet__icon" aria-hidden="true">
-                            <RailGlyph name={item.icon} />
-                          </span>
-                          <span className="app-sheet__card-label">{t(item.labelKey)}</span>
-                        </button>
-                      );
-                    })}
-                </div>
-                <p className="app-sheet__section-label">{t("shell.groupLibrary")}</p>
-                <div className="app-sheet__grid">
-                  <button
-                    type="button"
-                    className={`app-sheet__card${active === "types" ? " is-active" : ""}`}
-                    style={{ "--rail-tone": RAIL_ITEMS.types.tone } as CSSProperties}
-                    aria-current={active === "types" ? "page" : undefined}
-                    onClick={() => selectFromSheet("types")}
-                  >
-                    <span className="app-sheet__icon" aria-hidden="true">
-                      <RailGlyph name="types" />
-                    </span>
-                    <span className="app-sheet__card-label">{t(RAIL_ITEMS.types.labelKey)}</span>
-                  </button>
                   <button
                     type="button"
                     className={`app-sheet__card${active === "account" ? " is-active" : ""}`}
                     style={{ "--rail-tone": RAIL_ITEMS.account.tone } as CSSProperties}
+                    data-nav-id="account"
                     aria-current={active === "account" ? "page" : undefined}
                     onClick={() => {
                       setSheetOpen(false);

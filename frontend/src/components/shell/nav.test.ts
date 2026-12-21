@@ -5,28 +5,100 @@ import {
   RAIL_COLLAPSE_BREAKPOINT,
   RAIL_GROUPS,
   RAIL_ITEMS,
+  RAIL_ROUTES,
   RAIL_STORAGE_KEY,
   SUPPORT_URL,
+  findRailRouteByHash,
   parseRailPreference,
+  parseRefHash,
   readRailPreference,
   resolveRailCollapsed,
   writeRailPreference,
+  type RailNavId,
 } from "./nav";
 
+const railIds = RAIL_GROUPS.flatMap((group) => group.items);
+const allIds = Object.keys(RAIL_ITEMS) as RailNavId[];
+
 describe("shell navigation manifest", () => {
-  it("keeps each destination in exactly one rail slot", () => {
-    const grouped = [...PRIMARY_RAIL_IDS, ...RAIL_GROUPS.flatMap((group) => group.items)];
-    expect(new Set(grouped).size).toBe(grouped.length);
-    expect(grouped).toEqual(
-      expect.arrayContaining(Object.keys(RAIL_ITEMS).filter((id) => id !== "account"))
-    );
-    expect(grouped).toContain("daily");
-    expect(grouped).toContain("types");
-    expect(grouped).toContain("pvp");
+  it("pins the six reference primary destinations, then three quiet groups", () => {
+    expect(RAIL_GROUPS.map((group) => group.id)).toEqual([
+      "primary",
+      "competitive",
+      "games",
+      "pokedata",
+    ]);
+    expect(RAIL_GROUPS.map((group) => group.items.length)).toEqual([6, 3, 7, 3]);
+    expect(RAIL_GROUPS[0].labelKey).toBe("");
+    expect(RAIL_GROUPS[0].items).toEqual([
+      "landing",
+      "journeys",
+      "team",
+      "pokedex",
+      "forum",
+      "myTeams",
+    ]);
+    expect(PRIMARY_RAIL_IDS).toEqual(RAIL_GROUPS[0].items);
+    expect(RAIL_GROUPS[2].items).toContain("tower");
+    expect(RAIL_GROUPS[3].items).toEqual(["library", "types", "gyms"]);
   });
 
-  it("uses the four primary destinations plus More on the phone dock", () => {
+  it("groups the 19 reference entries and keeps the four legacy ids fresh", () => {
+    expect(allIds).toHaveLength(23);
+    expect(railIds).toHaveLength(19);
+    expect(new Set(railIds).size).toBe(railIds.length);
+    expect([...railIds, "battle", "daily", "pvp", "account"].sort()).toEqual([...allIds].sort());
+    for (const legacyId of ["battle", "daily", "pvp", "account"] as const) {
+      expect(railIds).not.toContain(legacyId);
+      expect(RAIL_ROUTES[legacyId]).toBeDefined();
+    }
+  });
+
+  it("keeps the four primary destinations plus More on the phone dock", () => {
+    const legacyPlay = ["battle", "daily", "pvp"];
     expect(MOBILE_TAB_IDS).toEqual(["landing", "team", "pokedex", "battle"]);
+    expect(MOBILE_TAB_IDS.every((id) => allIds.includes(id))).toBe(true);
+    // The phone dock mirrors the reference primary block for now; its "More"
+    // sheet also carries the three legacy Play entries and Account.
+    const railTail = railIds.filter((id) => !MOBILE_TAB_IDS.includes(id));
+    expect(railTail).toHaveLength(16);
+    expect(railTail).toEqual(
+      expect.arrayContaining(["journeys", "forum", "myTeams", "tower", "quiz", "types", "gyms"])
+    );
+    expect([...railTail, ...legacyPlay, "account"].sort()).toEqual([
+      ...allIds.filter((id) => !["landing", "team", "pokedex"].includes(id)),
+    ].sort());
+  });
+
+  it("gives every destination one route entry, including existing paths", () => {
+    expect(Object.keys(RAIL_ROUTES).sort()).toEqual([...allIds].sort());
+    expect(RAIL_ROUTES.team).toEqual({ page: "team", path: "#/team" });
+    expect(RAIL_ROUTES.pokedex).toEqual({ page: "pokedex", path: "#/pokedex" });
+    expect(RAIL_ROUTES.types).toEqual({ page: "types", path: "#/types" });
+    expect(RAIL_ROUTES.champion).toEqual({ page: "champion", path: "#/champion" });
+    expect(RAIL_ROUTES.tower).toEqual({ page: "tower", path: "#/tower" });
+    expect(RAIL_ROUTES.myTeams).toEqual({ page: "teams", path: "#/teams" });
+    expect(RAIL_ROUTES.quiz.page).toBe("ref");
+    expect(RAIL_ROUTES.quiz.path).toBe("#/ref/quiz");
+    expect(RAIL_ROUTES.account.page).toBe("account");
+  });
+
+  it("resolves full rail hashes, the empty home hash and rejects partial paths", () => {
+    expect(findRailRouteByHash("")).toMatchObject({ id: "landing", page: "landing" });
+    expect(findRailRouteByHash("#")).toMatchObject({ id: "landing", page: "landing" });
+    expect(findRailRouteByHash("#/")).toMatchObject({ id: "landing", page: "landing" });
+    expect(findRailRouteByHash("#/ref/quiz")).toMatchObject({ id: "quiz", page: "ref" });
+    expect(findRailRouteByHash("#/types")).toMatchObject({ id: "types", page: "types" });
+    expect(findRailRouteByHash("#/battle/abc")).toBeNull();
+    expect(findRailRouteByHash("#/ref/unknown")).toBeNull();
+    expect(findRailRouteByHash("#/unknown")).toBeNull();
+  });
+
+  it("returns a reference page id only for the generic ref route", () => {
+    expect(parseRefHash("#/ref/battles-friends")).toBe("battlesFriends");
+    expect(parseRefHash("#/ref/gyms")).toBe("gyms");
+    expect(parseRefHash("#/types")).toBeNull();
+    expect(parseRefHash("#/ref/unknown")).toBeNull();
   });
 
   it("points the rail's Support entry at this project", () => {
