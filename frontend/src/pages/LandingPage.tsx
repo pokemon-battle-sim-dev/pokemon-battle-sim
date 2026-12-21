@@ -3,9 +3,9 @@ import { useTranslation } from "react-i18next";
 import type { PokedexCatalog } from "../types";
 import type { BootstrapError, CacheStatus } from "../hooks/useBootstrap";
 import type { ImagePreloadState } from "../hooks/useImagePreload";
-import { getPokemonSprite } from "../utils/pokemonAssets";
 import { titleCase, typeColor, typeName } from "../utils/format";
 import { TypeIcon } from "../components/TypeIcon";
+import { PokemonAnimatedSprite } from "../components/PokemonAnimatedSprite";
 import { MascotTip } from "../components/Mascot";
 import { JourneysCard } from "../components/JourneysCard";
 import { LoadingVisualizer } from "../components/landing/LoadingVisualizer";
@@ -235,10 +235,10 @@ export function LandingPage({
             <div className="visual-floor-v3 floor-player-v3" aria-hidden="true" />
 
             <div className="visual-pokemon-v3 pokemon-enemy-v3">
-              <img src={getPokemonSprite(preview.opponent, "front")} alt={preview.opponent} />
+              <PokemonAnimatedSprite species={preview.opponent} side="front" alt={preview.opponent} />
             </div>
             <div className="visual-pokemon-v3 pokemon-player-v3">
-              <img src={getPokemonSprite(preview.player, "back")} alt={preview.player} />
+              <PokemonAnimatedSprite species={preview.player} side="back" alt={preview.player} />
             </div>
 
             <div className="visual-vs-v3" aria-hidden="true">

@@ -1,7 +1,7 @@
 import type { CSSProperties, RefObject } from "react";
-import { getPokemonSprite } from "../../utils/pokemonAssets";
 import { typeColor } from "../../utils/format";
 import type { TeamMemberInfo } from "../../types";
+import { PokemonAnimatedSprite } from "../PokemonAnimatedSprite";
 
 export function PokemonSprite({
   member,
@@ -24,10 +24,14 @@ export function PokemonSprite({
       style={{ "--type-accent": accent } as CSSProperties}
     >
       <div className={`mon-aura ${isPlayer ? "aura-player" : "aura-enemy"}`} />
-      <img
-        src={getPokemonSprite(member.species, facing)}
+      <PokemonAnimatedSprite
+        key={`${member.species}:${facing}`}
+        species={member.species}
+        side={facing}
         alt={member.species}
-        onError={(e) => ((e.target as HTMLImageElement).style.visibility = "hidden")}
+        onFinalError={(event) => {
+          event.currentTarget.style.visibility = "hidden";
+        }}
       />
     </div>
   );

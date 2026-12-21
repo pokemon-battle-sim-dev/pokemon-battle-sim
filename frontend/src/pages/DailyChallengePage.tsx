@@ -18,7 +18,6 @@ import {
   DAILY_TIER_ORDER,
 } from "../utils/dailyChallengeConstants";
 import { formatCopy, getDailyCopy, type DailyCopy } from "../utils/dailyCopy";
-import { getPokemonSprite } from "../utils/pokemonAssets";
 import { moveClassName, titleCase, typeColor, typeName } from "../utils/format";
 import {
   ArrowLeftIcon,
@@ -33,6 +32,7 @@ import {
   ZapIcon,
 } from "../components/Icons";
 import { DailyBattleView } from "../components/daily/DailyBattleView";
+import { PokemonAnimatedSprite } from "../components/PokemonAnimatedSprite";
 import {
   badgeName,
   clearBadgeForTier,
@@ -158,8 +158,9 @@ function TeamPreview({
                 {index + 1}
               </span>
               <span className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-border bg-surface-raised">
-                <img
-                  src={getPokemonSprite(p.name, "front")}
+                <PokemonAnimatedSprite
+                  species={p.name}
+                  side="front"
                   alt=""
                   loading="lazy"
                   className="h-full w-full object-contain p-0.5"
@@ -218,8 +219,9 @@ function BossCard({
             isLead ? "border-primary/40 bg-primary/10" : "border-border bg-surface"
           }`}
         >
-          <img
-            src={getPokemonSprite(p.name, "front")}
+          <PokemonAnimatedSprite
+            species={p.name}
+            side="front"
             alt={titleCase(p.name)}
             loading="lazy"
             className="h-full w-full object-contain p-1.5"

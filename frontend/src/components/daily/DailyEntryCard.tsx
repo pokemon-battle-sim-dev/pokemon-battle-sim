@@ -4,8 +4,8 @@ import type { PokedexCatalog } from "../../types";
 import { useTodayKey } from "../../hooks/useTodayKey";
 import { ensureEvaluated, getDailyBoss, loadDailyState } from "../../utils/dailyChallenge";
 import { getDailyCopy, formatCopy } from "../../utils/dailyCopy";
-import { getPokemonSprite } from "../../utils/pokemonAssets";
 import { titleCase } from "../../utils/format";
+import { PokemonAnimatedSprite } from "../PokemonAnimatedSprite";
 import { dayUnit, formatDateLabel, tierLabel } from "./dailyUi";
 import { ArrowRightIcon, CheckIcon, ShieldIcon, SparklesIcon } from "../Icons";
 
@@ -123,13 +123,14 @@ export function DailyEntryCard({
                 className="flex min-w-0 items-center gap-2 rounded-xl border border-border bg-surface-raised px-2.5 py-2"
               >
                 <span className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-full bg-bg/60">
-                  <img
-                    src={getPokemonSprite(entry.pokemon.name, "front")}
+                  <PokemonAnimatedSprite
+                    species={entry.pokemon.name}
+                    side="front"
                     alt={titleCase(entry.pokemon.name)}
                     loading="lazy"
                     className="h-10 w-10 object-contain"
-                    onError={(event) => {
-                      (event.target as HTMLImageElement).style.visibility = "hidden";
+                    onFinalError={(event) => {
+                      event.currentTarget.style.visibility = "hidden";
                     }}
                   />
                 </span>
