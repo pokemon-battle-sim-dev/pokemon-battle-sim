@@ -770,12 +770,13 @@ export function LibraryPage({ catalog }: { catalog: PokedexCatalog | null }) {
                     {query && (
                       <button
                         type="button"
+                        data-testid="library-clear-search"
                         aria-label={t("library.clearSearch")}
                         onClick={() => {
                           setQuery("");
                           resetPaging();
                         }}
-                        className={`absolute right-2.5 top-1/2 inline-flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full text-muted transition-colors hover:bg-surface-hover hover:text-fg ${FOCUS_RING}`}
+                        className={`absolute inset-y-0 right-2.5 my-auto inline-flex h-7 w-7 items-center justify-center rounded-full text-muted transition-colors hover:bg-surface-hover hover:text-fg ${FOCUS_RING}`}
                       >
                         <span aria-hidden="true">×</span>
                       </button>
