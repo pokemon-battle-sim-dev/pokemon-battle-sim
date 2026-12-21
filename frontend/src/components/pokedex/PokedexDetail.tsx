@@ -1,4 +1,12 @@
-import { useMemo, useState, type CSSProperties } from "react";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type CSSProperties,
+} from "react";
 import { useTranslation } from "react-i18next";
 import type { MoveProfile, PokedexCatalog, PokemonProfile } from "../../types";
 import {
@@ -11,10 +19,12 @@ import {
   ALL_TYPES,
 } from "../../utils/format";
 import { getPokemonImage } from "../../utils/pokemonAssets";
+import { pokedexScrollBehavior, shouldShowPokedexBackToTop } from "../../utils/pokedexScroll";
+import { usePrefersReducedMotion } from "../../hooks/usePrefersReducedMotion";
 import { StatBars } from "../StatBars";
 import { TypeBadge } from "../TypeIcon";
 import { MoveTooltip } from "../MoveTooltip";
-import { ArrowLeftIcon, SearchIcon, SwordsIcon } from "../Icons";
+import { ArrowLeftIcon, ChevronUpIcon, SearchIcon, SwordsIcon } from "../Icons";
 
 const RADAR_AXES: { key: string; alt: string; labelKey: string }[] = [
   { key: "hp", alt: "hp", labelKey: "hp" },
@@ -114,6 +124,91 @@ export function PokedexDetail({
   const [moveType, setMoveType] = useState<string | null>(null);
   const [moveClass, setMoveClass] = useState<string | null>(null);
   const [tip, setTip] = useState<{ x: number; y: number; move: MoveProfile } | null>(null);
+  const [showBackToTop, setShowBackToTop] = useState(false);
+  const rootRef = useRef<HTMLDivElement>(null);
+  const movesRef = useRef<HTMLDivElement>(null);
+  const prefersReducedMotion = usePrefersReducedMotion();
+
+  /**
+   * The wide layout scrolls inside the detail pane itself; the narrow layout
+   * scrolls with the app-shell content column. Both live outside the `window`
+   * scroller, so resolve the right container before reading or changing scroll.
+   */
+  const getScroller = useCallback((): HTMLElement | null => {
+    const root = rootRef.current;
+    if (!root) return null;
+    return embedded
+      ? root.closest<HTMLElement>(".pokedex-detail-pane")
+      : root.closest<HTMLElement>(".app-shell__content");
+  }, [embedded]);
+
+  // Every open (including switching species in the wide pane) starts at the
+  // title and artwork rather than inheriting the previous detail scroll offset.
+  useLayoutEffect(() => {
+    const scroller = getScroller();
+    if (scroller) {
+      scroller.scrollTop = 0;
+    } else if (typeof window !== "undefined") {
+      window.scrollTo(0, 0);
+    }
+    setShowBackToTop(false);
+  }, [getScroller, name]);
+
+  useEffect(() => {
+    const movesEl = movesRef.current;
+    if (!movesEl) return;
+    const scroller = getScroller();
+
+    const updateVisibility = () => {
+      const rect = scroller?.getBoundingClientRect();
+      const viewportTop = rect ? rect.top : 0;
+      const viewportHeight = rect ? rect.height : window.innerHeight;
+      const scrollTop = scroller ? scroller.scrollTop : window.scrollY;
+      setShowBackToTop(
+        shouldShowPokedexBackToTop({
+          scrollTop,
+          viewportTop,
+          viewportHeight,
+          movesTop: movesEl.getBoundingClientRect().top,
+        })
+      );
+    };
+
+    updateVisibility();
+    if (scroller) {
+      scroller.addEventListener("scroll", updateVisibility, { passive: true });
+    } else {
+      window.addEventListener("scroll", updateVisibility, { passive: true });
+    }
+    window.addEventListener("resize", updateVisibility);
+
+    let observer: ResizeObserver | null = null;
+    if (typeof ResizeObserver !== "undefined") {
+      observer = new ResizeObserver(updateVisibility);
+      observer.observe(movesEl);
+      if (rootRef.current) observer.observe(rootRef.current);
+    }
+
+    return () => {
+      if (scroller) {
+        scroller.removeEventListener("scroll", updateVisibility);
+      } else {
+        window.removeEventListener("scroll", updateVisibility);
+      }
+      window.removeEventListener("resize", updateVisibility);
+      observer?.disconnect();
+    };
+  }, [getScroller, name]);
+
+  const handleBackToTop = () => {
+    const scroller = getScroller();
+    const behavior = pokedexScrollBehavior(prefersReducedMotion);
+    if (scroller) {
+      scroller.scrollTo({ top: 0, behavior });
+    } else {
+      window.scrollTo({ top: 0, behavior });
+    }
+  };
 
   const matchups = useMemo(
     () => typeMatchups(profile.types, catalog.type_chart),
@@ -139,7 +234,7 @@ export function PokedexDetail({
   const accent = typeColor(profile.types[0] ?? "normal");
 
   return (
-    <div className={embedded ? "pokedex-detail-body" : "app"}>
+    <div ref={rootRef} className={embedded ? "pokedex-detail-body" : "app"}>
       {!embedded && (
         <button type="button" className="nav-btn nav-btn-quiet" onClick={onBack}>
           <ArrowLeftIcon size={15} />
@@ -232,7 +327,7 @@ export function PokedexDetail({
         </div>
       </div>
 
-      <div className="card" style={{ marginTop: 16 }}>
+      <div ref={movesRef} className="card pokedex-moves-card" style={{ marginTop: 16 }}>
         <h3 style={{ marginBottom: 12 }}>{t("pokedex.learnableMoves", { count: moves.length })}</h3>
         <div className="filter-bar">
           <div className="search-input-wrap">
@@ -293,6 +388,19 @@ export function PokedexDetail({
         </div>
         {!moves.length && <div className="empty-state">{t("pokedex.noMoves")}</div>}
       </div>
+
+      {showBackToTop && (
+        <button
+          type="button"
+          className="pokedex-back-to-top"
+          onClick={handleBackToTop}
+          aria-label={t("pokedex.backToTop")}
+          title={t("pokedex.backToTop")}
+        >
+          <ChevronUpIcon size={16} />
+          <span>{t("pokedex.backToTop")}</span>
+        </button>
+      )}
 
       <MoveTooltip move={tip?.move} tip={tip ? { x: tip.x, y: tip.y } : null} onClose={() => setTip(null)} />
     </div>
