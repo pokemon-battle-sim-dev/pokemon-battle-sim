@@ -1,46 +1,6 @@
-/* Theme controls — sun/moon switch and the six-palette Appearance chooser.
-   Colours, spacing, radii and type all read the design tokens. */
-
-.theme-toggle__icon {
-  width: var(--space-5);
-  height: var(--space-5);
-  overflow: visible;
-  flex-shrink: 0;
-}
-
-.theme-toggle__disc {
-  transform-origin: center;
-  transition: scale var(--duration-glide) var(--ease-glide);
-}
-
-.theme-toggle__bite {
-  transition: translate var(--duration-glide) var(--ease-glide);
-}
-
-.theme-toggle__rays {
-  transform-box: view-box;
-  transform-origin: center;
-  transition:
-    scale var(--duration-slow) var(--ease-out) 80ms,
-    opacity var(--duration-slow) var(--ease-out) 80ms;
-}
-
-.theme-toggle.is-dark .theme-toggle__disc {
-  scale: 1.5;
-}
-
-.theme-toggle.is-dark .theme-toggle__bite {
-  /* Offset the bite just enough to carve a crescent out of the disc; the
-     previous almost-full-width shift clipped the whole moon away. */
-  translate: calc(var(--space-4) * -0.26) var(--space-0_5);
-  transition-delay: 60ms;
-}
-
-.theme-toggle.is-dark .theme-toggle__rays {
-  scale: 0.6;
-  opacity: 0;
-  transition-delay: 0ms;
-}
+/* Theme controls — the six-palette Appearance chooser.
+   The switch icon motion lives in interactions.css; colours, spacing, radii
+   and type all read the design tokens. */
 
 /* ---- Six-palette chooser ------------------------------------------------ */
 
@@ -199,9 +159,6 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .theme-toggle__disc,
-  .theme-toggle__bite,
-  .theme-toggle__rays,
   .theme-picker__card {
     transition: none;
   }

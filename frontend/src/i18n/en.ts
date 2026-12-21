@@ -13,6 +13,9 @@ const en = {
     appName: "Pokémon Battle Simulator",
     docTitle: "Pokémon Battle Simulator",
     loading: "Loading…",
+    dismiss: "Dismiss",
+    confirm: "Confirm",
+    notifications: "Notifications",
   },
 
   nav: {

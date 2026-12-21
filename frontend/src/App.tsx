@@ -32,6 +32,8 @@ import {
 } from "./components/onboarding/OnboardingModal";
 import { BrandIntro } from "./components/BrandIntro";
 import { RefreshIcon, SwordsIcon } from "./components/Icons";
+import { ConfirmHost } from "./components/ConfirmHost";
+import { ToastStack } from "./components/ToastStack";
 
 type Page =
   | "landing"
@@ -541,6 +543,8 @@ function AppInner() {
         onStay={stayInBattle}
         onLeave={confirmLeave}
       />
+      <ConfirmHost />
+      <ToastStack />
       {showOnboarding && catalog && page === "landing" && (
         <OnboardingModal onDone={handleOnboardingDone} />
       )}
