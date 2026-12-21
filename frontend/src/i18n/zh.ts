@@ -294,6 +294,69 @@ const zh: Translation = {
     attack: "进攻方",
   },
 
+  library: {
+    kicker: "宝可梦资料 · 随身图鉴",
+    title: "资料库",
+    subtitle:
+      "这里收录对战模拟器认识的全部招式与特性。按属性和分类筛选，在组队前先看清每一个数字。",
+    catalogNote:
+      "招式与特性直接来自对战目录；道具暂未收录，因此不会凭空补全。",
+    tabsLabel: "资料库数据集",
+    tabs: {
+      moves: "招式",
+      abilities: "特性",
+      items: "道具",
+    },
+    counts: {
+      moves: "{{count}} 个招式",
+      abilities: "{{count}} 个特性",
+      items: "{{count}} 个道具",
+    },
+    loadingTitle: "正在打开资料库…",
+    loadingBody: "正在载入对战模拟器使用的招式与特性目录。",
+    searchLabel: "搜索{{label}}",
+    searchPlaceholder: "按名称或效果搜索…",
+    clearSearch: "清空搜索",
+    typeFilterLabel: "属性",
+    allTypes: "全部属性",
+    categoryFilterLabel: "分类",
+    categoryAll: "全部分类",
+    moveCategories: {
+      physical: "物理",
+      special: "特殊",
+      status: "变化",
+    },
+    abilityCategories: {
+      standard: "普通特性",
+      hidden: "隐藏特性",
+    },
+    clearFilters: "清除筛选",
+    showing: "显示 {{shown}} / {{total}} 条",
+    showMore: "再显示 {{count}} 条",
+    emptyTitle: "没有符合条件的条目",
+    emptyBody: "试试其他属性或分类，或清除筛选查看全部条目。",
+    itemsEmptyTag: "未收录",
+    itemsEmptyTitle: "当前目录没有道具数据",
+    itemsEmptyBody:
+      "模拟器的目录目前只包含招式和特性，还没有携带道具的数据。在接入真实数据之前，这个标签页会保持为空。",
+    table: {
+      moveEffect: "招式与效果",
+      ability: "特性",
+      type: "属性",
+      category: "分类",
+      power: "威力",
+      accuracy: "命中",
+      pp: "PP",
+      availability: "出现方式",
+      species: "宝可梦数",
+      speciesCount: "{{count}} 种宝可梦",
+      holders: "拥有者",
+      noEffect: "当前目录未收录这招的效果说明。",
+      standard: "普通特性",
+      hidden: "隐藏特性",
+    },
+  },
+
   language: {
     label: "语言",
     en: "English",
@@ -341,6 +404,7 @@ const zh: Translation = {
     dark: "恶",
     steel: "钢",
     fairy: "妖精",
+    shadow: "暗影",
   },
 
   stat: {

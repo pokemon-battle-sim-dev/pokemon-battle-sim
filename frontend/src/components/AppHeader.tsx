@@ -10,6 +10,7 @@ export type HeaderPage =
   | "pokedex"
   | "types"
   | "tools"
+  | "library"
   | "battle"
   | "daily"
   | "pvp"
@@ -26,6 +27,7 @@ export const HEADER_PAGE_KEYS: Record<HeaderPage, string> = {
   pokedex: "nav.pokedex",
   types: "nav.types",
   tools: "nav.tools",
+  library: "nav.library",
   battle: "nav.battle",
   daily: "nav.daily",
   pvp: "nav.pvp",

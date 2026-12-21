@@ -76,6 +76,7 @@ describe("shell navigation manifest", () => {
     expect(RAIL_ROUTES.team).toEqual({ page: "team", path: "#/team" });
     expect(RAIL_ROUTES.pokedex).toEqual({ page: "pokedex", path: "#/pokedex" });
     expect(RAIL_ROUTES.types).toEqual({ page: "types", path: "#/types" });
+    expect(RAIL_ROUTES.library).toEqual({ page: "library", path: "#/ref/library" });
     expect(RAIL_ROUTES.champion).toEqual({ page: "champion", path: "#/champion" });
     expect(RAIL_ROUTES.tower).toEqual({ page: "tower", path: "#/tower" });
     expect(RAIL_ROUTES.myTeams).toEqual({ page: "teams", path: "#/teams" });

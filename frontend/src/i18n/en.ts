@@ -296,6 +296,69 @@ const en = {
     attack: "Attacking",
   },
 
+  library: {
+    kicker: "POKÉMON FIELD GUIDE",
+    title: "The Library",
+    subtitle:
+      "Every move and ability the battle simulator knows, in one searchable place. Filter by type or category and read the numbers before you build your next team.",
+    catalogNote:
+      "Moves and abilities come straight from the battle catalog. Held items are not in the catalog yet, so this page never invents them.",
+    tabsLabel: "Library datasets",
+    tabs: {
+      moves: "Moves",
+      abilities: "Abilities",
+      items: "Items",
+    },
+    counts: {
+      moves: "{{count}} moves",
+      abilities: "{{count}} abilities",
+      items: "{{count}} items",
+    },
+    loadingTitle: "Opening the Library…",
+    loadingBody: "Loading the move and ability catalog used by the battle simulator.",
+    searchLabel: "Search {{label}}",
+    searchPlaceholder: "Search by name or effect…",
+    clearSearch: "Clear search",
+    typeFilterLabel: "Type",
+    allTypes: "All types",
+    categoryFilterLabel: "Category",
+    categoryAll: "All categories",
+    moveCategories: {
+      physical: "Physical",
+      special: "Special",
+      status: "Status",
+    },
+    abilityCategories: {
+      standard: "Standard",
+      hidden: "Hidden",
+    },
+    clearFilters: "Clear filters",
+    showing: "Showing {{shown}} of {{total}}",
+    showMore: "Show {{count}} more",
+    emptyTitle: "No entries match those filters",
+    emptyBody: "Try another type or category, or clear the filters to see everything.",
+    itemsEmptyTag: "Not in catalog",
+    itemsEmptyTitle: "No held-item data yet",
+    itemsEmptyBody:
+      "The simulator's catalog currently contains moves and abilities, but no held items. This tab stays empty until real item data is connected.",
+    table: {
+      moveEffect: "Move & effect",
+      ability: "Ability",
+      type: "Type",
+      category: "Category",
+      power: "Power",
+      accuracy: "Accuracy",
+      pp: "PP",
+      availability: "Availability",
+      species: "Species",
+      speciesCount: "{{count}} species",
+      holders: "Found on",
+      noEffect: "No effect description is stored for this move.",
+      standard: "Standard",
+      hidden: "Hidden",
+    },
+  },
+
   language: {
     label: "Language",
     en: "English",
@@ -344,6 +407,7 @@ const en = {
     dark: "Dark",
     steel: "Steel",
     fairy: "Fairy",
+    shadow: "Shadow",
   },
 
   stat: {
