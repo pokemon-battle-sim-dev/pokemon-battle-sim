@@ -1,15 +1,15 @@
-// Unified Battle Arena Shell shared identically by Online (`BattlePage`) and
+﻿// Unified Battle Arena Shell shared identically by Online (`BattlePage`) and
 // Local (`LocalBattlePage`) modes.
 //
 // Guarantees:
 //   - Single-screen zero-scroll viewport (`100dvh`) during active battle on BOTH
 //     Desktop (>= 960px) and Mobile (< 960px).
 //   - Dedicated 2x2 CSS Grid battlefield (`opp-hud | opp-mon` / `ply-mon | ply-hud`)
-//     so HUD cards and Pokémon sprites can mathematically never overlap.
+//     so HUD cards and Pok茅mon sprites can mathematically never overlap.
 //   - Full Battle Log opens in an in-page drawer (`Log (N)`) instead of pushing
 //     content below the fold.
 //   - Only the post-battle Summary screen (`.arena-shell--summary`) scrolls,
-//     showing complete per-Pokémon damage/hit/KO stats and all battle records.
+//     showing complete per-Pok茅mon damage/hit/KO stats and all battle records.
 
 import { useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 import { useTranslation } from "react-i18next";
@@ -224,163 +224,166 @@ export function BattleArenaShell({
 
   return (
     <main id={id} className="arena-shell">
-      {/* Row 1: Compact Match Toolbar */}
-      <header className="arena-strip">
-        <div className="arena-strip-left">
-          <span className={`arena-mode-chip${isLocal ? " local" : " online"}`}>
-            <i aria-hidden="true" />
-            <span>{isLocal ? "LOCAL" : "ONLINE"}</span>
-          </span>
-          {aiBadge && <span className="ai-tier-badge">{aiBadge}</span>}
-          <div className="arena-env-slot">
-            <BattleEnvironment environment={state.environment} />
-          </div>
-        </div>
-
-        <div className="arena-strip-actions">
-          {toolbarExtras}
-
-          <div className="arena-speed-toggle" role="group" aria-label="Battle speed">
-            <button
-              type="button"
-              className={mode === "fast" ? "active" : ""}
-              onClick={() => onModeChange("fast")}
-              title={t("battle.fast")}
-            >
-              <ZapIcon size={13} />
-              <span className="hide-mobile">{t("battle.fast")}</span>
-            </button>
-            <button
-              type="button"
-              className={mode === "normal" ? "active" : ""}
-              onClick={() => onModeChange("normal")}
-              title={t("battle.normal")}
-            >
-              <ClockIcon size={13} />
-              <span className="hide-mobile">{t("battle.normal")}</span>
-            </button>
+      {/* Match card: toolbar and battlefield share one rounded chrome. */}
+      <div className="arena-main">
+        {/* Row 1: Compact Match Toolbar */}
+        <header className="arena-strip">
+          <div className="arena-strip-left">
+            <span className={`arena-mode-chip${isLocal ? " local" : " online"}`}>
+              <i aria-hidden="true" />
+              <span>{isLocal ? "LOCAL" : "ONLINE"}</span>
+            </span>
+            {aiBadge && <span className="ai-tier-badge">{aiBadge}</span>}
+            <div className="arena-env-slot">
+              <BattleEnvironment environment={state.environment} />
+            </div>
           </div>
 
-          <button
-            type="button"
-            className="arena-icon-btn"
-            onClick={() => setLogOpen(true)}
-            title={t("battle.logToggle", { count: events.length })}
-          >
-            <BookIcon size={13} />
-            <span>{events.length}</span>
-          </button>
+          <div className="arena-strip-actions">
+            {toolbarExtras}
 
-          {onReset && (
+            <div className="arena-speed-toggle" role="group" aria-label="Battle speed">
+              <button
+                type="button"
+                className={mode === "fast" ? "active" : ""}
+                onClick={() => onModeChange("fast")}
+                title={t("battle.fast")}
+              >
+                <ZapIcon size={13} />
+                <span className="hide-mobile">{t("battle.fast")}</span>
+              </button>
+              <button
+                type="button"
+                className={mode === "normal" ? "active" : ""}
+                onClick={() => onModeChange("normal")}
+                title={t("battle.normal")}
+              >
+                <ClockIcon size={13} />
+                <span className="hide-mobile">{t("battle.normal")}</span>
+              </button>
+            </div>
+
             <button
               type="button"
               className="arena-icon-btn"
-              onClick={onReset}
-              aria-label={t("battle.reset")}
-              title={t("battle.reset")}
+              onClick={() => setLogOpen(true)}
+              title={t("battle.logToggle", { count: events.length })}
             >
-              <RefreshIcon size={13} />
+              <BookIcon size={13} />
+              <span>{events.length}</span>
             </button>
-          )}
 
-          <button
-            type="button"
-            className="arena-icon-btn arena-icon-btn--exit"
-            onClick={onExit}
-            aria-label={t("battle.exit")}
-            title={t("battle.exit")}
-          >
-            <LogOutIcon size={13} />
-            <span className="hide-mobile">{t("battle.exit")}</span>
-          </button>
+            {onReset && (
+              <button
+                type="button"
+                className="arena-icon-btn"
+                onClick={onReset}
+                aria-label={t("battle.reset")}
+                title={t("battle.reset")}
+              >
+                <RefreshIcon size={13} />
+              </button>
+            )}
 
-          <span className="arena-turn-chip" aria-label="Current turn">
-            <small>T</small>
-            <b>{state.turn_count}</b>
-          </span>
-        </div>
-      </header>
-
-      {error && <div className="arena-error-strip">{error}</div>}
-
-      {coachWinPct !== null && (
-        <div className="coach-winrate-bar arena-coach-strip" role="status" aria-live="polite">
-          <span className="coach-side player">YOU {coachWinPct}%</span>
-          <div className="coach-track">
-            <div className="coach-fill" style={{ width: `${coachWinPct}%` }} />
-          </div>
-          {bestAction && (
-            <span
-              className={`coach-call-pill${bestAction.kind === "switch" ? " switch" : ""}`}
+            <button
+              type="button"
+              className="arena-icon-btn arena-icon-btn--exit"
+              onClick={onExit}
+              aria-label={t("battle.exit")}
+              title={t("battle.exit")}
             >
-              {bestAction.kind === "switch"
-                ? `Best: Switch → ${titleCase(bestAction.label)} (${Math.round(bestAction.winRate * 100)}%)`
-                : `Best: ${titleCase(bestAction.label)} (${Math.round(bestAction.winRate * 100)}%)`}
+              <LogOutIcon size={13} />
+              <span className="hide-mobile">{t("battle.exit")}</span>
+            </button>
+
+            <span className="arena-turn-chip" aria-label="Current turn">
+              <small>T</small>
+              <b>{state.turn_count}</b>
             </span>
-          )}
-          <span className="coach-side opp">FOE {100 - coachWinPct}%</span>
-        </div>
-      )}
-
-      {/* Row 2: Mathematically Overlap-Free 2x2 Battlefield Stage */}
-      <section ref={arenaRef} className={`battlefield-stage${weatherCls}`} aria-label="Battlefield">
-        <div className="bf-backdrop" aria-hidden="true">
-          <div className="bf-glow bf-glow-opp" />
-          <div className="bf-glow bf-glow-ply" />
-          <div className="bf-horizon" />
-          <div className="bf-ring bf-ring-inner" />
-          <div className="bf-ring bf-ring-outer" />
-          <span className="bf-vs">VS</span>
-        </div>
-
-        <div className="battlefield-grid">
-          <div className="bf-cell bf-opp-hud">
-            <PokemonBattleCard
-              member={opponentMember}
-              side="opponent"
-              team={state.opponent_team}
-              activeName={opponentMember.name}
-              opponentTag={opponentTag}
-            />
           </div>
+        </header>
 
-          <div className="bf-cell bf-opp-mon">
-            <div className="bf-platform bf-platform-opp" aria-hidden="true" />
-            <PokemonSprite member={opponentMember} side="opponent" spriteRef={enemySpriteRef} />
-            {showCallout && activeEvent && calloutSide === "enemy" && (
-              <div
-                key={activeEvent.sequence}
-                className={`bf-callout ${activeEvent.type === "heal" ? "heal" : "damage"}`}
+        {error && <div className="arena-error-strip">{error}</div>}
+
+        {coachWinPct !== null && (
+          <div className="coach-winrate-bar arena-coach-strip" role="status" aria-live="polite">
+            <span className="coach-side player">YOU {coachWinPct}%</span>
+            <div className="coach-track">
+              <div className="coach-fill" style={{ width: `${coachWinPct}%` }} />
+            </div>
+            {bestAction && (
+              <span
+                className={`coach-call-pill${bestAction.kind === "switch" ? " switch" : ""}`}
               >
-                {activeEvent.type === "heal" ? `+${activeEvent.amount}` : `-${activeEvent.amount}`}
-              </div>
+                {bestAction.kind === "switch"
+                  ? `Best: Switch 鈫?${titleCase(bestAction.label)} (${Math.round(bestAction.winRate * 100)}%)`
+                  : `Best: ${titleCase(bestAction.label)} (${Math.round(bestAction.winRate * 100)}%)`}
+              </span>
             )}
+            <span className="coach-side opp">FOE {100 - coachWinPct}%</span>
+          </div>
+        )}
+
+        {/* Row 2: Mathematically Overlap-Free 2x2 Battlefield Stage */}
+        <section ref={arenaRef} className={`battlefield-stage${weatherCls}`} aria-label="Battlefield">
+          <div className="bf-backdrop" aria-hidden="true">
+            <div className="bf-glow bf-glow-opp" />
+            <div className="bf-glow bf-glow-ply" />
+            <div className="bf-horizon" />
+            <div className="bf-ring bf-ring-inner" />
+            <div className="bf-ring bf-ring-outer" />
+            <span className="bf-vs">VS</span>
           </div>
 
-          <div className="bf-cell bf-ply-mon">
-            <div className="bf-platform bf-platform-ply" aria-hidden="true" />
-            <PokemonSprite member={playerMember} side="player" spriteRef={playerSpriteRef} />
-            {showCallout && activeEvent && calloutSide === "player" && (
-              <div
-                key={activeEvent.sequence}
-                className={`bf-callout ${activeEvent.type === "heal" ? "heal" : "damage"}`}
-              >
-                {activeEvent.type === "heal" ? `+${activeEvent.amount}` : `-${activeEvent.amount}`}
-              </div>
-            )}
-          </div>
+          <div className="battlefield-grid">
+            <div className="bf-cell bf-opp-hud">
+              <PokemonBattleCard
+                member={opponentMember}
+                side="opponent"
+                team={state.opponent_team}
+                activeName={opponentMember.name}
+                opponentTag={opponentTag}
+              />
+            </div>
 
-          <div className="bf-cell bf-ply-hud">
-            <PokemonBattleCard
-              member={playerMember}
-              side="player"
-              team={state.player_team}
-              activeName={playerMember.name}
-              opponentTag={opponentTag}
-            />
+            <div className="bf-cell bf-opp-mon">
+              <div className="bf-platform bf-platform-opp" aria-hidden="true" />
+              <PokemonSprite member={opponentMember} side="opponent" spriteRef={enemySpriteRef} />
+              {showCallout && activeEvent && calloutSide === "enemy" && (
+                <div
+                  key={activeEvent.sequence}
+                  className={`bf-callout ${activeEvent.type === "heal" ? "heal" : "damage"}`}
+                >
+                  {activeEvent.type === "heal" ? `+${activeEvent.amount}` : `-${activeEvent.amount}`}
+                </div>
+              )}
+            </div>
+
+            <div className="bf-cell bf-ply-mon">
+              <div className="bf-platform bf-platform-ply" aria-hidden="true" />
+              <PokemonSprite member={playerMember} side="player" spriteRef={playerSpriteRef} />
+              {showCallout && activeEvent && calloutSide === "player" && (
+                <div
+                  key={activeEvent.sequence}
+                  className={`bf-callout ${activeEvent.type === "heal" ? "heal" : "damage"}`}
+                >
+                  {activeEvent.type === "heal" ? `+${activeEvent.amount}` : `-${activeEvent.amount}`}
+                </div>
+              )}
+            </div>
+
+            <div className="bf-cell bf-ply-hud">
+              <PokemonBattleCard
+                member={playerMember}
+                side="player"
+                team={state.player_team}
+                activeName={playerMember.name}
+                opponentTag={opponentTag}
+              />
+            </div>
           </div>
-        </div>
-      </section>
+        </section>
+      </div>
 
       {/* Row 3: Zero-Scroll Command Dock + Activity Feed (desktop) / Ticker (mobile) */}
       <section className="arena-dock" aria-label="Battle controls">
