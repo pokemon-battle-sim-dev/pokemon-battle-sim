@@ -10,6 +10,7 @@ import { MascotTip } from "../components/Mascot";
 import { JourneysCard } from "../components/JourneysCard";
 import { LoadingVisualizer } from "../components/landing/LoadingVisualizer";
 import { DailyEntryCard } from "../components/daily/DailyEntryCard";
+import { TowerEntryCard } from "../tower/TowerEntryCard";
 import {
   AlertIcon,
   ArrowRightIcon,
@@ -56,6 +57,7 @@ export function LandingPage({
   onOpenPokedex,
   onLocalBattle,
   onDaily,
+  onTower,
 }: {
   catalog: PokedexCatalog | null;
   backendOnline?: boolean;
@@ -67,6 +69,7 @@ export function LandingPage({
   onOpenPokedex?: () => void;
   onLocalBattle?: () => void;
   onDaily?: () => void;
+  onTower?: () => void;
 }) {
   const { t } = useTranslation();
   const loading = !error && !catalog && (status.status === "NOT_STARTED" || status.status === "INITIALIZING");
@@ -285,6 +288,9 @@ export function LandingPage({
           </div>
         </div>
       </section>
+
+      {/* ---- Battle Tower entry ---- */}
+      {onTower && <TowerEntryCard onOpen={onTower} />}
 
       {/* ---- Daily Challenge entry ---- */}
       {catalog && onDaily && <DailyEntryCard catalog={catalog} onOpen={onDaily} />}

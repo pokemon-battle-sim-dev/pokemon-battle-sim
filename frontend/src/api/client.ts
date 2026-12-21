@@ -13,6 +13,14 @@ import type {
 import type { PublicAccountProfile } from "../data/accountStore";
 import { getLanguage } from "../i18n";
 import type { PvpForfeitResponse, PvpLobby, RawPvpBattleState } from "./pvpAdapter";
+import type {
+  TowerActiveResponse,
+  TowerConfig,
+  TowerNextResponse,
+  TowerRecord,
+  TowerRetireResponse,
+  TowerStartResponse,
+} from "../tower/types";
 
 const BASE = "/api/v1";
 
@@ -285,5 +293,30 @@ export const api = {
     request<PublicAccountProfile>("/account/battles", {
       method: "POST",
       body: JSON.stringify(body),
+    }),
+
+  // ---- Battle Tower (server-authoritative climb) ----
+  getTowerConfig: () => request<TowerConfig>("/tower/config"),
+
+  getTowerRecord: () => request<TowerRecord>("/tower/record"),
+
+  getTowerActive: () => request<TowerActiveResponse>("/tower/runs/active"),
+
+  startTowerRun: (team: TeamEntryInput[]) =>
+    request<TowerStartResponse>("/tower/runs", {
+      method: "POST",
+      body: JSON.stringify({ team }),
+    }),
+
+  advanceTowerRun: (runId: string, floorResult: "won" | "lost", floor?: number) =>
+    request<TowerNextResponse>(`/tower/runs/${encodeURIComponent(runId)}/next`, {
+      method: "POST",
+      body: JSON.stringify(floor === undefined ? { floorResult } : { floorResult, floor }),
+    }),
+
+  retireTowerRun: (runId: string) =>
+    request<TowerRetireResponse>(`/tower/runs/${encodeURIComponent(runId)}/retire`, {
+      method: "POST",
+      body: "{}",
     }),
 };

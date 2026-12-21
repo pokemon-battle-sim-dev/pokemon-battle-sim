@@ -4,6 +4,7 @@ import { BattlePage } from "./pages/BattlePage";
 import { LandingPage } from "./pages/LandingPage";
 import { LocalBattlePage } from "./pages/LocalBattlePage";
 import { DailyChallengePage } from "./pages/DailyChallengePage";
+import { TowerPage } from "./pages/TowerPage";
 import { PokedexPage } from "./pages/PokedexPage";
 import { TeamBuilderPage } from "./pages/TeamBuilderPage";
 import { TypeChartPage } from "./pages/TypeChartPage";
@@ -27,12 +28,7 @@ import { AppHeader, type HeaderPage } from "./components/AppHeader";
 import { AppRail } from "./components/shell/AppRail";
 import { MobileTabBar } from "./components/shell/MobileTabBar";
 import { useRailCollapsed } from "./components/shell/useRailCollapsed";
-import {
-  RAIL_ITEMS,
-  RAIL_ROUTES,
-  findRailRouteByHash,
-  type RailNavId,
-} from "./components/shell/nav";
+import { RAIL_ROUTES, findRailRouteByHash, type RailNavId } from "./components/shell/nav";
 import {
   OnboardingModal,
   shouldShowOnboarding,
@@ -170,6 +166,7 @@ function AppInner() {
   const battleInProgressRef = useRef(false);
   const battleHashRef = useRef("");
   const [dailyInProgress, setDailyInProgress] = useState(false);
+  const [towerInProgress, setTowerInProgress] = useState(false);
   const pendingLeaveRef = useRef<PendingLeave | null>(null);
   const [pendingLeave, setPendingLeave] = useState<PendingLeave | null>(null);
 
@@ -181,6 +178,14 @@ function AppInner() {
   const handleDailyProgress = useCallback(
     (active: boolean) => {
       setDailyInProgress(active);
+      handleBattleProgress(active);
+    },
+    [handleBattleProgress]
+  );
+
+  const handleTowerProgress = useCallback(
+    (active: boolean) => {
+      setTowerInProgress(active);
       handleBattleProgress(active);
     },
     [handleBattleProgress]
@@ -313,6 +318,11 @@ function AppInner() {
     window.location.hash = "#/daily-challenge";
   };
 
+  const launchTower = () => {
+    setPage("tower");
+    window.location.hash = "#/tower";
+  };
+
   const openPvpLobby = () => {
     setPvpRoute({ kind: "lobby" });
     setPage("pvp");
@@ -344,6 +354,14 @@ function AppInner() {
     window.location.hash = "";
   };
 
+  const exitTower = () => {
+    setTowerInProgress(false);
+    handleBattleProgress(false);
+    setBattleId(null);
+    setPage("landing");
+    window.location.hash = "";
+  };
+
   const exitBattle = () => {
     setBattleId(null);
     setPage(catalog ? "team" : "landing");
@@ -354,6 +372,15 @@ function AppInner() {
   const guardedExitDaily = () => guardLeave(exitDailyChallenge);
   const goTeamFromDaily = () => {
     guardLeave(() => {
+      setPage("team");
+      window.location.hash = "";
+    });
+  };
+
+  const goTeamFromTower = () => {
+    guardLeave(() => {
+      setTowerInProgress(false);
+      handleBattleProgress(false);
       setPage("team");
       window.location.hash = "";
     });
@@ -483,6 +510,7 @@ function AppInner() {
         onOpenPokedex={() => setPage("pokedex")}
         onLocalBattle={launchLocalBattle}
         onDaily={launchDailyChallenge}
+        onTower={launchTower}
       />
     );
   } else if (page === "account") {
@@ -556,34 +584,12 @@ function AppInner() {
   } else if (page === "champion") {
     content = <ChampionPage />;
   } else if (page === "tower") {
-    const placeholder = RAIL_ITEMS.tower;
     content = (
-      <div className="app">
-        <div className="page-heading">
-          <div>
-            <div className="nav-kicker">{t("shell.placeholderKicker")}</div>
-            <h1>{t(placeholder.labelKey)}</h1>
-            <p>{t("shell.placeholderBody")}</p>
-          </div>
-        </div>
-        <div className="status-banner-card">
-          <div className="status-banner-copy">
-            <div>
-              <strong>{t(placeholder.labelKey)}</strong>
-              <p>{t("shell.placeholderBody")}</p>
-            </div>
-          </div>
-          <div className="status-banner-actions">
-            <button
-              type="button"
-              className="nav-btn nav-btn-secondary"
-              onClick={() => handleRailSelect("landing")}
-            >
-              {t("nav.home")}
-            </button>
-          </div>
-        </div>
-      </div>
+      <TowerPage
+        onExit={exitTower}
+        onGoTeam={goTeamFromTower}
+        onProgressChange={handleTowerProgress}
+      />
     );
   } else {
     content = (
@@ -614,7 +620,7 @@ function AppInner() {
         <div className="app-shell__main">
           <AppHeader
             currentPage={toHeaderPage(page)}
-            hasActiveBattle={Boolean(battleId) || dailyInProgress}
+            hasActiveBattle={Boolean(battleId) || dailyInProgress || towerInProgress}
             onOpenAccountHub={openAccountHub}
           />
           <MobileTabBar
