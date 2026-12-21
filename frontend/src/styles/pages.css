@@ -1164,15 +1164,13 @@
 
 @media (max-width: 560px) {
   .team-builder-page .wizard-stepper {
-    display: flex;
-    overflow-x: auto;
-    padding-bottom: var(--space-1);
-    scrollbar-width: none;
+    gap: var(--space-1_5);
   }
 
   .team-builder-page .wizard-step-btn {
-    flex: 0 0 auto;
-    min-width: 9.5rem;
+    width: 100%;
+    gap: var(--space-2);
+    padding: var(--space-2_5) var(--space-2_5);
   }
 
   .team-builder-page .wizard-panel {
