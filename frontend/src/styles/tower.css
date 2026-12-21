@@ -1,0 +1,658 @@
+/* Battle Tower surface — uses the shared Tailwind design tokens only. */
+
+.tower-page {
+  isolation: isolate;
+  background: var(--color-bg);
+  color: var(--color-fg);
+}
+
+.tower-backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(
+      58% 50% at 8% 0%,
+      color-mix(in srgb, var(--color-primary) 20%, transparent),
+      transparent 72%
+    ),
+    radial-gradient(
+      46% 42% at 96% 4%,
+      color-mix(in srgb, var(--color-info) 14%, transparent),
+      transparent 70%
+    ),
+    radial-gradient(
+      48% 46% at 52% 104%,
+      color-mix(in srgb, var(--color-accent) 10%, transparent),
+      transparent 74%
+    );
+}
+
+.tower-title-accent {
+  background: linear-gradient(100deg, var(--color-primary) 0%, var(--color-info) 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  padding-bottom: 0.06em;
+}
+
+.tower-hero-sub {
+  text-wrap: pretty;
+}
+
+.tower-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  border: 1px solid var(--color-border);
+  border-radius: 9999px;
+  background: color-mix(in srgb, var(--color-surface) 72%, transparent);
+  padding: 0.375rem 0.75rem;
+  color: var(--color-fg-secondary);
+  font-size: 0.75rem;
+  font-weight: 500;
+  line-height: 1.25;
+  white-space: nowrap;
+}
+
+.tower-chip svg {
+  flex: none;
+  color: var(--color-primary-text);
+}
+
+/* ---- record card ---- */
+.tower-record-card {
+  background:
+    linear-gradient(
+      155deg,
+      color-mix(in srgb, var(--color-primary) 12%, var(--color-surface-raised)),
+      var(--color-surface-raised) 58%
+    );
+}
+
+.tower-stat {
+  min-width: 0;
+}
+
+/* ---- difficulty bands ---- */
+.tower-band-badge {
+  --tower-band-color: var(--color-fg-secondary);
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  border: 1px solid color-mix(in srgb, var(--tower-band-color) 38%, transparent);
+  border-radius: 9999px;
+  background: color-mix(in srgb, var(--tower-band-color) 12%, transparent);
+  padding: 0.2rem 0.6rem;
+  color: var(--tower-band-color);
+  font-size: 0.6875rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  line-height: 1.3;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.tower-band-badge--easy {
+  --tower-band-color: var(--color-success);
+}
+
+.tower-band-badge--normal {
+  --tower-band-color: var(--color-warning);
+}
+
+.tower-band-badge--hard {
+  --tower-band-color: var(--color-danger);
+}
+
+.tower-band-badge__dot {
+  width: 0.375rem;
+  height: 0.375rem;
+  flex: none;
+  border-radius: 9999px;
+  background: currentColor;
+}
+
+/* ---- floor ladder ---- */
+.tower-ladder-scroll {
+  margin-top: 1.1rem;
+  overflow-x: auto;
+  padding-bottom: 0.35rem;
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-border-strong) transparent;
+  -webkit-overflow-scrolling: touch;
+}
+
+.tower-ladder {
+  display: flex;
+  gap: 0.5rem;
+  min-width: 680px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tower-ladder__step {
+  --tower-step-color: var(--color-fg-secondary);
+  position: relative;
+  display: flex;
+  flex: 1 1 0;
+  min-width: 0;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.35rem;
+  border: 1px solid color-mix(in srgb, var(--color-border) 85%, transparent);
+  border-radius: 1rem;
+  background: color-mix(in srgb, var(--color-surface) 62%, transparent);
+  padding: 0.75rem 0.35rem 0.65rem;
+  text-align: center;
+}
+
+.tower-ladder__step--easy {
+  --tower-step-color: var(--color-success);
+}
+
+.tower-ladder__step--normal {
+  --tower-step-color: var(--color-warning);
+}
+
+.tower-ladder__step--hard {
+  --tower-step-color: var(--color-danger);
+}
+
+.tower-ladder__node {
+  display: inline-flex;
+  width: 2.15rem;
+  height: 2.15rem;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid color-mix(in srgb, var(--tower-step-color) 48%, transparent);
+  border-radius: 9999px;
+  background: color-mix(in srgb, var(--tower-step-color) 14%, var(--color-surface));
+  color: var(--color-fg);
+  font-family: var(--font-display, "JetBrains Mono", ui-monospace, monospace);
+  font-size: 0.8125rem;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.tower-ladder__band {
+  color: var(--tower-step-color);
+  font-size: 0.625rem;
+  font-weight: 700;
+  letter-spacing: 0.09em;
+  line-height: 1.3;
+  text-transform: uppercase;
+}
+
+.tower-ladder__meta {
+  color: var(--color-fg-secondary);
+  font-size: 0.625rem;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+
+.tower-ladder__reward {
+  color: var(--color-primary-text);
+  font-family: var(--font-display, "JetBrains Mono", ui-monospace, monospace);
+  font-size: 0.625rem;
+  font-weight: 700;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+
+.tower-ladder__step.is-current {
+  border-color: color-mix(in srgb, var(--color-primary) 65%, transparent);
+  background: color-mix(in srgb, var(--color-primary) 12%, var(--color-surface));
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--color-primary) 30%, transparent);
+}
+
+.tower-ladder__step.is-current .tower-ladder__node {
+  border-color: transparent;
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+}
+
+.tower-ladder__step.is-cleared .tower-ladder__node {
+  border-color: transparent;
+  background: var(--color-success);
+  color: var(--color-bg);
+}
+
+/* ---- team picker ---- */
+.tower-team-option__radio {
+  display: inline-grid;
+  width: 1.125rem;
+  height: 1.125rem;
+  flex: none;
+  place-items: center;
+  border: 2px solid var(--color-border-strong);
+  border-radius: 9999px;
+  transition: border-color 160ms ease;
+}
+
+.tower-team-option.is-active {
+  border-color: color-mix(in srgb, var(--color-primary) 70%, transparent);
+  background: color-mix(in srgb, var(--color-primary) 10%, var(--color-surface));
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--color-primary) 32%, transparent);
+}
+
+.tower-team-option.is-active .tower-team-option__radio {
+  border-color: var(--color-primary);
+}
+
+.tower-team-option.is-active .tower-team-option__radio::after {
+  content: "";
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 9999px;
+  background: var(--color-primary);
+}
+
+.tower-type-pill {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 9999px;
+  background: var(--type-color, var(--color-surface-active));
+  padding: 0.0625rem 0.45rem;
+  color: var(--color-on-primary);
+  font-size: 0.625rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  line-height: 1.5;
+  text-shadow: 0 1px 2px color-mix(in srgb, var(--color-bg) 55%, transparent);
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.tower-squad-row {
+  transition: border-color 160ms ease;
+}
+
+.tower-squad-row:hover {
+  border-color: color-mix(in srgb, var(--color-primary) 35%, transparent);
+}
+
+/* ---- notices / feedback ---- */
+.tower-notice {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  border: 1px solid color-mix(in srgb, var(--color-danger) 35%, transparent);
+  border-radius: 0.875rem;
+  background: color-mix(in srgb, var(--color-danger) 11%, transparent);
+  padding: 0.7rem 0.9rem;
+  color: var(--color-danger);
+  font-size: 0.8125rem;
+  line-height: 1.5;
+  text-align: left;
+}
+
+.tower-notice svg {
+  margin-top: 0.1rem;
+  flex: none;
+}
+
+.tower-notice--info {
+  border-color: color-mix(in srgb, var(--color-primary) 35%, transparent);
+  background: color-mix(in srgb, var(--color-primary) 10%, transparent);
+  color: var(--color-primary-text);
+}
+
+.tower-spinner {
+  display: inline-block;
+  width: 1.5rem;
+  height: 1.5rem;
+  border: 2px solid color-mix(in srgb, var(--color-primary) 25%, transparent);
+  border-top-color: var(--color-primary);
+  border-radius: 9999px;
+  animation: tower-spin 0.8s linear infinite;
+}
+
+.tower-spinner--sm {
+  width: 0.9rem;
+  height: 0.9rem;
+}
+
+@keyframes tower-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* ---- tower run context strip above the shared arena ---- */
+.tower-battle-page {
+  --tower-runbar-h: 42px;
+  display: flex;
+  min-height: 100dvh;
+  flex-direction: column;
+}
+
+.tower-battle-page .tower-backdrop {
+  position: fixed;
+}
+
+.tower-run-bar-shell {
+  position: relative;
+  z-index: 3;
+  display: flex;
+  justify-content: center;
+  padding: 6px 14px 0;
+}
+
+.tower-run-bar {
+  display: flex;
+  width: 100%;
+  max-width: 1412px;
+  min-height: 36px;
+  align-items: center;
+  gap: 0.5rem;
+  border: 1px solid var(--color-border);
+  border-radius: 9999px;
+  background: color-mix(in srgb, var(--color-surface-raised) 88%, transparent);
+  padding: 0.25rem 0.5rem 0.25rem 0.875rem;
+  box-shadow: 0 10px 26px -20px color-mix(in srgb, var(--color-bg) 90%, var(--color-fg));
+  backdrop-filter: blur(10px);
+}
+
+.tower-run-bar__brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  color: var(--color-primary-text);
+  font-size: 0.6875rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  line-height: 1.2;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.tower-run-bar__chip {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 9999px;
+  background: color-mix(in srgb, var(--color-primary) 15%, transparent);
+  padding: 0.18rem 0.55rem;
+  color: var(--color-fg);
+  font-family: var(--font-display, "JetBrains Mono", ui-monospace, monospace);
+  font-size: 0.6875rem;
+  font-weight: 700;
+  line-height: 1.35;
+  white-space: nowrap;
+}
+
+.tower-run-pips {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  margin-inline-start: 0.25rem;
+}
+
+.tower-run-pip {
+  width: 6px;
+  height: 4px;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--color-fg-secondary) 24%, transparent);
+}
+
+.tower-run-pip.is-cleared {
+  background: var(--color-success);
+}
+
+.tower-run-pip.is-current {
+  height: 8px;
+  background: var(--color-primary);
+}
+
+.tower-run-bar__spacer {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.tower-run-bar__cp {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  border: 1px solid color-mix(in srgb, var(--color-accent) 30%, transparent);
+  border-radius: 9999px;
+  background: color-mix(in srgb, var(--color-accent) 13%, transparent);
+  padding: 0.18rem 0.55rem;
+  color: var(--color-accent);
+  font-family: var(--font-display, "JetBrains Mono", ui-monospace, monospace);
+  font-size: 0.6875rem;
+  font-weight: 700;
+  line-height: 1.35;
+  white-space: nowrap;
+}
+
+.tower-run-bar__retire {
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid color-mix(in srgb, var(--color-danger) 40%, transparent);
+  border-radius: 9999px;
+  background: color-mix(in srgb, var(--color-danger) 10%, transparent);
+  padding: 0.25rem 0.65rem;
+  color: var(--color-danger);
+  font-size: 0.6875rem;
+  font-weight: 600;
+  line-height: 1.35;
+  white-space: nowrap;
+  transition: background 160ms ease;
+}
+
+.tower-next-reward {
+  border-color: color-mix(in srgb, var(--color-primary) 30%, transparent);
+  background: color-mix(in srgb, var(--color-primary) 12%, transparent);
+  color: var(--color-primary-text);
+  font-weight: 600;
+}
+
+.tower-run-bar__retire:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--color-danger) 20%, transparent);
+}
+
+.tower-run-bar__retire:focus-visible {
+  outline: 2px solid var(--color-danger);
+  outline-offset: 2px;
+}
+
+.tower-run-bar__retire:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+/* The arena normally fills the viewport under the global topbar. Inside the
+   tower the floor context strip takes that space instead. */
+.tower-battle-page #battle.arena-shell {
+  height: calc(100dvh - var(--arena-topbar-h) - var(--tower-runbar-h));
+  max-height: calc(100dvh - var(--arena-topbar-h) - var(--tower-runbar-h));
+  min-height: 0;
+}
+
+/* ---- result summary ---- */
+.tower-result-hero {
+  border-color: color-mix(in srgb, var(--color-primary) 36%, var(--color-border));
+  background: linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--color-primary) 22%, var(--color-surface-raised)),
+    color-mix(in srgb, var(--color-info) 8%, var(--color-surface-raised)) 52%,
+    var(--color-surface-raised) 100%
+  );
+}
+
+.tower-result-hero--top {
+  border-color: color-mix(in srgb, var(--color-accent) 46%, var(--color-border));
+  background: linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--color-accent) 20%, var(--color-surface-raised)),
+    color-mix(in srgb, var(--color-primary) 14%, var(--color-surface-raised)) 58%,
+    var(--color-surface-raised) 100%
+  );
+}
+
+.tower-result-hero--lost {
+  border-color: color-mix(in srgb, var(--color-danger) 40%, var(--color-border));
+  background: linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--color-danger) 18%, var(--color-surface-raised)),
+    var(--color-surface-raised) 62%
+  );
+}
+
+.tower-result-hero--retired {
+  border-color: var(--color-border);
+  background: linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--color-fg-secondary) 12%, var(--color-surface-raised)),
+    var(--color-surface-raised) 62%
+  );
+}
+
+.tower-result-kicker {
+  color: var(--color-primary-text);
+}
+
+.tower-result-hero--top .tower-result-kicker,
+.tower-result-hero--top .tower-result-icon {
+  color: var(--color-accent);
+}
+
+.tower-result-hero--lost .tower-result-kicker,
+.tower-result-hero--lost .tower-result-icon {
+  color: var(--color-danger);
+}
+
+.tower-result-hero--retired .tower-result-kicker,
+.tower-result-hero--retired .tower-result-icon {
+  color: var(--color-fg-secondary);
+}
+
+.tower-result-icon {
+  border-color: color-mix(in srgb, currentColor 28%, transparent);
+  color: var(--color-primary-text);
+}
+
+.tower-reward-pill {
+  border: 1px solid color-mix(in srgb, var(--color-accent) 38%, transparent);
+  background: color-mix(in srgb, var(--color-accent) 14%, transparent);
+  color: var(--color-accent);
+}
+
+/* ---- landing entry ---- */
+.tower-entry {
+  scroll-margin-top: 88px;
+}
+
+.tower-entry__bar {
+  flex: 1 1 0;
+  min-width: 4px;
+  border-radius: 6px 6px 2px 2px;
+  background: color-mix(in srgb, var(--color-success) 55%, var(--color-surface));
+}
+
+.tower-entry__bar.is-normal {
+  background: color-mix(in srgb, var(--color-warning) 62%, var(--color-surface));
+}
+
+.tower-entry__bar.is-hard {
+  background: color-mix(in srgb, var(--color-danger) 68%, var(--color-surface));
+}
+
+.tower-entry__bar.is-top {
+  background: linear-gradient(to top, var(--color-primary), var(--color-accent));
+  box-shadow: 0 0 16px color-mix(in srgb, var(--color-accent) 35%, transparent);
+}
+
+.tower-entry__node {
+  color: var(--color-primary-text);
+  font-weight: 600;
+}
+
+.tower-entry__cp {
+  flex: none;
+}
+
+/* ---- responsive ---- */
+@media (max-width: 959px) {
+  .tower-battle-page {
+    --tower-runbar-h: 40px;
+  }
+
+  .tower-run-bar-shell {
+    padding: 4px 8px 0;
+  }
+
+  .tower-run-bar {
+    min-height: 36px;
+    gap: 5px;
+    border-radius: 14px;
+    padding: 4px 6px 4px 8px;
+  }
+
+  .tower-run-bar__brand,
+  .tower-run-pips {
+    display: none;
+  }
+
+  .tower-run-bar__chip,
+  .tower-run-bar__cp {
+    padding: 3px 7px;
+    font-size: 0.625rem;
+  }
+
+  .tower-run-bar__retire {
+    padding: 4px 8px;
+    font-size: 0.625rem;
+  }
+
+  .tower-run-bar .tower-band-badge {
+    padding: 3px 7px;
+    font-size: 0.5625rem;
+    letter-spacing: 0.02em;
+  }
+}
+
+@media (max-width: 640px) {
+  .tower-ladder {
+    min-width: 600px;
+    gap: 6px;
+  }
+
+  .tower-ladder__step {
+    padding: 0.65rem 0.25rem 0.55rem;
+  }
+
+  .tower-ladder__node {
+    width: 1.9rem;
+    height: 1.9rem;
+    font-size: 0.75rem;
+  }
+
+  .tower-chip {
+    padding: 0.3rem 0.6rem;
+    font-size: 0.6875rem;
+  }
+
+  .tower-result-hero .tower-result-icon {
+    width: 3.25rem;
+    height: 3.25rem;
+  }
+}
+
+.home-tower-entry {
+  min-width: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tower-spinner {
+    animation-duration: 2.4s;
+  }
+
+  .tower-team-option__radio,
+  .tower-squad-row,
+  .tower-run-bar__retire {
+    transition: none;
+  }
+}

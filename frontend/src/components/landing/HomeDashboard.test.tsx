@@ -83,6 +83,14 @@ describe("HomeDashboard structure", () => {
     expect(html).toContain("landing.home.buildCta");
   });
 
+  it("offers the Battle Tower entry card when the tower route is wired", () => {
+    const html = render({ onDaily: noop, onTower: noop });
+    expect(html).toContain('data-testid="tower-entry-card"');
+    expect(html).toContain("tower.entry.title");
+    expect(html).toContain("tower.entry.cta");
+    expect(html.match(/class="home-route-card /g)).toHaveLength(3);
+  });
+
   it("renders seven weekday dots with the real active days and today marked", () => {
     const html = render({ account: makeAccount(), onDaily: noop });
     expect(html.match(/class="home-streak__day[^"]*"/g)).toHaveLength(7);

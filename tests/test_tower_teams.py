@@ -64,12 +64,18 @@ def test_default_config_matches_design_bands():
         "maxFloors": 10,
         "rewardCpPerFloor": 20,
         "seedVersion": 1,
+        "bonuses": {
+            "bandFirstClearCp": 50,
+            "championFloor": 10,
+            "championFirstClearCp": 100,
+            "championRepeatClearCp": 25,
+        },
         "bands": [
-            {"floorMin": 1, "floorMax": 2, "teamSize": 3, "aiLevel": "easy", "ivMin": 0.82, "ivMax": 0.90},
-            {"floorMin": 3, "floorMax": 4, "teamSize": 3, "aiLevel": "normal", "ivMin": 0.84, "ivMax": 0.92},
-            {"floorMin": 5, "floorMax": 6, "teamSize": 4, "aiLevel": "hard", "ivMin": 0.88, "ivMax": 0.96},
-            {"floorMin": 7, "floorMax": 8, "teamSize": 4, "aiLevel": "hard", "ivMin": 0.96, "ivMax": 1.02},
-            {"floorMin": 9, "floorMax": 10, "teamSize": 5, "aiLevel": "hard", "ivMin": 0.90, "ivMax": 0.98},
+            {"floorMin": 1, "floorMax": 2, "teamSize": 3, "aiLevel": "easy", "ivMin": 0.82, "ivMax": 0.90, "rewardCp": 10},
+            {"floorMin": 3, "floorMax": 4, "teamSize": 3, "aiLevel": "normal", "ivMin": 0.84, "ivMax": 0.92, "rewardCp": 15},
+            {"floorMin": 5, "floorMax": 6, "teamSize": 4, "aiLevel": "hard", "ivMin": 0.88, "ivMax": 0.96, "rewardCp": 20},
+            {"floorMin": 7, "floorMax": 8, "teamSize": 4, "aiLevel": "hard", "ivMin": 0.96, "ivMax": 1.02, "rewardCp": 30},
+            {"floorMin": 9, "floorMax": 10, "teamSize": 5, "aiLevel": "hard", "ivMin": 0.90, "ivMax": 0.98, "rewardCp": 40},
         ],
     }
     assert SEED_VERSION == 1
@@ -157,6 +163,14 @@ def test_reward_curve_and_milestones_match_the_design(monkeypatch):
         10, 10, 15, 15, 20, 20, 30, 30, 40, 40,
     ]
     assert sum(reward_cp_for_floor(floor) for floor in range(1, 11)) == 230
+    # The public config exposes the same per-band amounts the UI previews.
+    config = tower_config()
+    assert [band["rewardCp"] for band in config["bands"]] == [10, 15, 20, 30, 40]
+    for floor in range(1, 11):
+        band = next(
+            item for item in config["bands"] if item["floorMin"] <= floor <= item["floorMax"]
+        )
+        assert band["rewardCp"] == reward_cp_for_floor(floor)
     assert earned_milestones_for_floor(1) == ["B1"]
     assert earned_milestones_for_floor(2) == ["B1"]
     assert earned_milestones_for_floor(3) == ["B1", "B2"]
