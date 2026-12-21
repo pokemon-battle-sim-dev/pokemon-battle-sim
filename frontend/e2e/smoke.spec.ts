@@ -92,12 +92,12 @@ test.describe("deterministic happy path", () => {
     await mainNav
       .getByRole("button", { name: "Pokédex", exact: true })
       .click();
-    const speciesGrid = page.locator(".species-grid");
+    const speciesGrid = page.locator(".pokedex-grid");
     await expect(speciesGrid).toBeVisible();
-    await expect(speciesGrid.locator(".species-cell")).toHaveCount(
+    await expect(speciesGrid.locator(".pokedex-card")).toHaveCount(
       SPECIES_TOTAL,
     );
-    await expect(page.locator(".filter-bar .count")).toHaveText(
+    await expect(page.locator(".pokedex-tracker-count")).toHaveText(
       "1025 / 1025 species",
     );
 
@@ -106,8 +106,8 @@ test.describe("deterministic happy path", () => {
     await page
       .getByRole("button", { name: "Compact Grid", exact: true })
       .click();
-    await expect(speciesGrid).toHaveClass(/\bdense\b/);
-    await expect(speciesGrid.locator(".species-cell")).toHaveCount(
+    await expect(speciesGrid).toHaveClass(/\bis-dense\b/);
+    await expect(speciesGrid.locator(".pokedex-card")).toHaveCount(
       SPECIES_TOTAL,
     );
     await expect(speciesGrid.locator("img")).toHaveCount(SPECIES_TOTAL);
@@ -117,7 +117,7 @@ test.describe("deterministic happy path", () => {
     // cells pending even after a scroll sweep (CI once stopped at 915/1025
     // loaded, with zero broken). The thumbnails are local assets under
     // /pokemon_thumbnails/, so every cell must point at one of them.
-    const thumbnails = await speciesGrid.locator(".species-cell img").evaluateAll(
+    const thumbnails = await speciesGrid.locator(".pokedex-card img").evaluateAll(
       (images) =>
         images.map((image) => {
           const img = image as HTMLImageElement;
@@ -142,7 +142,7 @@ test.describe("deterministic happy path", () => {
     await expect
       .poll(
         () =>
-          speciesGrid.locator(".species-cell img").first().evaluate((image) => {
+          speciesGrid.locator(".pokedex-card img").first().evaluate((image) => {
             const img = image as HTMLImageElement;
             return img.complete && img.naturalWidth > 0;
           }),
