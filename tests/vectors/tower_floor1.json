@@ -1,0 +1,2435 @@
+{
+  "catalog": {
+    "moves": {
+      "aura-sphere": {
+        "accuracy": 100,
+        "accuracy_per_hit": false,
+        "ailment": "none",
+        "ailment_chance": 0,
+        "ailment_target": "target",
+        "current_pp": 20,
+        "damage_class": "special",
+        "effect_chance": null,
+        "effect_entries": [
+          "Never misses."
+        ],
+        "is_charge_move": false,
+        "max_hits": 1,
+        "meta_category": "damage",
+        "min_hits": 1,
+        "move_type": "fighting",
+        "name": "aura-sphere",
+        "power": 80,
+        "pp": 20,
+        "priority": 0,
+        "stat_change_target": null,
+        "stat_changes": {}
+      },
+      "body-slam": {
+        "accuracy": 100,
+        "accuracy_per_hit": false,
+        "ailment": "paralysis",
+        "ailment_chance": 30,
+        "ailment_target": "target",
+        "current_pp": 15,
+        "damage_class": "physical",
+        "effect_chance": 30,
+        "effect_entries": [
+          "Has a chance to paralyze the target."
+        ],
+        "is_charge_move": false,
+        "max_hits": 1,
+        "meta_category": "damage-ailment",
+        "min_hits": 1,
+        "move_type": "normal",
+        "name": "body-slam",
+        "power": 85,
+        "pp": 15,
+        "priority": 0,
+        "stat_change_target": "target",
+        "stat_changes": {}
+      },
+      "brick-break": {
+        "accuracy": 100,
+        "accuracy_per_hit": false,
+        "ailment": "none",
+        "ailment_chance": 0,
+        "ailment_target": "target",
+        "current_pp": 15,
+        "damage_class": "physical",
+        "effect_chance": null,
+        "effect_entries": [
+          "Destroys Reflect and Light Screen."
+        ],
+        "is_charge_move": false,
+        "max_hits": 1,
+        "meta_category": "damage",
+        "min_hits": 1,
+        "move_type": "fighting",
+        "name": "brick-break",
+        "power": 75,
+        "pp": 15,
+        "priority": 0,
+        "stat_change_target": null,
+        "stat_changes": {}
+      },
+      "bulldoze": {
+        "accuracy": 100,
+        "accuracy_per_hit": false,
+        "ailment": "none",
+        "ailment_chance": 0,
+        "ailment_target": "target",
+        "current_pp": 20,
+        "damage_class": "physical",
+        "effect_chance": 100,
+        "effect_entries": [
+          "Has a chance to lower the target’s Speed by one stage."
+        ],
+        "is_charge_move": false,
+        "max_hits": 1,
+        "meta_category": "damage-lower",
+        "min_hits": 1,
+        "move_type": "ground",
+        "name": "bulldoze",
+        "power": 60,
+        "pp": 20,
+        "priority": 0,
+        "stat_change_target": "target",
+        "stat_changes": {
+          "speed": -1
+        }
+      },
+      "crunch": {
+        "accuracy": 100,
+        "accuracy_per_hit": false,
+        "ailment": "none",
+        "ailment_chance": 0,
+        "ailment_target": "target",
+        "current_pp": 15,
+        "damage_class": "physical",
+        "effect_chance": 20,
+        "effect_entries": [
+          "Has a chance to lower the target’s Defense by one stage."
+        ],
+        "is_charge_move": false,
+        "max_hits": 1,
+        "meta_category": "damage-lower",
+        "min_hits": 1,
+        "move_type": "dark",
+        "name": "crunch",
+        "power": 80,
+        "pp": 15,
+        "priority": 0,
+        "stat_change_target": "target",
+        "stat_changes": {
+          "defense": -1
+        }
+      },
+      "double-edge": {
+        "accuracy": 100,
+        "accuracy_per_hit": false,
+        "ailment": "none",
+        "ailment_chance": 0,
+        "ailment_target": "target",
+        "current_pp": 15,
+        "damage_class": "physical",
+        "effect_chance": null,
+        "effect_entries": [
+          "User receives 1/3 the damage inflicted in recoil."
+        ],
+        "is_charge_move": false,
+        "max_hits": 1,
+        "meta_category": "damage",
+        "min_hits": 1,
+        "move_type": "normal",
+        "name": "double-edge",
+        "power": 120,
+        "pp": 15,
+        "priority": 0,
+        "stat_change_target": null,
+        "stat_changes": {}
+      },
+      "dragon-claw": {
+        "accuracy": 100,
+        "accuracy_per_hit": false,
+        "ailment": "none",
+        "ailment_chance": 0,
+        "ailment_target": "target",
+        "current_pp": 15,
+        "damage_class": "physical",
+        "effect_chance": null,
+        "effect_entries": [
+          "Inflicts regular damage with no additional effect."
+        ],
+        "is_charge_move": false,
+        "max_hits": 1,
+        "meta_category": "damage",
+        "min_hits": 1,
+        "move_type": "dragon",
+        "name": "dragon-claw",
+        "power": 80,
+        "pp": 15,
+        "priority": 0,
+        "stat_change_target": null,
+        "stat_changes": {}
+      },
+      "earth-power": {
+        "accuracy": 100,
+        "accuracy_per_hit": false,
+        "ailment": "none",
+        "ailment_chance": 0,
+        "ailment_target": "target",
+        "current_pp": 10,
+        "damage_class": "special",
+        "effect_chance": 10,
+        "effect_entries": [
+          "Has a chance to lower the target’s Special Defense by one stage."
+        ],
+        "is_charge_move": false,
+        "max_hits": 1,
+        "meta_category": "damage-lower",
+        "min_hits": 1,
+        "move_type": "ground",
+        "name": "earth-power",
+        "power": 90,
+        "pp": 10,
+        "priority": 0,
+        "stat_change_target": "target",
+        "stat_changes": {
+          "sp_defense": -1
+        }
+      },
+      "earthquake": {
+        "accuracy": 100,
+        "accuracy_per_hit": false,
+        "ailment": "none",
+        "ailment_chance": 0,
+        "ailment_target": "target",
+        "current_pp": 10,
+        "damage_class": "physical",
+        "effect_chance": null,
+        "effect_entries": [
+          "Inflicts regular damage and can hit Dig users."
+        ],
+        "is_charge_move": false,
+        "max_hits": 1,
+        "meta_category": "damage",
+        "min_hits": 1,
+        "move_type": "ground",
+        "name": "earthquake",
+        "power": 100,
+        "pp": 10,
+        "priority": 0,
+        "stat_change_target": null,
+        "stat_changes": {}
+      },
+      "energy-ball": {
+        "accuracy": 100,
+        "accuracy_per_hit": false,
+        "ailment": "none",
+        "ailment_chance": 0,
+        "ailment_target": "target",
+        "current_pp": 10,
+        "damage_class": "special",
+        "effect_chance": 10,
+        "effect_entries": [
+          "Has a chance to lower the target’s Special Defense by one stage."
+        ],
+        "is_charge_move": false,
+        "max_hits": 1,
+        "meta_category": "damage-lower",
+        "min_hits": 1,
+        "move_type": "grass",
+        "name": "energy-ball",
+        "power": 90,
+        "pp": 10,
+        "priority": 0,
+        "stat_change_target": "target",
+        "stat_changes": {
+          "sp_defense": -1
+        }
+      },
+      "fire-blast": {
+        "accuracy": 85,
+        "accuracy_per_hit": false,
+        "ailment": "burn",
+        "ailment_chance": 10,
+        "ailment_target": "target",
+        "current_pp": 5,
+        "damage_class": "special",
+        "effect_chance": 10,
+        "effect_entries": [
+          "Has a chance to burn the target."
+        ],
+        "is_charge_move": false,
+        "max_hits": 1,
+        "meta_category": "damage-ailment",
+        "min_hits": 1,
+        "move_type": "fire",
+        "name": "fire-blast",
+        "power": 110,
+        "pp": 5,
+        "priority": 0,
+        "stat_change_target": "target",
+        "stat_changes": {}
+      },
+      "flamethrower": {
+        "accuracy": 100,
+        "accuracy_per_hit": false,
+        "ailment": "burn",
+        "ailment_chance": 10,
+        "ailment_target": "target",
+        "current_pp": 15,
+        "damage_class": "special",
+        "effect_chance": 10,
+        "effect_entries": [
+          "Has a chance to burn the target."
+        ],
+        "is_charge_move": false,
+        "max_hits": 1,
+        "meta_category": "damage-ailment",
+        "min_hits": 1,
+        "move_type": "fire",
+        "name": "flamethrower",
+        "power": 90,
+        "pp": 15,
+        "priority": 0,
+        "stat_change_target": "target",
+        "stat_changes": {}
+      },
+      "focus-blast": {
+        "accuracy": 70,
+        "accuracy_per_hit": false,
+        "ailment": "none",
+        "ailment_chance": 0,
+        "ailment_target": "target",
+        "current_pp": 5,
+        "damage_class": "special",
+        "effect_chance": 10,
+        "effect_entries": [
+          "Has a chance to lower the target’s Special Defense by one stage."
+        ],
+        "is_charge_move": false,
+        "max_hits": 1,
+        "meta_category": "damage-lower",
+        "min_hits": 1,
+        "move_type": "fighting",
+        "name": "focus-blast",
+        "power": 120,
+        "pp": 5,
+        "priority": 0,
+        "stat_change_target": "target",
+        "stat_changes": {
+          "sp_defense": -1
+        }
+      },
+      "headbutt": {
+        "accuracy": 100,
+        "accuracy_per_hit": false,
+        "ailment": "none",
+        "ailment_chance": 0,
+        "ailment_target": "target",
+        "current_pp": 15,
+        "damage_class": "physical",
+        "effect_chance": 30,
+        "effect_entries": [
+          "Has a chance to make the target flinch."
+        ],
+        "is_charge_move": false,
+        "max_hits": 1,
+        "meta_category": "damage",
+        "min_hits": 1,
+        "move_type": "normal",
+        "name": "headbutt",
+        "power": 70,
+        "pp": 15,
+        "priority": 0,
+        "stat_change_target": "target",
+        "stat_changes": {}
+      },
+      "hyper-beam": {
+        "accuracy": 90,
+        "accuracy_per_hit": false,
+        "ailment": "none",
+        "ailment_chance": 0,
+        "ailment_target": "target",
+        "current_pp": 5,
+        "damage_class": "special",
+        "effect_chance": null,
+        "effect_entries": [
+          "User foregoes its next turn to recharge."
+        ],
+        "is_charge_move": false,
+        "max_hits": 1,
+        "meta_category": "damage",
+        "min_hits": 1,
+        "move_type": "normal",
+        "name": "hyper-beam",
+        "power": 150,
+        "pp": 5,
+        "priority": 0,
+        "stat_change_target": null,
+        "stat_changes": {}
+      },
+      "ice-beam": {
+        "accuracy": 100,
+        "accuracy_per_hit": false,
+        "ailment": "freeze",
+        "ailment_chance": 10,
+        "ailment_target": "target",
+        "current_pp": 10,
+        "damage_class": "special",
+        "effect_chance": 10,
+        "effect_entries": [
+          "Has a chance to freeze the target."
+        ],
+        "is_charge_move": false,
+        "max_hits": 1,
+        "meta_category": "damage-ailment",
+        "min_hits": 1,
+        "move_type": "ice",
+        "name": "ice-beam",
+        "power": 90,
+        "pp": 10,
+        "priority": 0,
+        "stat_change_target": "target",
+        "stat_changes": {}
+      },
+      "iron-head": {
+        "accuracy": 100,
+        "accuracy_per_hit": false,
+        "ailment": "none",
+        "ailment_chance": 0,
+        "ailment_target": "target",
+        "current_pp": 15,
+        "damage_class": "physical",
+        "effect_chance": 30,
+        "effect_entries": [
+          "Has a chance to make the target flinch."
+        ],
+        "is_charge_move": false,
+        "max_hits": 1,
+        "meta_category": "damage",
+        "min_hits": 1,
+        "move_type": "steel",
+        "name": "iron-head",
+        "power": 80,
+        "pp": 15,
+        "priority": 0,
+        "stat_change_target": "target",
+        "stat_changes": {}
+      },
+      "mega-kick": {
+        "accuracy": 75,
+        "accuracy_per_hit": false,
+        "ailment": "none",
+        "ailment_chance": 0,
+        "ailment_target": "target",
+        "current_pp": 5,
+        "damage_class": "physical",
+        "effect_chance": null,
+        "effect_entries": [
+          "Inflicts regular damage with no additional effect."
+        ],
+        "is_charge_move": false,
+        "max_hits": 1,
+        "meta_category": "damage",
+        "min_hits": 1,
+        "move_type": "normal",
+        "name": "mega-kick",
+        "power": 120,
+        "pp": 5,
+        "priority": 0,
+        "stat_change_target": null,
+        "stat_changes": {}
+      },
+      "outrage": {
+        "accuracy": 100,
+        "accuracy_per_hit": false,
+        "ailment": "none",
+        "ailment_chance": 0,
+        "ailment_target": "target",
+        "current_pp": 10,
+        "damage_class": "physical",
+        "effect_chance": null,
+        "effect_entries": [
+          "Hits every turn for 2-3 turns, then confuses the user."
+        ],
+        "is_charge_move": false,
+        "max_hits": 1,
+        "meta_category": "damage",
+        "min_hits": 1,
+        "move_type": "dragon",
+        "name": "outrage",
+        "power": 120,
+        "pp": 10,
+        "priority": 0,
+        "stat_change_target": null,
+        "stat_changes": {}
+      },
+      "psychic": {
+        "accuracy": 100,
+        "accuracy_per_hit": false,
+        "ailment": "none",
+        "ailment_chance": 0,
+        "ailment_target": "target",
+        "current_pp": 10,
+        "damage_class": "special",
+        "effect_chance": 10,
+        "effect_entries": [
+          "Has a chance to lower the target’s Special Defense by one stage."
+        ],
+        "is_charge_move": false,
+        "max_hits": 1,
+        "meta_category": "damage-lower",
+        "min_hits": 1,
+        "move_type": "psychic",
+        "name": "psychic",
+        "power": 90,
+        "pp": 10,
+        "priority": 0,
+        "stat_change_target": "target",
+        "stat_changes": {
+          "sp_defense": -1
+        }
+      },
+      "rock-slide": {
+        "accuracy": 90,
+        "accuracy_per_hit": false,
+        "ailment": "none",
+        "ailment_chance": 0,
+        "ailment_target": "target",
+        "current_pp": 10,
+        "damage_class": "physical",
+        "effect_chance": 30,
+        "effect_entries": [
+          "Has a chance to make the target flinch."
+        ],
+        "is_charge_move": false,
+        "max_hits": 1,
+        "meta_category": "damage",
+        "min_hits": 1,
+        "move_type": "rock",
+        "name": "rock-slide",
+        "power": 75,
+        "pp": 10,
+        "priority": 0,
+        "stat_change_target": "target",
+        "stat_changes": {}
+      },
+      "shadow-ball": {
+        "accuracy": 100,
+        "accuracy_per_hit": false,
+        "ailment": "none",
+        "ailment_chance": 0,
+        "ailment_target": "target",
+        "current_pp": 15,
+        "damage_class": "special",
+        "effect_chance": 20,
+        "effect_entries": [
+          "Has a chance to lower the target’s Special Defense by one stage."
+        ],
+        "is_charge_move": false,
+        "max_hits": 1,
+        "meta_category": "damage-lower",
+        "min_hits": 1,
+        "move_type": "ghost",
+        "name": "shadow-ball",
+        "power": 80,
+        "pp": 15,
+        "priority": 0,
+        "stat_change_target": "target",
+        "stat_changes": {
+          "sp_defense": -1
+        }
+      },
+      "sludge-bomb": {
+        "accuracy": 100,
+        "accuracy_per_hit": false,
+        "ailment": "poison",
+        "ailment_chance": 30,
+        "ailment_target": "target",
+        "current_pp": 10,
+        "damage_class": "special",
+        "effect_chance": 30,
+        "effect_entries": [
+          "Has a chance to poison the target."
+        ],
+        "is_charge_move": false,
+        "max_hits": 1,
+        "meta_category": "damage-ailment",
+        "min_hits": 1,
+        "move_type": "poison",
+        "name": "sludge-bomb",
+        "power": 90,
+        "pp": 10,
+        "priority": 0,
+        "stat_change_target": "target",
+        "stat_changes": {}
+      },
+      "solar-beam": {
+        "accuracy": 100,
+        "accuracy_per_hit": false,
+        "ailment": "none",
+        "ailment_chance": 0,
+        "ailment_target": "target",
+        "current_pp": 10,
+        "damage_class": "special",
+        "effect_chance": null,
+        "effect_entries": [
+          "Requires a turn to charge before attacking."
+        ],
+        "is_charge_move": true,
+        "max_hits": 1,
+        "meta_category": "damage",
+        "min_hits": 1,
+        "move_type": "grass",
+        "name": "solar-beam",
+        "power": 120,
+        "pp": 10,
+        "priority": 0,
+        "stat_change_target": null,
+        "stat_changes": {}
+      },
+      "stone-edge": {
+        "accuracy": 80,
+        "accuracy_per_hit": false,
+        "ailment": "none",
+        "ailment_chance": 0,
+        "ailment_target": "target",
+        "current_pp": 5,
+        "damage_class": "physical",
+        "effect_chance": null,
+        "effect_entries": [
+          "Has an increased chance for a critical hit."
+        ],
+        "is_charge_move": false,
+        "max_hits": 1,
+        "meta_category": "damage",
+        "min_hits": 1,
+        "move_type": "rock",
+        "name": "stone-edge",
+        "power": 100,
+        "pp": 5,
+        "priority": 0,
+        "stat_change_target": null,
+        "stat_changes": {}
+      },
+      "surf": {
+        "accuracy": 100,
+        "accuracy_per_hit": false,
+        "ailment": "none",
+        "ailment_chance": 0,
+        "ailment_target": "target",
+        "current_pp": 15,
+        "damage_class": "special",
+        "effect_chance": null,
+        "effect_entries": [
+          "Inflicts regular damage and can hit Dive users."
+        ],
+        "is_charge_move": false,
+        "max_hits": 1,
+        "meta_category": "damage",
+        "min_hits": 1,
+        "move_type": "water",
+        "name": "surf",
+        "power": 90,
+        "pp": 15,
+        "priority": 0,
+        "stat_change_target": null,
+        "stat_changes": {}
+      },
+      "tackle": {
+        "accuracy": 100,
+        "accuracy_per_hit": false,
+        "ailment": "none",
+        "ailment_chance": 0,
+        "ailment_target": "target",
+        "current_pp": 35,
+        "damage_class": "physical",
+        "effect_chance": null,
+        "effect_entries": [
+          "Inflicts regular damage with no additional effect."
+        ],
+        "is_charge_move": false,
+        "max_hits": 1,
+        "meta_category": "damage",
+        "min_hits": 1,
+        "move_type": "normal",
+        "name": "tackle",
+        "power": 40,
+        "pp": 35,
+        "priority": 0,
+        "stat_change_target": null,
+        "stat_changes": {}
+      },
+      "take-down": {
+        "accuracy": 85,
+        "accuracy_per_hit": false,
+        "ailment": "none",
+        "ailment_chance": 0,
+        "ailment_target": "target",
+        "current_pp": 20,
+        "damage_class": "physical",
+        "effect_chance": null,
+        "effect_entries": [
+          "User receives 1/4 the damage it inflicts in recoil."
+        ],
+        "is_charge_move": false,
+        "max_hits": 1,
+        "meta_category": "damage",
+        "min_hits": 1,
+        "move_type": "normal",
+        "name": "take-down",
+        "power": 90,
+        "pp": 20,
+        "priority": 0,
+        "stat_change_target": null,
+        "stat_changes": {}
+      },
+      "thunderbolt": {
+        "accuracy": 100,
+        "accuracy_per_hit": false,
+        "ailment": "paralysis",
+        "ailment_chance": 10,
+        "ailment_target": "target",
+        "current_pp": 15,
+        "damage_class": "special",
+        "effect_chance": 10,
+        "effect_entries": [
+          "Has a chance to paralyze the target."
+        ],
+        "is_charge_move": false,
+        "max_hits": 1,
+        "meta_category": "damage-ailment",
+        "min_hits": 1,
+        "move_type": "electric",
+        "name": "thunderbolt",
+        "power": 90,
+        "pp": 15,
+        "priority": 0,
+        "stat_change_target": "target",
+        "stat_changes": {}
+      },
+      "water-gun": {
+        "accuracy": 100,
+        "accuracy_per_hit": false,
+        "ailment": "none",
+        "ailment_chance": 0,
+        "ailment_target": "target",
+        "current_pp": 25,
+        "damage_class": "special",
+        "effect_chance": null,
+        "effect_entries": [
+          "Inflicts regular damage with no additional effect."
+        ],
+        "is_charge_move": false,
+        "max_hits": 1,
+        "meta_category": "damage",
+        "min_hits": 1,
+        "move_type": "water",
+        "name": "water-gun",
+        "power": 40,
+        "pp": 25,
+        "priority": 0,
+        "stat_change_target": null,
+        "stat_changes": {}
+      }
+    },
+    "names": [
+      "bulbasaur",
+      "charmander",
+      "squirtle",
+      "pikachu",
+      "pidgeotto",
+      "ivysaur",
+      "charmeleon",
+      "wartortle",
+      "kadabra",
+      "machoke",
+      "dewgong",
+      "dodrio",
+      "hitmonlee",
+      "jynx",
+      "kingler",
+      "venusaur",
+      "charizard",
+      "blastoise",
+      "gengar",
+      "snorlax",
+      "dragonite",
+      "tyranitar",
+      "garchomp",
+      "mewtwo",
+      "lugia"
+    ],
+    "pokemon": {
+      "blastoise": {
+        "abilities": [
+          "torrent",
+          "rain-dish"
+        ],
+        "hidden_abilities": [
+          "rain-dish"
+        ],
+        "id": 9,
+        "level_up_moves": [
+          "headbutt",
+          "tackle",
+          "water-gun"
+        ],
+        "move_names": [
+          "mega-kick",
+          "headbutt",
+          "tackle",
+          "body-slam",
+          "take-down",
+          "double-edge",
+          "water-gun",
+          "surf",
+          "ice-beam",
+          "hyper-beam",
+          "earthquake",
+          "rock-slide",
+          "outrage",
+          "crunch",
+          "brick-break",
+          "aura-sphere",
+          "focus-blast",
+          "iron-head",
+          "bulldoze"
+        ],
+        "name": "blastoise",
+        "stats": {
+          "attack": 83,
+          "defense": 100,
+          "hp": 79,
+          "special-attack": 85,
+          "special-defense": 105,
+          "speed": 78
+        },
+        "types": [
+          "water"
+        ],
+        "weight": 855
+      },
+      "bulbasaur": {
+        "abilities": [
+          "overgrow",
+          "chlorophyll"
+        ],
+        "hidden_abilities": [
+          "chlorophyll"
+        ],
+        "id": 1,
+        "level_up_moves": [
+          "tackle",
+          "take-down",
+          "double-edge",
+          "solar-beam"
+        ],
+        "move_names": [
+          "headbutt",
+          "tackle",
+          "body-slam",
+          "take-down",
+          "double-edge",
+          "solar-beam",
+          "sludge-bomb",
+          "outrage",
+          "energy-ball"
+        ],
+        "name": "bulbasaur",
+        "stats": {
+          "attack": 49,
+          "defense": 49,
+          "hp": 45,
+          "special-attack": 65,
+          "special-defense": 65,
+          "speed": 45
+        },
+        "types": [
+          "grass",
+          "poison"
+        ],
+        "weight": 69
+      },
+      "charizard": {
+        "abilities": [
+          "blaze",
+          "solar-power"
+        ],
+        "hidden_abilities": [
+          "solar-power"
+        ],
+        "id": 6,
+        "level_up_moves": [
+          "flamethrower",
+          "crunch",
+          "dragon-claw"
+        ],
+        "move_names": [
+          "mega-kick",
+          "headbutt",
+          "body-slam",
+          "take-down",
+          "double-edge",
+          "flamethrower",
+          "hyper-beam",
+          "solar-beam",
+          "earthquake",
+          "fire-blast",
+          "rock-slide",
+          "outrage",
+          "crunch",
+          "brick-break",
+          "dragon-claw",
+          "focus-blast",
+          "bulldoze"
+        ],
+        "name": "charizard",
+        "stats": {
+          "attack": 84,
+          "defense": 78,
+          "hp": 78,
+          "special-attack": 109,
+          "special-defense": 85,
+          "speed": 100
+        },
+        "types": [
+          "fire",
+          "flying"
+        ],
+        "weight": 905
+      },
+      "charmander": {
+        "abilities": [
+          "blaze",
+          "solar-power"
+        ],
+        "hidden_abilities": [
+          "solar-power"
+        ],
+        "id": 4,
+        "level_up_moves": [
+          "flamethrower"
+        ],
+        "move_names": [
+          "mega-kick",
+          "headbutt",
+          "body-slam",
+          "take-down",
+          "double-edge",
+          "flamethrower",
+          "fire-blast",
+          "rock-slide",
+          "outrage",
+          "crunch",
+          "brick-break",
+          "dragon-claw",
+          "focus-blast"
+        ],
+        "name": "charmander",
+        "stats": {
+          "attack": 52,
+          "defense": 43,
+          "hp": 39,
+          "special-attack": 60,
+          "special-defense": 50,
+          "speed": 65
+        },
+        "types": [
+          "fire"
+        ],
+        "weight": 85
+      },
+      "charmeleon": {
+        "abilities": [
+          "blaze",
+          "solar-power"
+        ],
+        "hidden_abilities": [
+          "solar-power"
+        ],
+        "id": 5,
+        "level_up_moves": [
+          "flamethrower"
+        ],
+        "move_names": [
+          "mega-kick",
+          "headbutt",
+          "body-slam",
+          "take-down",
+          "double-edge",
+          "flamethrower",
+          "fire-blast",
+          "rock-slide",
+          "outrage",
+          "crunch",
+          "brick-break",
+          "dragon-claw",
+          "focus-blast"
+        ],
+        "name": "charmeleon",
+        "stats": {
+          "attack": 64,
+          "defense": 58,
+          "hp": 58,
+          "special-attack": 80,
+          "special-defense": 65,
+          "speed": 80
+        },
+        "types": [
+          "fire"
+        ],
+        "weight": 190
+      },
+      "dewgong": {
+        "abilities": [
+          "thick-fat",
+          "hydration",
+          "ice-body"
+        ],
+        "hidden_abilities": [
+          "ice-body"
+        ],
+        "id": 87,
+        "level_up_moves": [
+          "headbutt",
+          "take-down",
+          "double-edge",
+          "water-gun",
+          "ice-beam"
+        ],
+        "move_names": [
+          "headbutt",
+          "body-slam",
+          "take-down",
+          "double-edge",
+          "water-gun",
+          "surf",
+          "ice-beam",
+          "hyper-beam"
+        ],
+        "name": "dewgong",
+        "stats": {
+          "attack": 70,
+          "defense": 80,
+          "hp": 90,
+          "special-attack": 70,
+          "special-defense": 95,
+          "speed": 70
+        },
+        "types": [
+          "water",
+          "ice"
+        ],
+        "weight": 1200
+      },
+      "dodrio": {
+        "abilities": [
+          "run-away",
+          "early-bird",
+          "tangled-feet"
+        ],
+        "hidden_abilities": [
+          "tangled-feet"
+        ],
+        "id": 85,
+        "level_up_moves": [],
+        "move_names": [
+          "headbutt",
+          "body-slam",
+          "take-down",
+          "double-edge",
+          "hyper-beam"
+        ],
+        "name": "dodrio",
+        "stats": {
+          "attack": 110,
+          "defense": 70,
+          "hp": 60,
+          "special-attack": 60,
+          "special-defense": 60,
+          "speed": 110
+        },
+        "types": [
+          "normal",
+          "flying"
+        ],
+        "weight": 852
+      },
+      "dragonite": {
+        "abilities": [
+          "inner-focus",
+          "multiscale"
+        ],
+        "hidden_abilities": [
+          "multiscale"
+        ],
+        "id": 149,
+        "level_up_moves": [
+          "hyper-beam",
+          "outrage"
+        ],
+        "move_names": [
+          "mega-kick",
+          "headbutt",
+          "body-slam",
+          "take-down",
+          "double-edge",
+          "flamethrower",
+          "water-gun",
+          "surf",
+          "ice-beam",
+          "hyper-beam",
+          "thunderbolt",
+          "earthquake",
+          "fire-blast",
+          "rock-slide",
+          "outrage",
+          "brick-break",
+          "dragon-claw",
+          "focus-blast",
+          "iron-head",
+          "stone-edge",
+          "bulldoze"
+        ],
+        "name": "dragonite",
+        "stats": {
+          "attack": 134,
+          "defense": 95,
+          "hp": 91,
+          "special-attack": 100,
+          "special-defense": 100,
+          "speed": 80
+        },
+        "types": [
+          "dragon",
+          "flying"
+        ],
+        "weight": 2100
+      },
+      "garchomp": {
+        "abilities": [
+          "sand-veil",
+          "rough-skin"
+        ],
+        "hidden_abilities": [
+          "rough-skin"
+        ],
+        "id": 445,
+        "level_up_moves": [
+          "tackle",
+          "take-down",
+          "double-edge",
+          "outrage",
+          "crunch",
+          "dragon-claw",
+          "earth-power",
+          "bulldoze"
+        ],
+        "move_names": [
+          "headbutt",
+          "tackle",
+          "body-slam",
+          "take-down",
+          "double-edge",
+          "flamethrower",
+          "surf",
+          "hyper-beam",
+          "earthquake",
+          "fire-blast",
+          "rock-slide",
+          "outrage",
+          "crunch",
+          "brick-break",
+          "dragon-claw",
+          "earth-power",
+          "iron-head",
+          "stone-edge",
+          "bulldoze"
+        ],
+        "name": "garchomp",
+        "stats": {
+          "attack": 130,
+          "defense": 95,
+          "hp": 108,
+          "special-attack": 80,
+          "special-defense": 85,
+          "speed": 102
+        },
+        "types": [
+          "dragon",
+          "ground"
+        ],
+        "weight": 950
+      },
+      "gengar": {
+        "abilities": [
+          "cursed-body"
+        ],
+        "hidden_abilities": [],
+        "id": 94,
+        "level_up_moves": [
+          "shadow-ball"
+        ],
+        "move_names": [
+          "mega-kick",
+          "headbutt",
+          "body-slam",
+          "take-down",
+          "double-edge",
+          "hyper-beam",
+          "thunderbolt",
+          "psychic",
+          "sludge-bomb",
+          "shadow-ball",
+          "brick-break",
+          "focus-blast",
+          "energy-ball"
+        ],
+        "name": "gengar",
+        "stats": {
+          "attack": 65,
+          "defense": 60,
+          "hp": 60,
+          "special-attack": 130,
+          "special-defense": 75,
+          "speed": 110
+        },
+        "types": [
+          "ghost",
+          "poison"
+        ],
+        "weight": 405
+      },
+      "hitmonlee": {
+        "abilities": [
+          "limber",
+          "reckless",
+          "unburden"
+        ],
+        "hidden_abilities": [
+          "unburden"
+        ],
+        "id": 106,
+        "level_up_moves": [
+          "mega-kick",
+          "tackle",
+          "brick-break"
+        ],
+        "move_names": [
+          "mega-kick",
+          "headbutt",
+          "tackle",
+          "body-slam",
+          "take-down",
+          "double-edge",
+          "earthquake",
+          "rock-slide",
+          "brick-break",
+          "aura-sphere",
+          "focus-blast",
+          "stone-edge",
+          "bulldoze"
+        ],
+        "name": "hitmonlee",
+        "stats": {
+          "attack": 120,
+          "defense": 53,
+          "hp": 50,
+          "special-attack": 35,
+          "special-defense": 110,
+          "speed": 87
+        },
+        "types": [
+          "fighting"
+        ],
+        "weight": 498
+      },
+      "ivysaur": {
+        "abilities": [
+          "overgrow",
+          "chlorophyll"
+        ],
+        "hidden_abilities": [
+          "chlorophyll"
+        ],
+        "id": 2,
+        "level_up_moves": [
+          "tackle",
+          "take-down",
+          "double-edge",
+          "solar-beam"
+        ],
+        "move_names": [
+          "headbutt",
+          "tackle",
+          "body-slam",
+          "take-down",
+          "double-edge",
+          "solar-beam",
+          "sludge-bomb",
+          "outrage",
+          "energy-ball"
+        ],
+        "name": "ivysaur",
+        "stats": {
+          "attack": 62,
+          "defense": 63,
+          "hp": 60,
+          "special-attack": 80,
+          "special-defense": 80,
+          "speed": 60
+        },
+        "types": [
+          "grass",
+          "poison"
+        ],
+        "weight": 130
+      },
+      "jynx": {
+        "abilities": [
+          "oblivious",
+          "forewarn",
+          "dry-skin"
+        ],
+        "hidden_abilities": [
+          "dry-skin"
+        ],
+        "id": 124,
+        "level_up_moves": [
+          "body-slam",
+          "psychic"
+        ],
+        "move_names": [
+          "mega-kick",
+          "headbutt",
+          "body-slam",
+          "take-down",
+          "double-edge",
+          "water-gun",
+          "ice-beam",
+          "hyper-beam",
+          "psychic",
+          "shadow-ball",
+          "brick-break",
+          "focus-blast",
+          "energy-ball"
+        ],
+        "name": "jynx",
+        "stats": {
+          "attack": 50,
+          "defense": 35,
+          "hp": 65,
+          "special-attack": 115,
+          "special-defense": 95,
+          "speed": 95
+        },
+        "types": [
+          "ice",
+          "psychic"
+        ],
+        "weight": 406
+      },
+      "kadabra": {
+        "abilities": [
+          "synchronize",
+          "inner-focus",
+          "magic-guard"
+        ],
+        "hidden_abilities": [
+          "magic-guard"
+        ],
+        "id": 64,
+        "level_up_moves": [
+          "psychic"
+        ],
+        "move_names": [
+          "mega-kick",
+          "headbutt",
+          "body-slam",
+          "take-down",
+          "double-edge",
+          "psychic",
+          "shadow-ball",
+          "energy-ball"
+        ],
+        "name": "kadabra",
+        "stats": {
+          "attack": 35,
+          "defense": 30,
+          "hp": 40,
+          "special-attack": 120,
+          "special-defense": 70,
+          "speed": 105
+        },
+        "types": [
+          "psychic"
+        ],
+        "weight": 565
+      },
+      "kingler": {
+        "abilities": [
+          "hyper-cutter",
+          "shell-armor",
+          "sheer-force"
+        ],
+        "hidden_abilities": [
+          "sheer-force"
+        ],
+        "id": 99,
+        "level_up_moves": [
+          "water-gun"
+        ],
+        "move_names": [
+          "headbutt",
+          "body-slam",
+          "take-down",
+          "double-edge",
+          "water-gun",
+          "surf",
+          "ice-beam",
+          "hyper-beam",
+          "rock-slide",
+          "brick-break"
+        ],
+        "name": "kingler",
+        "stats": {
+          "attack": 130,
+          "defense": 115,
+          "hp": 55,
+          "special-attack": 50,
+          "special-defense": 50,
+          "speed": 75
+        },
+        "types": [
+          "water"
+        ],
+        "weight": 600
+      },
+      "lugia": {
+        "abilities": [
+          "pressure",
+          "multiscale"
+        ],
+        "hidden_abilities": [
+          "multiscale"
+        ],
+        "id": 249,
+        "level_up_moves": [],
+        "move_names": [
+          "headbutt",
+          "body-slam",
+          "take-down",
+          "double-edge",
+          "surf",
+          "ice-beam",
+          "hyper-beam",
+          "thunderbolt",
+          "earthquake",
+          "psychic",
+          "shadow-ball",
+          "earth-power",
+          "iron-head",
+          "bulldoze"
+        ],
+        "name": "lugia",
+        "stats": {
+          "attack": 90,
+          "defense": 130,
+          "hp": 106,
+          "special-attack": 90,
+          "special-defense": 154,
+          "speed": 110
+        },
+        "types": [
+          "psychic",
+          "flying"
+        ],
+        "weight": 2160
+      },
+      "machoke": {
+        "abilities": [
+          "guts",
+          "no-guard",
+          "steadfast"
+        ],
+        "hidden_abilities": [
+          "steadfast"
+        ],
+        "id": 67,
+        "level_up_moves": [
+          "tackle",
+          "double-edge",
+          "brick-break"
+        ],
+        "move_names": [
+          "mega-kick",
+          "headbutt",
+          "tackle",
+          "body-slam",
+          "take-down",
+          "double-edge",
+          "flamethrower",
+          "earthquake",
+          "fire-blast",
+          "rock-slide",
+          "brick-break",
+          "focus-blast",
+          "bulldoze"
+        ],
+        "name": "machoke",
+        "stats": {
+          "attack": 100,
+          "defense": 70,
+          "hp": 80,
+          "special-attack": 50,
+          "special-defense": 60,
+          "speed": 45
+        },
+        "types": [
+          "fighting"
+        ],
+        "weight": 705
+      },
+      "mewtwo": {
+        "abilities": [
+          "pressure",
+          "unnerve"
+        ],
+        "hidden_abilities": [
+          "unnerve"
+        ],
+        "id": 150,
+        "level_up_moves": [
+          "psychic",
+          "aura-sphere"
+        ],
+        "move_names": [
+          "mega-kick",
+          "headbutt",
+          "body-slam",
+          "take-down",
+          "double-edge",
+          "flamethrower",
+          "water-gun",
+          "ice-beam",
+          "hyper-beam",
+          "solar-beam",
+          "thunderbolt",
+          "earthquake",
+          "psychic",
+          "fire-blast",
+          "rock-slide",
+          "shadow-ball",
+          "brick-break",
+          "aura-sphere",
+          "focus-blast",
+          "energy-ball",
+          "earth-power",
+          "stone-edge",
+          "bulldoze"
+        ],
+        "name": "mewtwo",
+        "stats": {
+          "attack": 110,
+          "defense": 90,
+          "hp": 106,
+          "special-attack": 154,
+          "special-defense": 90,
+          "speed": 130
+        },
+        "types": [
+          "psychic"
+        ],
+        "weight": 1220
+      },
+      "pidgeotto": {
+        "abilities": [
+          "keen-eye",
+          "tangled-feet",
+          "big-pecks"
+        ],
+        "hidden_abilities": [
+          "big-pecks"
+        ],
+        "id": 17,
+        "level_up_moves": [
+          "tackle"
+        ],
+        "move_names": [
+          "headbutt",
+          "tackle",
+          "take-down",
+          "double-edge"
+        ],
+        "name": "pidgeotto",
+        "stats": {
+          "attack": 60,
+          "defense": 55,
+          "hp": 63,
+          "special-attack": 50,
+          "special-defense": 50,
+          "speed": 71
+        },
+        "types": [
+          "normal",
+          "flying"
+        ],
+        "weight": 300
+      },
+      "pikachu": {
+        "abilities": [
+          "static",
+          "lightning-rod"
+        ],
+        "hidden_abilities": [
+          "lightning-rod"
+        ],
+        "id": 25,
+        "level_up_moves": [
+          "thunderbolt"
+        ],
+        "move_names": [
+          "mega-kick",
+          "headbutt",
+          "body-slam",
+          "take-down",
+          "double-edge",
+          "surf",
+          "thunderbolt",
+          "brick-break"
+        ],
+        "name": "pikachu",
+        "stats": {
+          "attack": 55,
+          "defense": 40,
+          "hp": 35,
+          "special-attack": 50,
+          "special-defense": 50,
+          "speed": 90
+        },
+        "types": [
+          "electric"
+        ],
+        "weight": 60
+      },
+      "snorlax": {
+        "abilities": [
+          "immunity",
+          "thick-fat",
+          "gluttony"
+        ],
+        "hidden_abilities": [
+          "gluttony"
+        ],
+        "id": 143,
+        "level_up_moves": [
+          "headbutt",
+          "tackle",
+          "body-slam",
+          "double-edge",
+          "hyper-beam",
+          "crunch",
+          "bulldoze"
+        ],
+        "move_names": [
+          "mega-kick",
+          "headbutt",
+          "tackle",
+          "body-slam",
+          "take-down",
+          "double-edge",
+          "flamethrower",
+          "water-gun",
+          "surf",
+          "ice-beam",
+          "hyper-beam",
+          "solar-beam",
+          "thunderbolt",
+          "earthquake",
+          "psychic",
+          "fire-blast",
+          "rock-slide",
+          "outrage",
+          "crunch",
+          "shadow-ball",
+          "brick-break",
+          "focus-blast",
+          "iron-head",
+          "bulldoze"
+        ],
+        "name": "snorlax",
+        "stats": {
+          "attack": 110,
+          "defense": 65,
+          "hp": 160,
+          "special-attack": 65,
+          "special-defense": 110,
+          "speed": 30
+        },
+        "types": [
+          "normal"
+        ],
+        "weight": 4600
+      },
+      "squirtle": {
+        "abilities": [
+          "torrent",
+          "rain-dish"
+        ],
+        "hidden_abilities": [
+          "rain-dish"
+        ],
+        "id": 7,
+        "level_up_moves": [
+          "headbutt",
+          "tackle",
+          "water-gun"
+        ],
+        "move_names": [
+          "mega-kick",
+          "headbutt",
+          "tackle",
+          "body-slam",
+          "take-down",
+          "double-edge",
+          "water-gun",
+          "surf",
+          "ice-beam",
+          "rock-slide",
+          "outrage",
+          "brick-break",
+          "aura-sphere"
+        ],
+        "name": "squirtle",
+        "stats": {
+          "attack": 48,
+          "defense": 65,
+          "hp": 44,
+          "special-attack": 50,
+          "special-defense": 64,
+          "speed": 43
+        },
+        "types": [
+          "water"
+        ],
+        "weight": 90
+      },
+      "tyranitar": {
+        "abilities": [
+          "sand-stream",
+          "unnerve"
+        ],
+        "hidden_abilities": [
+          "unnerve"
+        ],
+        "id": 248,
+        "level_up_moves": [
+          "tackle",
+          "hyper-beam",
+          "earthquake",
+          "rock-slide",
+          "crunch",
+          "stone-edge"
+        ],
+        "move_names": [
+          "mega-kick",
+          "headbutt",
+          "tackle",
+          "body-slam",
+          "take-down",
+          "double-edge",
+          "flamethrower",
+          "surf",
+          "ice-beam",
+          "hyper-beam",
+          "thunderbolt",
+          "earthquake",
+          "fire-blast",
+          "rock-slide",
+          "outrage",
+          "crunch",
+          "brick-break",
+          "dragon-claw",
+          "focus-blast",
+          "earth-power",
+          "iron-head",
+          "stone-edge",
+          "bulldoze"
+        ],
+        "name": "tyranitar",
+        "stats": {
+          "attack": 134,
+          "defense": 110,
+          "hp": 100,
+          "special-attack": 95,
+          "special-defense": 100,
+          "speed": 61
+        },
+        "types": [
+          "rock",
+          "dark"
+        ],
+        "weight": 2020
+      },
+      "venusaur": {
+        "abilities": [
+          "overgrow",
+          "chlorophyll"
+        ],
+        "hidden_abilities": [
+          "chlorophyll"
+        ],
+        "id": 3,
+        "level_up_moves": [
+          "tackle",
+          "take-down",
+          "double-edge",
+          "solar-beam"
+        ],
+        "move_names": [
+          "headbutt",
+          "tackle",
+          "body-slam",
+          "take-down",
+          "double-edge",
+          "hyper-beam",
+          "solar-beam",
+          "earthquake",
+          "sludge-bomb",
+          "outrage",
+          "energy-ball",
+          "earth-power",
+          "bulldoze"
+        ],
+        "name": "venusaur",
+        "stats": {
+          "attack": 82,
+          "defense": 83,
+          "hp": 80,
+          "special-attack": 100,
+          "special-defense": 100,
+          "speed": 80
+        },
+        "types": [
+          "grass",
+          "poison"
+        ],
+        "weight": 1000
+      },
+      "wartortle": {
+        "abilities": [
+          "torrent",
+          "rain-dish"
+        ],
+        "hidden_abilities": [
+          "rain-dish"
+        ],
+        "id": 8,
+        "level_up_moves": [
+          "headbutt",
+          "tackle",
+          "water-gun"
+        ],
+        "move_names": [
+          "mega-kick",
+          "headbutt",
+          "tackle",
+          "body-slam",
+          "take-down",
+          "double-edge",
+          "water-gun",
+          "surf",
+          "ice-beam",
+          "rock-slide",
+          "outrage",
+          "brick-break",
+          "aura-sphere"
+        ],
+        "name": "wartortle",
+        "stats": {
+          "attack": 63,
+          "defense": 80,
+          "hp": 59,
+          "special-attack": 65,
+          "special-defense": 80,
+          "speed": 58
+        },
+        "types": [
+          "water"
+        ],
+        "weight": 225
+      }
+    }
+  },
+  "expected": {
+    "opponent": [
+      {
+        "id": "tower-floor-1",
+        "pokemon": {
+          "ability": "torrent",
+          "acted_this_turn": false,
+          "base_stats": {
+            "attack": 48,
+            "defense": 65,
+            "hp": 44,
+            "special-attack": 50,
+            "special-defense": 64,
+            "speed": 43
+          },
+          "battle_effects": {},
+          "bide_damage": 0,
+          "bide_turns": 0,
+          "boss_action_script": null,
+          "boss_damage_multiplier": 1.0,
+          "boss_hp_multiplier": 1.0,
+          "boss_phase": null,
+          "boss_shield_hp": 0,
+          "boss_turn_timer": 0,
+          "charged": false,
+          "charged_turns": 0,
+          "charging_move": null,
+          "consecutive_move": null,
+          "consecutive_move_count": 0,
+          "consumed_item": null,
+          "current_hp": 97,
+          "disabled_moves": {},
+          "dynamax": false,
+          "encore_turns": 0,
+          "encored_move": null,
+          "friendship": 70,
+          "gigantamax": false,
+          "gigantamax_factor": false,
+          "held_item": null,
+          "illusion_disguise": null,
+          "is_boss": false,
+          "last_damage_class": null,
+          "last_damage_taken": 0,
+          "last_move_failed": false,
+          "last_move_received_type": null,
+          "last_used_move": null,
+          "level": 50,
+          "max_hp": 97,
+          "moves": [
+            {
+              "accuracy": 100,
+              "accuracy_per_hit": false,
+              "ailment": "none",
+              "ailment_chance": 0,
+              "ailment_target": "target",
+              "current_pp": 15,
+              "damage_class": "special",
+              "effect_chance": null,
+              "effect_entries": [
+                "Inflicts regular damage and can hit Dive users."
+              ],
+              "is_charge_move": false,
+              "max_hits": 1,
+              "meta_category": "damage",
+              "min_hits": 1,
+              "move_type": "water",
+              "name": "surf",
+              "power": 90,
+              "pp": 15,
+              "priority": 0,
+              "stat_change_target": null,
+              "stat_changes": {}
+            },
+            {
+              "accuracy": 100,
+              "accuracy_per_hit": false,
+              "ailment": "freeze",
+              "ailment_chance": 10,
+              "ailment_target": "target",
+              "current_pp": 10,
+              "damage_class": "special",
+              "effect_chance": 10,
+              "effect_entries": [
+                "Has a chance to freeze the target."
+              ],
+              "is_charge_move": false,
+              "max_hits": 1,
+              "meta_category": "damage-ailment",
+              "min_hits": 1,
+              "move_type": "ice",
+              "name": "ice-beam",
+              "power": 90,
+              "pp": 10,
+              "priority": 0,
+              "stat_change_target": "target",
+              "stat_changes": {}
+            },
+            {
+              "accuracy": 100,
+              "accuracy_per_hit": false,
+              "ailment": "paralysis",
+              "ailment_chance": 30,
+              "ailment_target": "target",
+              "current_pp": 15,
+              "damage_class": "physical",
+              "effect_chance": 30,
+              "effect_entries": [
+                "Has a chance to paralyze the target."
+              ],
+              "is_charge_move": false,
+              "max_hits": 1,
+              "meta_category": "damage-ailment",
+              "min_hits": 1,
+              "move_type": "normal",
+              "name": "body-slam",
+              "power": 85,
+              "pp": 15,
+              "priority": 0,
+              "stat_change_target": "target",
+              "stat_changes": {}
+            },
+            {
+              "accuracy": 100,
+              "accuracy_per_hit": false,
+              "ailment": "none",
+              "ailment_chance": 0,
+              "ailment_target": "target",
+              "current_pp": 15,
+              "damage_class": "physical",
+              "effect_chance": null,
+              "effect_entries": [
+                "User receives 1/3 the damage inflicted in recoil."
+              ],
+              "is_charge_move": false,
+              "max_hits": 1,
+              "meta_category": "damage",
+              "min_hits": 1,
+              "move_type": "normal",
+              "name": "double-edge",
+              "power": 120,
+              "pp": 15,
+              "priority": 0,
+              "stat_change_target": null,
+              "stat_changes": {}
+            }
+          ],
+          "name": "squirtle",
+          "nature": "speed (+Spe, -SpD)",
+          "nickname": null,
+          "original_ability": null,
+          "reserves": [],
+          "selected_move": null,
+          "side_conditions": {},
+          "sprite_url": null,
+          "stat_lowered_this_turn": false,
+          "stat_stages": {
+            "accuracy": 0,
+            "attack": 0,
+            "defense": 0,
+            "evasion": 0,
+            "sp_attack": 0,
+            "sp_defense": 0,
+            "speed": 0
+          },
+          "stats": {
+            "attack": 42,
+            "defense": 56,
+            "hp": 37,
+            "sp_attack": 42,
+            "sp_defense": 52,
+            "speed": 39
+          },
+          "status": null,
+          "stockpile_count": 0,
+          "stockpile_stat_boosts": {},
+          "substitute_hp": 0,
+          "tera_type": null,
+          "terastallized": false,
+          "transform_snapshot": null,
+          "transformed_into": null,
+          "turns_active": 0,
+          "types": [
+            "water"
+          ],
+          "volatile_statuses": {},
+          "weight": 90
+        }
+      },
+      {
+        "id": "tower-floor-2",
+        "pokemon": {
+          "ability": "keen-eye",
+          "acted_this_turn": false,
+          "base_stats": {
+            "attack": 60,
+            "defense": 55,
+            "hp": 63,
+            "special-attack": 50,
+            "special-defense": 50,
+            "speed": 71
+          },
+          "battle_effects": {},
+          "bide_damage": 0,
+          "bide_turns": 0,
+          "boss_action_script": null,
+          "boss_damage_multiplier": 1.0,
+          "boss_hp_multiplier": 1.0,
+          "boss_phase": null,
+          "boss_shield_hp": 0,
+          "boss_turn_timer": 0,
+          "charged": false,
+          "charged_turns": 0,
+          "charging_move": null,
+          "consecutive_move": null,
+          "consecutive_move_count": 0,
+          "consumed_item": null,
+          "current_hp": 114,
+          "disabled_moves": {},
+          "dynamax": false,
+          "encore_turns": 0,
+          "encored_move": null,
+          "friendship": 70,
+          "gigantamax": false,
+          "gigantamax_factor": false,
+          "held_item": null,
+          "illusion_disguise": null,
+          "is_boss": false,
+          "last_damage_class": null,
+          "last_damage_taken": 0,
+          "last_move_failed": false,
+          "last_move_received_type": null,
+          "last_used_move": null,
+          "level": 50,
+          "max_hp": 114,
+          "moves": [
+            {
+              "accuracy": 100,
+              "accuracy_per_hit": false,
+              "ailment": "none",
+              "ailment_chance": 0,
+              "ailment_target": "target",
+              "current_pp": 15,
+              "damage_class": "physical",
+              "effect_chance": null,
+              "effect_entries": [
+                "User receives 1/3 the damage inflicted in recoil."
+              ],
+              "is_charge_move": false,
+              "max_hits": 1,
+              "meta_category": "damage",
+              "min_hits": 1,
+              "move_type": "normal",
+              "name": "double-edge",
+              "power": 120,
+              "pp": 15,
+              "priority": 0,
+              "stat_change_target": null,
+              "stat_changes": {}
+            },
+            {
+              "accuracy": 85,
+              "accuracy_per_hit": false,
+              "ailment": "none",
+              "ailment_chance": 0,
+              "ailment_target": "target",
+              "current_pp": 20,
+              "damage_class": "physical",
+              "effect_chance": null,
+              "effect_entries": [
+                "User receives 1/4 the damage it inflicts in recoil."
+              ],
+              "is_charge_move": false,
+              "max_hits": 1,
+              "meta_category": "damage",
+              "min_hits": 1,
+              "move_type": "normal",
+              "name": "take-down",
+              "power": 90,
+              "pp": 20,
+              "priority": 0,
+              "stat_change_target": null,
+              "stat_changes": {}
+            },
+            {
+              "accuracy": 100,
+              "accuracy_per_hit": false,
+              "ailment": "none",
+              "ailment_chance": 0,
+              "ailment_target": "target",
+              "current_pp": 15,
+              "damage_class": "physical",
+              "effect_chance": 30,
+              "effect_entries": [
+                "Has a chance to make the target flinch."
+              ],
+              "is_charge_move": false,
+              "max_hits": 1,
+              "meta_category": "damage",
+              "min_hits": 1,
+              "move_type": "normal",
+              "name": "headbutt",
+              "power": 70,
+              "pp": 15,
+              "priority": 0,
+              "stat_change_target": "target",
+              "stat_changes": {}
+            },
+            {
+              "accuracy": 100,
+              "accuracy_per_hit": false,
+              "ailment": "none",
+              "ailment_chance": 0,
+              "ailment_target": "target",
+              "current_pp": 35,
+              "damage_class": "physical",
+              "effect_chance": null,
+              "effect_entries": [
+                "Inflicts regular damage with no additional effect."
+              ],
+              "is_charge_move": false,
+              "max_hits": 1,
+              "meta_category": "damage",
+              "min_hits": 1,
+              "move_type": "normal",
+              "name": "tackle",
+              "power": 40,
+              "pp": 35,
+              "priority": 0,
+              "stat_change_target": null,
+              "stat_changes": {}
+            }
+          ],
+          "name": "pidgeotto",
+          "nature": "defense (+Def, -SpA)",
+          "nickname": null,
+          "original_ability": null,
+          "reserves": [],
+          "selected_move": null,
+          "side_conditions": {},
+          "sprite_url": null,
+          "stat_lowered_this_turn": false,
+          "stat_stages": {
+            "accuracy": 0,
+            "attack": 0,
+            "defense": 0,
+            "evasion": 0,
+            "sp_attack": 0,
+            "sp_defense": 0,
+            "speed": 0
+          },
+          "stats": {
+            "attack": 49,
+            "defense": 51,
+            "hp": 54,
+            "sp_attack": 39,
+            "sp_defense": 42,
+            "speed": 59
+          },
+          "status": null,
+          "stockpile_count": 0,
+          "stockpile_stat_boosts": {},
+          "substitute_hp": 0,
+          "tera_type": null,
+          "terastallized": false,
+          "transform_snapshot": null,
+          "transformed_into": null,
+          "turns_active": 0,
+          "types": [
+            "normal",
+            "flying"
+          ],
+          "volatile_statuses": {},
+          "weight": 300
+        }
+      },
+      {
+        "id": "tower-floor-3",
+        "pokemon": {
+          "ability": "static",
+          "acted_this_turn": false,
+          "base_stats": {
+            "attack": 55,
+            "defense": 40,
+            "hp": 35,
+            "special-attack": 50,
+            "special-defense": 50,
+            "speed": 90
+          },
+          "battle_effects": {},
+          "bide_damage": 0,
+          "bide_turns": 0,
+          "boss_action_script": null,
+          "boss_damage_multiplier": 1.0,
+          "boss_hp_multiplier": 1.0,
+          "boss_phase": null,
+          "boss_shield_hp": 0,
+          "boss_turn_timer": 0,
+          "charged": false,
+          "charged_turns": 0,
+          "charging_move": null,
+          "consecutive_move": null,
+          "consecutive_move_count": 0,
+          "consumed_item": null,
+          "current_hp": 90,
+          "disabled_moves": {},
+          "dynamax": false,
+          "encore_turns": 0,
+          "encored_move": null,
+          "friendship": 70,
+          "gigantamax": false,
+          "gigantamax_factor": false,
+          "held_item": null,
+          "illusion_disguise": null,
+          "is_boss": false,
+          "last_damage_class": null,
+          "last_damage_taken": 0,
+          "last_move_failed": false,
+          "last_move_received_type": null,
+          "last_used_move": null,
+          "level": 50,
+          "max_hp": 90,
+          "moves": [
+            {
+              "accuracy": 100,
+              "accuracy_per_hit": false,
+              "ailment": "paralysis",
+              "ailment_chance": 10,
+              "ailment_target": "target",
+              "current_pp": 15,
+              "damage_class": "special",
+              "effect_chance": 10,
+              "effect_entries": [
+                "Has a chance to paralyze the target."
+              ],
+              "is_charge_move": false,
+              "max_hits": 1,
+              "meta_category": "damage-ailment",
+              "min_hits": 1,
+              "move_type": "electric",
+              "name": "thunderbolt",
+              "power": 90,
+              "pp": 15,
+              "priority": 0,
+              "stat_change_target": "target",
+              "stat_changes": {}
+            },
+            {
+              "accuracy": 100,
+              "accuracy_per_hit": false,
+              "ailment": "paralysis",
+              "ailment_chance": 30,
+              "ailment_target": "target",
+              "current_pp": 15,
+              "damage_class": "physical",
+              "effect_chance": 30,
+              "effect_entries": [
+                "Has a chance to paralyze the target."
+              ],
+              "is_charge_move": false,
+              "max_hits": 1,
+              "meta_category": "damage-ailment",
+              "min_hits": 1,
+              "move_type": "normal",
+              "name": "body-slam",
+              "power": 85,
+              "pp": 15,
+              "priority": 0,
+              "stat_change_target": "target",
+              "stat_changes": {}
+            },
+            {
+              "accuracy": 100,
+              "accuracy_per_hit": false,
+              "ailment": "none",
+              "ailment_chance": 0,
+              "ailment_target": "target",
+              "current_pp": 15,
+              "damage_class": "physical",
+              "effect_chance": null,
+              "effect_entries": [
+                "User receives 1/3 the damage inflicted in recoil."
+              ],
+              "is_charge_move": false,
+              "max_hits": 1,
+              "meta_category": "damage",
+              "min_hits": 1,
+              "move_type": "normal",
+              "name": "double-edge",
+              "power": 120,
+              "pp": 15,
+              "priority": 0,
+              "stat_change_target": null,
+              "stat_changes": {}
+            },
+            {
+              "accuracy": 75,
+              "accuracy_per_hit": false,
+              "ailment": "none",
+              "ailment_chance": 0,
+              "ailment_target": "target",
+              "current_pp": 5,
+              "damage_class": "physical",
+              "effect_chance": null,
+              "effect_entries": [
+                "Inflicts regular damage with no additional effect."
+              ],
+              "is_charge_move": false,
+              "max_hits": 1,
+              "meta_category": "damage",
+              "min_hits": 1,
+              "move_type": "normal",
+              "name": "mega-kick",
+              "power": 120,
+              "pp": 5,
+              "priority": 0,
+              "stat_change_target": null,
+              "stat_changes": {}
+            }
+          ],
+          "name": "pikachu",
+          "nature": "speed (+Spe, -SpD)",
+          "nickname": null,
+          "original_ability": null,
+          "reserves": [],
+          "selected_move": null,
+          "side_conditions": {},
+          "sprite_url": null,
+          "stat_lowered_this_turn": false,
+          "stat_stages": {
+            "accuracy": 0,
+            "attack": 0,
+            "defense": 0,
+            "evasion": 0,
+            "sp_attack": 0,
+            "sp_defense": 0,
+            "speed": 0
+          },
+          "stats": {
+            "attack": 47,
+            "defense": 35,
+            "hp": 30,
+            "sp_attack": 42,
+            "sp_defense": 34,
+            "speed": 89
+          },
+          "status": null,
+          "stockpile_count": 0,
+          "stockpile_stat_boosts": {},
+          "substitute_hp": 0,
+          "tera_type": null,
+          "terastallized": false,
+          "transform_snapshot": null,
+          "transformed_into": null,
+          "turns_active": 0,
+          "types": [
+            "electric"
+          ],
+          "volatile_statuses": {},
+          "weight": 60
+        }
+      }
+    ]
+  },
+  "floor": 1,
+  "floorSeed": 219950223,
+  "runSeed": "0123456789abcdef0123456789abcdef",
+  "seedVersion": 1
+}
