@@ -251,13 +251,13 @@
 }
 
 /* Champion status: links and panels pick up the same tone rhythm. */
-.champion-page .cp-link:nth-child(3n + 1) .cp-link__icon {
+.champion-page .cp-links > li:nth-child(3n + 1) .cp-link__icon {
   --art-chip-tone: var(--color-primary);
 }
-.champion-page .cp-link:nth-child(3n + 2) .cp-link__icon {
+.champion-page .cp-links > li:nth-child(3n + 2) .cp-link__icon {
   --art-chip-tone: var(--color-info);
 }
-.champion-page .cp-link:nth-child(3n) .cp-link__icon {
+.champion-page .cp-links > li:nth-child(3n) .cp-link__icon {
   --art-chip-tone: var(--color-success);
 }
 .champion-page .cp-panel:nth-of-type(2) .cp-panel__icon {
