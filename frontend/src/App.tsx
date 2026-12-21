@@ -10,6 +10,9 @@ import { TypeChartPage } from "./pages/TypeChartPage";
 import { AccountPage } from "./pages/AccountPage";
 import { PvpPage } from "./pages/PvpPage";
 import { PvpBattlePage } from "./pages/PvpBattlePage";
+import { GamesHubPage } from "./pages/GamesHubPage";
+import { MyTeamsPage } from "./pages/MyTeamsPage";
+import { ChampionPage } from "./pages/ChampionPage";
 import { ReferencePage } from "./components/reference/ReferencePage";
 import { parsePvpHash, pvpBattleHash, type PvpRoute } from "./api/pvpAdapter";
 import { useBootstrap } from "./hooks/useBootstrap";
@@ -86,13 +89,15 @@ function toHeaderPage(page: Page): HeaderPage {
   if (page === "pvp") return "pvp";
   if (page === "battle" || page === "local") return "battle";
   if (page === "daily") return "daily";
-  if (page === "champion") return "daily";
-  if (page === "tower") return "battle";
+  if (page === "champion") return "champion";
+  if (page === "tower") return "tower";
+  if (page === "games") return "games";
+  if (page === "teams") return "myTeams";
   if (page === "pokedex") return "pokedex";
   if (page === "types") return "types";
   if (page === "landing") return "landing";
-  if (page === "account" || page === "teams") return "account";
-  if (page === "ref" || page === "games") return "landing";
+  if (page === "account") return "account";
+  if (page === "ref") return "landing";
   return "team";
 }
 
@@ -544,15 +549,14 @@ function AppInner() {
     // static catalog in components/reference (S1): read-only previews, honest
     // deferred empty states, and one local quiz prototype.
     content = <ReferencePage pageId={refPageId} />;
-  } else if (
-    page === "games" ||
-    page === "tower" ||
-    page === "teams" ||
-    page === "champion"
-  ) {
-    const placeholderId: RailNavId =
-      page === "teams" ? "myTeams" : page;
-    const placeholder = RAIL_ITEMS[placeholderId];
+  } else if (page === "games") {
+    content = <GamesHubPage online={backendOnline} />;
+  } else if (page === "teams") {
+    content = <MyTeamsPage onOpenBuilder={() => handleRailSelect("team")} />;
+  } else if (page === "champion") {
+    content = <ChampionPage />;
+  } else if (page === "tower") {
+    const placeholder = RAIL_ITEMS.tower;
     content = (
       <div className="app">
         <div className="page-heading">
