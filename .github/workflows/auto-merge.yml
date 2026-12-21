@@ -6,10 +6,33 @@ name: Auto-Merge Green PRs
 # to opt out. `needs-visual-qa` is the visual gate: CI-only changes merge
 # automatically; UI changes stay open until a QA member verifies in a real
 # browser and removes the label.
+#
+# Triggers:
+#   - workflow_run: CI / Docker completion re-evaluates checks (checks finish
+#     in a non-deterministic order, so the first workflow to finish must not
+#     permanently consume the only evaluation).
+#   - pull_request: label changes (notably removing `needs-visual-qa`) and new
+#     commits re-evaluate immediately; a stale event never merges.
+#   - workflow_dispatch: optional `pr_number` and `dry_run` inputs for explicit
+#     re-evaluation or a safe dry run.
 on:
   workflow_run:
     workflows: ["CI", "Docker build & CD verify"]
     types: [completed]
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review, labeled, unlabeled]
+  workflow_dispatch:
+    inputs:
+      pr_number:
+        description: "Optional PR number to evaluate (default: all open PRs)"
+        required: false
+        default: ""
+        type: string
+      dry_run:
+        description: "Log what would happen without merging"
+        required: false
+        default: false
+        type: boolean
 
 permissions:
   contents: write
@@ -18,7 +41,7 @@ permissions:
   actions: write
 
 concurrency:
-  group: auto-merge-${{ github.event.workflow_run.head_sha }}
+  group: auto-merge-${{ github.repository }}
   cancel-in-progress: false
 
 jobs:
@@ -26,20 +49,28 @@ jobs:
     name: Auto-merge when all checks pass
     runs-on: ubuntu-latest
     if: >-
-      github.event.workflow_run.event == 'pull_request' &&
-      github.event.workflow_run.conclusion == 'success'
+      (github.event_name == 'workflow_run' &&
+       github.event.workflow_run.event == 'pull_request' &&
+       github.event.workflow_run.conclusion == 'success') ||
+      (github.event_name == 'pull_request' &&
+       github.event.pull_request.head.repo.full_name == github.repository) ||
+      github.event_name == 'workflow_dispatch'
     steps:
       - name: Evaluate checks and squash-merge PR
         env:
           GH_TOKEN: ${{ github.token }}
-          REPO: ${{ github.repository }}
-          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
         run: |
           python3 - <<'PY'
-          import json, os, subprocess, sys
+          import json
+          import os
+          import subprocess
+          import sys
+          import time
 
-          repo = os.environ["REPO"]
-          head_sha = os.environ["HEAD_SHA"]
+          repo = os.environ["GITHUB_REPOSITORY"]
+          event_name = os.environ.get("GITHUB_EVENT_NAME", "")
+          with open(os.environ["GITHUB_EVENT_PATH"], encoding="utf-8") as fh:
+              event = json.load(fh)
 
           REQUIRED = {
               "Backend (Python 3.12 + pytest)",
@@ -49,68 +80,238 @@ jobs:
               "CD verify (compose & runtime smoke test)",
           }
           OPT_OUT_LABELS = {"no-automerge", "hold", "wip", "needs-visual-qa"}
+          SELF_CHECK_NAMES = {"Auto-merge when all checks pass"}
+          PR_FIELDS = (
+              "number,title,state,headRefOid,isDraft,isCrossRepository,labels,"
+              "mergeStateStatus,mergeable,baseRefName,url"
+          )
+
+          def run_gh(*args, check=True):
+              return subprocess.run(["gh", *args], text=True, capture_output=True, check=check)
 
           def gh_json(*args):
-              out = subprocess.check_output(["gh", *args], text=True)
-              return json.loads(out)
+              return json.loads(run_gh(*args).stdout)
 
-          prs = gh_json(
-              "pr", "list", "--repo", repo, "--state", "open", "--base", "main",
-              "--json", "number,headRefOid,isDraft,isCrossRepository,labels,mergeStateStatus,title",
-          )
-          matching = [p for p in prs if p["headRefOid"] == head_sha]
-          if not matching:
-              print(f"No open PR targeting main matches head SHA {head_sha}; skipping.")
+          def parse_bool(value):
+              if isinstance(value, bool):
+                  return value
+              return str(value).strip().lower() in {"1", "true", "yes"}
+
+          def get_open_prs():
+              return gh_json(
+                  "pr", "list", "--repo", repo, "--state", "open", "--base", "main",
+                  "--limit", "100",
+                  "--json", "number,headRefOid,isDraft,isCrossRepository,labels,mergeStateStatus,mergeable,title",
+              )
+
+          def view_pr(number):
+              return gh_json("pr", "view", str(number), "--repo", repo, "--json", PR_FIELDS)
+
+          def get_check_runs(sha):
+              runs = []
+              page = 1
+              while True:
+                  data = gh_json(
+                      "api",
+                      f"repos/{repo}/commits/{sha}/check-runs?per_page=100&filter=all&page={page}",
+                  )
+                  batch = data.get("check_runs", [])
+                  runs.extend(batch)
+                  total = int(data.get("total_count", len(runs)))
+                  if len(runs) >= total or not batch:
+                      break
+                  page += 1
+              return runs
+
+          dry_run = False
+          only_pr = None
+          trigger_sha = None
+          trigger_desc = ""
+
+          if event_name == "workflow_run":
+              wr = event.get("workflow_run", {})
+              trigger_sha = wr.get("head_sha")
+              trigger_desc = f"workflow_run name={wr.get('name')!r} event={wr.get('event')!r} head={trigger_sha}"
+          elif event_name == "pull_request":
+              pr_event = event.get("pull_request", {})
+              trigger_sha = (pr_event.get("head") or {}).get("sha")
+              only_pr = pr_event.get("number")
+              trigger_desc = f"pull_request #{only_pr} action={event.get('action')!r} head={trigger_sha}"
+          elif event_name == "workflow_dispatch":
+              inputs = event.get("inputs") or {}
+              raw_pr = inputs.get("pr_number")
+              only_pr = int(str(raw_pr).strip()) if str(raw_pr or "").strip() else None
+              dry_run = parse_bool(inputs.get("dry_run", False))
+              trigger_desc = f"workflow_dispatch pr_number={only_pr} dry_run={dry_run}"
+          else:
+              print(f"Unsupported event {event_name!r}; skipping.")
               sys.exit(0)
 
-          check_data = gh_json("api", f"repos/{repo}/commits/{head_sha}/check-runs")
-          runs_by_name = {}
-          for run in check_data.get("check_runs", []):
-              name = run["name"]
-              if name == "Auto-merge when all checks pass":
+          print(f"Trigger: {trigger_desc}")
+
+          prs = get_open_prs()
+          print(f"Open PRs targeting main: {[p['number'] for p in prs]}")
+
+          if event_name == "workflow_run":
+              if not trigger_sha:
+                  print("No head SHA on workflow_run event; skipping.")
+                  sys.exit(0)
+              if not any(p.get("headRefOid") == trigger_sha for p in prs):
+                  print(f"Stale workflow_run head SHA {trigger_sha}: no open PR now has this head; ignoring.")
+                  sys.exit(0)
+
+          if event_name == "pull_request" and only_pr is not None:
+              event_pr = next((p for p in prs if p["number"] == only_pr), None)
+              if event_pr is None:
+                  print(f"Event PR #{only_pr} is not an open PR targeting main; ignoring this event.")
+                  sys.exit(0)
+              if trigger_sha and event_pr.get("headRefOid") != trigger_sha:
+                  print(
+                      f"Stale pull_request trigger for PR #{only_pr}: event head {trigger_sha} != live head "
+                      f"{event_pr.get('headRefOid')}; evaluating only live heads below."
+                  )
+
+          if only_pr is not None:
+              prs = [p for p in prs if p["number"] == only_pr]
+              if not prs:
+                  print(f"PR #{only_pr} is not an open PR targeting main; skipping.")
+                  sys.exit(0)
+
+          merged = []
+          failed = False
+
+          for summary in prs:
+              num = summary["number"]
+              # Always evaluate the LIVE head SHA; never trust a check run from a previous SHA.
+              pr = view_pr(num)
+              print(f"\n=== PR #{num}: {pr.get('title', '')} ===")
+              if pr.get("state") != "OPEN":
+                  print(f"PR #{num} state={pr.get('state')}; skipping.")
                   continue
-              prev = runs_by_name.get(name)
-              if prev is None or run["id"] > prev["id"]:
-                  runs_by_name[name] = run
-
-          missing = sorted(REQUIRED - set(runs_by_name.keys()))
-          if missing:
-              print(f"Waiting for required checks: {missing}")
-              sys.exit(0)
-
-          not_green = [
-              f"{name}={r['status']}/{r['conclusion']}"
-              for name, r in sorted(runs_by_name.items())
-              if r["status"] != "completed" or r["conclusion"] != "success"
-          ]
-          if not_green:
-              print(f"Not all checks succeeded yet: {not_green}")
-              sys.exit(0)
-
-          for pr in matching:
-              num = pr["number"]
-              labels = {l["name"].lower() for l in pr.get("labels", [])}
+              if pr.get("baseRefName") != "main":
+                  print(f"PR #{num} base={pr.get('baseRefName')} != main; skipping.")
+                  continue
               if pr.get("isDraft"):
                   print(f"PR #{num} is draft; skipping.")
                   continue
               if pr.get("isCrossRepository"):
                   print(f"PR #{num} is from a fork; skipping for security.")
                   continue
-              if labels & OPT_OUT_LABELS:
-                  print(f"PR #{num} has opt-out label {sorted(labels & OPT_OUT_LABELS)}; skipping.")
+              labels = sorted({l.get("name", "").lower() for l in pr.get("labels", [])})
+              if set(labels) & OPT_OUT_LABELS:
+                  print(f"PR #{num} has opt-out label {sorted(set(labels) & OPT_OUT_LABELS)}; skipping.")
                   continue
-              if pr.get("mergeStateStatus") in ("DIRTY", "CONFLICTING", "BLOCKED"):
-                  print(f"PR #{num} mergeStateStatus={pr.get('mergeStateStatus')}; skipping.")
+
+              # mergeable/mergeStateStatus can be transiently UNKNOWN right after another merge.
+              for attempt in range(3):
+                  if pr.get("mergeable") != "UNKNOWN" and pr.get("mergeStateStatus") != "UNKNOWN":
+                      break
+                  time.sleep(2)
+                  pr = view_pr(num)
+              mss = pr.get("mergeStateStatus")
+              mergeable = pr.get("mergeable")
+              if pr.get("isDraft") or pr.get("isCrossRepository"):
+                  print(f"PR #{num} became draft/fork while refreshing; skipping.")
                   continue
-              print(f"All checks green for PR #{num} ({pr['title']}); squash-merging...")
-              subprocess.check_call(
-                  ["gh", "pr", "merge", str(num), "--repo", repo, "--squash", "--delete-branch"]
+              live_labels = {l.get("name", "").lower() for l in pr.get("labels", [])}
+              if live_labels & OPT_OUT_LABELS:
+                  print(f"PR #{num} has opt-out label {sorted(live_labels & OPT_OUT_LABELS)}; skipping.")
+                  continue
+              if mergeable != "MERGEABLE":
+                  print(f"PR #{num} mergeable={mergeable} (mergeStateStatus={mss}); skipping.")
+                  continue
+              if mss in ("DIRTY", "CONFLICTING", "BLOCKED", "DRAFT", "UNKNOWN"):
+                  print(f"PR #{num} mergeStateStatus={mss}; skipping.")
+                  continue
+
+              sha = pr["headRefOid"]
+              print(f"Evaluating checks for PR #{num} head {sha} (mergeStateStatus={mss}, mergeable={mergeable})")
+              runs = get_check_runs(sha)
+              runs_by_name = {}
+              for r in runs:
+                  r_sha = r.get("head_sha")
+                  name = r.get("name", "")
+                  if r_sha != sha:
+                      print(f"Ignoring check run {name!r} id={r.get('id')} for other head {r_sha}")
+                      continue
+                  if name in SELF_CHECK_NAMES:
+                      continue
+                  prev = runs_by_name.get(name)
+                  if prev is None or int(r.get("id", 0)) > int(prev.get("id", 0)):
+                      runs_by_name[name] = r
+
+              missing = sorted(REQUIRED - set(runs_by_name))
+              if missing:
+                  print(f"Waiting for required checks on head {sha}: {missing}")
+                  continue
+
+              not_green = [
+                  f"{name}={r.get('status')}/{r.get('conclusion')}"
+                  for name, r in sorted(runs_by_name.items())
+                  if r.get("status") != "completed" or r.get("conclusion") != "success"
+              ]
+              if not_green:
+                  print(f"Not all checks succeeded yet on head {sha}: {not_green}")
+                  continue
+
+              print(
+                  f"All {len(runs_by_name)} check runs are completed/success on PR #{num} head {sha}; "
+                  f"required {len(REQUIRED)}/{len(REQUIRED)} present."
               )
-              print(f"Merged PR #{num}. Triggering post-merge verification on main...")
+              print("Checks: " + ", ".join(f"{n}={r.get('conclusion')}" for n, r in sorted(runs_by_name.items())))
+
+              if dry_run:
+                  print(f"[dry-run] Would squash-merge PR #{num} at head {sha}.")
+                  continue
+
+              # Final race guard: state/head/labels must still be identical right before the merge call.
+              fresh = gh_json(
+                  "pr", "view", str(num), "--repo", repo,
+                  "--json", "state,headRefOid,isDraft,isCrossRepository,labels,mergeStateStatus,mergeable",
+              )
+              fresh_labels = {l.get("name", "").lower() for l in fresh.get("labels", [])}
+              if (
+                  fresh.get("state") != "OPEN"
+                  or fresh.get("headRefOid") != sha
+                  or fresh.get("isDraft")
+                  or fresh.get("isCrossRepository")
+                  or fresh_labels & OPT_OUT_LABELS
+              ):
+                  print(
+                      f"PR #{num} changed while evaluating (state={fresh.get('state')}, "
+                      f"head={fresh.get('headRefOid')}, labels={sorted(fresh_labels)}); not merging this run."
+                  )
+                  continue
+
+              print(f"Squash-merging PR #{num} with --match-head-commit {sha}...")
+              merge = run_gh(
+                  "pr", "merge", str(num), "--repo", repo, "--squash", "--delete-branch",
+                  "--match-head-commit", sha, check=False,
+              )
+              if merge.stdout.strip():
+                  print(merge.stdout.strip())
+              if merge.stderr.strip():
+                  print(merge.stderr.strip())
+              if merge.returncode != 0:
+                  print(f"ERROR: gh pr merge failed for PR #{num} (exit {merge.returncode}).")
+                  failed = True
+                  continue
+              merged.append(num)
+              print(f"Merged PR #{num}.")
+
+          if merged:
+              print(f"\nMerged this run: {merged}. Dispatching post-merge verification on main...")
               # GitHub intentionally skips on:push workflows for commits merged with
               # GITHUB_TOKEN; explicitly dispatching guarantees every merge to main
               # receives a fresh CI + Docker/CD verify pass.
               for wf in ("ci.yml", "docker.yml"):
-                  subprocess.check_call(["gh", "workflow", "run", wf, "--repo", repo, "--ref", "main"])
-              print(f"Dispatched post-merge CI & Docker verify workflows for main.")
+                  res = run_gh("workflow", "run", wf, "--repo", repo, "--ref", "main", check=False)
+                  print(f"dispatch {wf}: exit={res.returncode} {res.stdout.strip()} {res.stderr.strip()}")
+                  if res.returncode != 0:
+                      failed = True
+          else:
+              print("\nNo PR merged in this run.")
+
+          if failed:
+              sys.exit(1)
           PY
