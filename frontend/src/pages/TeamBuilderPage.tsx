@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { api } from "../api/client";
 import type { BuiltPokemon, PokedexCatalog, TeamEntryInput } from "../types";
@@ -9,34 +9,40 @@ import {
   averageTeamLevel,
   generateOpponentByTier,
   ratePokemon,
+  rateSquadWithDistribution,
   type OpponentTeamTier,
 } from "../utils/teamRating";
+import { computeTeamCoverage, type Grade } from "../utils/typeCoverage";
 import type { PlayMode } from "../components/team/ModeEntryPanel";
-import { ModeStepPage } from "../components/team/wizard/ModeStepPage";
-import { AiDifficultyStepPage } from "../components/team/wizard/AiDifficultyStepPage";
 import { SquadBuilderStepPage } from "../components/team/wizard/SquadBuilderStepPage";
 import { OpponentDifficultyStepPage } from "../components/team/wizard/OpponentDifficultyStepPage";
 import { PokemonBuilder } from "../components/team/PokemonBuilder";
+import { SquadVaultModal } from "../components/team/SquadVaultModal";
+import { BuilderHeaderBar } from "../components/team/builder/BuilderHeaderBar";
+import { SquadCard } from "../components/team/builder/SquadCard";
+import { TeamAnalysisCard } from "../components/team/builder/TeamAnalysisCard";
+import { TeamPoolGrid } from "../components/team/builder/TeamPoolGrid";
+import { AiSquadDialog } from "../components/team/builder/AiSquadDialog";
 import { MAX_TEAM_SIZE, useTeamBuilder, type TeamSide } from "../store/teamBuilder";
-import {
-  AlertIcon,
-  ArrowRightIcon,
-  BookIcon,
-  CheckIcon,
-  RefreshIcon,
-  SwordsIcon,
-} from "../components/Icons";
+import { useAccount } from "../store/account";
+import { AlertIcon, RefreshIcon, SwordsIcon } from "../components/Icons";
 import "../styles/wizard.css";
+import "../styles/team-builder-v2.css";
 
-type WizardStep = "mode" | "ai" | "team" | "opponent";
+const GRADE_LETTER: Record<Grade, string> = {
+  excellent: "A",
+  solid: "B",
+  fair: "C",
+  weak: "D",
+  building: "\u00b7",
+};
 
-const STEPS: { id: WizardStep; titleKey: string; subKey: string }[] = [
-  { id: "mode", titleKey: "wizard.stepMode", subKey: "wizard.stepModeSub" },
-  { id: "ai", titleKey: "wizard.stepAi", subKey: "wizard.stepAiSub" },
-  { id: "team", titleKey: "wizard.stepTeam", subKey: "wizard.stepTeamSub" },
-  { id: "opponent", titleKey: "wizard.stepOpp", subKey: "wizard.stepOppSub" },
-];
-
+/**
+ * Single-screen team editor: a compact command bar replaces the 4-step wizard,
+ * the left rail owns the squad + analysis, and the species pool is always
+ * visible beside it. All battle/AI/opponent behavior is delegated to the same
+ * store handlers the wizard used.
+ */
 export function TeamBuilderPage({
   catalog,
   backendOnline = true,
@@ -80,55 +86,83 @@ export function TeamBuilderPage({
     openEditor,
     closeBuilder,
   } = useTeamBuilder();
+  const { account, updateTeam } = useAccount();
 
-  const [step, setStep] = useState<WizardStep>(() => (builder.open ? "team" : "mode"));
   const [playMode, setPlayMode] = useState<PlayMode>("pve-local");
   const [opponentTier, setOpponentTier] = useState<OpponentTeamTier>("balanced-match");
   const [showCustomOpp, setShowCustomOpp] = useState(false);
+  const [aiDialogOpen, setAiDialogOpen] = useState(false);
+  const [vaultOpen, setVaultOpen] = useState(false);
+  const [vaultTab, setVaultTab] = useState<"save" | "teams">("save");
+  const [analysisOpen, setAnalysisOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [starterBusy, setStarterBusy] = useState(false);
   const [oppBusy, setOppBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
-  // When navigating directly from Pokédex "Select & Build", jump to the target squad step.
+  const linkedSaved = linkedTeamId
+    ? (account?.savedTeams.find((saved) => saved.id === linkedTeamId) ?? null)
+    : null;
+
+  // Opening the builder from the opponent dialog (or the custom builder node)
+  // always brings the dialog back into view.
   useEffect(() => {
-    if (builder.open) {
-      setStep(builder.side === "opponent" ? "opponent" : "team");
-      if (builder.side === "opponent") setShowCustomOpp(true);
+    if (builder.open && builder.side === "opponent") {
+      setAiDialogOpen(true);
+      setShowCustomOpp(true);
     }
   }, [builder.open, builder.side]);
 
+  useEffect(() => {
+    if (!notice) return;
+    const id = window.setTimeout(() => setNotice(null), 4500);
+    return () => window.clearTimeout(id);
+  }, [notice]);
+
+  const coverage = useMemo(
+    () => (catalog ? computeTeamCoverage(team, catalog.type_chart, catalog.pokemon) : null),
+    [catalog, team],
+  );
+  const distribution = useMemo(
+    () => (catalog ? rateSquadWithDistribution(team, catalog.type_chart) : null),
+    [catalog, team],
+  );
+
   if (!catalog) {
     return (
-      <div className="app">
-        <div className="page-heading">
-          <div>
-            <div className="nav-kicker">{t("team.kicker")}</div>
-            <h1>{t("team.title")}</h1>
-            <p>{t("team.subtitle")}</p>
-          </div>
-        </div>
-
-        <div className="status-banner-card">
-          <div className="status-banner-copy">
-            <div className="status-banner-icon">
-              <AlertIcon size={18} />
-            </div>
-            <div>
-              <strong>{catalogError ? t("landing.offlineNoticeTitle") : t("team.loading")}</strong>
-              <p>{catalogError ?? t("landing.initializing")}</p>
+      <div className="app team-builder-page tb-page flex flex-col gap-4">
+        <div className="tb-card mx-auto mt-6 flex w-full max-w-3xl flex-col gap-4 rounded-3xl border border-border bg-surface-raised p-6 shadow-lg sm:p-8">
+          <div className="flex items-start gap-3">
+            <span className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-primary-soft text-primary-text">
+              <AlertIcon size={20} />
+            </span>
+            <div className="min-w-0">
+              <h2 className="font-heading text-xl font-bold tracking-tight text-fg sm:text-2xl">
+                {catalogError ? t("landing.offlineNoticeTitle") : t("team.loading")}
+              </h2>
+              <p className="mt-1.5 text-sm leading-relaxed text-fg-secondary">
+                {catalogError ?? t("landing.initializing")}
+              </p>
             </div>
           </div>
-          <div className="status-banner-actions">
+          <div className="flex flex-wrap items-center gap-2">
             {onRetryCatalog && (
-              <button type="button" className="nav-btn nav-btn-secondary" onClick={onRetryCatalog}>
+              <button
+                type="button"
+                onClick={onRetryCatalog}
+                className="inline-flex h-10 items-center justify-center gap-1.5 rounded-xl border border-border bg-surface px-4 text-xs font-semibold text-fg transition-colors hover:bg-surface-hover"
+              >
                 <RefreshIcon size={15} />
                 <span>{t("landing.retry")}</span>
               </button>
             )}
             {onLocalBattle && (
-              <button type="button" className="nav-btn nav-btn-primary" onClick={onLocalBattle}>
+              <button
+                type="button"
+                onClick={onLocalBattle}
+                className="inline-flex h-10 items-center justify-center gap-1.5 rounded-xl border-0 bg-primary px-4 text-xs font-bold text-on-primary transition-[filter] hover:brightness-110"
+              >
                 <SwordsIcon size={15} />
                 <span>{t("landing.localBattleCta")}</span>
               </button>
@@ -140,7 +174,7 @@ export function TeamBuilderPage({
   }
 
   // Random additions and generated opponents follow the squad's current
-  // average level (default 50 for an empty squad); every built Pokémon can
+    // average level (default 50 for an empty squad); every built Pokemon can
   // still be edited to its own level in the builder.
   const generatedLevel = averageTeamLevel(team);
 
@@ -159,7 +193,9 @@ export function TeamBuilderPage({
     const added = addToTeam(randomized, side);
     if (added) {
       const ind = ratePokemon(randomized, catalog.type_chart);
-      setNotice(`${titleCase(species)} (${ind.tier} · ${ind.score}) added with randomized IVs, ability, nature & moves.`);
+      setNotice(
+      `${titleCase(species)} (${ind.tier} \u00b7 ${ind.score}) added with randomized IVs, ability, nature & moves.`,
+      );
     }
   };
 
@@ -201,7 +237,7 @@ export function TeamBuilderPage({
           t("team.starterBuiltScored", {
             added: result.added.length,
             score: result.score,
-          })
+          }),
         );
       }
     } catch (e) {
@@ -227,12 +263,12 @@ export function TeamBuilderPage({
                 ? "mode.oppAce"
                 : tier === "elite"
                   ? "mode.oppElite"
-                  : "mode.oppBalanced"
+                  : "mode.oppBalanced",
           ),
           score: res.rating.overallScore,
           avg: res.rating.meanIndividual,
           std: res.rating.stdDev,
-        })
+        }),
       );
     } finally {
       setOppBusy(false);
@@ -272,7 +308,6 @@ export function TeamBuilderPage({
     if (playMode === "pve-online") {
       if (!team.length) {
         setNotice(t("team.needOne"));
-        setStep("team");
         return;
       }
       void startOnlineBattle();
@@ -285,7 +320,38 @@ export function TeamBuilderPage({
     onLocalBattle?.();
   };
 
-  const stepIdx = STEPS.findIndex((s) => s.id === step);
+  const commitName = async (nextName: string) => {
+    const trimmed = nextName.trim().slice(0, 48);
+    if (!trimmed || trimmed === teamName) return;
+    setTeamName(trimmed, "player");
+    if (linkedSaved && trimmed !== linkedSaved.name) {
+      try {
+        await updateTeam(linkedSaved.id, { name: trimmed, entries: team, side: "player" });
+        setNotice(t("wizard.savedTeamMsg", { name: trimmed }));
+      } catch (e) {
+        setError(e instanceof Error ? e.message : String(e));
+      }
+    } else {
+      setNotice(t("builderUi.squad.named", { name: trimmed }));
+    }
+  };
+
+  const openCustomizeDialog = () => {
+    setAiDialogOpen(true);
+    setShowCustomOpp(true);
+    setOpponentTier("custom");
+  };
+
+  const handleSelectOpponentTier = (tier: OpponentTeamTier) => {
+    setOpponentTier(tier);
+    setShowCustomOpp(tier === "custom");
+    if (tier !== "custom") generateTieredOpponent(tier);
+  };
+
+  const handleToggleCustomBuilder = (next: boolean) => {
+    setShowCustomOpp(next);
+    if (next) setOpponentTier("custom");
+  };
 
   const renderSquadEditor = (side: TeamSide) => {
     const list = side === "opponent" ? opponentTeam : team;
@@ -320,86 +386,120 @@ export function TeamBuilderPage({
   };
 
   return (
-    <div className="app team-builder-page">
-      <div className="page-heading">
-        <div>
-          <div className="nav-kicker">{t("team.kicker")}</div>
-          <h1>{t("team.title")}</h1>
-          <p>{t("team.subtitle")}</p>
-        </div>
-        <div className="heading-actions">
-          <button type="button" className="nav-btn nav-btn-secondary" onClick={onOpenPokedex}>
-            <BookIcon size={15} />
-            <span>{t("team.openPokedex")}</span>
-          </button>
-          <button
-            type="button"
-            className="nav-btn nav-btn-secondary"
-            disabled={playMode === "pve-online" && (!team.length || busy || !backendOnline)}
-            onClick={launchSelectedMode}
-          >
-            <SwordsIcon size={16} />
-            <span>
-              {busy
-                ? t("team.generating")
-                : playMode === "pve-online"
-                  ? t("mode.startOnline")
-                  : t("mode.startLocal")}
-            </span>
-            <ArrowRightIcon size={15} />
-          </button>
-        </div>
-      </div>
-
-      {/* 4-Step Progress Stepper */}
-      <nav className="wizard-stepper" aria-label="Setup steps">
-        {STEPS.map((s, idx) => {
-          const active = s.id === step;
-          const done = idx < stepIdx;
-          return (
-            <button
-              key={s.id}
-              type="button"
-              className={`wizard-step-btn${active ? " active" : ""}${done ? " done" : ""}`}
-              aria-current={active ? "step" : undefined}
-              onClick={() => setStep(s.id)}
-            >
-              <span className="wizard-step-num">{done ? <CheckIcon size={13} /> : idx + 1}</span>
-              <span className="wizard-step-copy">
-                <strong>{t(s.titleKey)}</strong>
-                <small>{t(s.subKey)}</small>
-              </span>
-            </button>
-          );
-        })}
-      </nav>
+    <div className="app team-builder-page tb-page flex flex-col gap-4 pb-24 lg:pb-0">
+      <BuilderHeaderBar
+        playMode={playMode}
+        backendOnline={backendOnline}
+        aiDifficulty={aiDifficulty}
+        opponentTier={opponentTier}
+        opponentBusy={oppBusy}
+        busy={busy}
+        teamEmpty={team.length === 0}
+        starterBusy={starterBusy}
+        onPlayModeChange={setPlayMode}
+        onOpenPvp={onOpenPvp}
+        onAiChange={setAiDifficulty}
+        onOpponentTierChange={(tier) => void generateTieredOpponent(tier)}
+        onOpenCustomOpponent={openCustomizeDialog}
+        onStartBattle={launchSelectedMode}
+        onOpenPokedex={onOpenPokedex}
+        onSaveSquad={() => {
+          setVaultTab("save");
+          setVaultOpen(true);
+        }}
+        onOpenVault={() => {
+          setVaultTab("teams");
+          setVaultOpen(true);
+        }}
+        onQuickStarter={() => void generateStarterSquad("player")}
+        onClearSquad={() => clearTeam("player")}
+      />
 
       {notice && (
-        <div className="nav-chip" style={{ marginBottom: 14 }}>
+        <div
+          role="status"
+          className="rounded-2xl border border-primary/30 bg-primary-soft px-4 py-2.5 text-sm font-medium text-primary-text"
+        >
           {notice}
         </div>
       )}
-      {error && <div className="error-banner">{error}</div>}
-
-      {step === "mode" && (
-        <ModeStepPage
-          playMode={playMode}
-          backendOnline={backendOnline}
-          onChangeMode={setPlayMode}
-          onOpenPvp={onOpenPvp}
-        />
+      {error && (
+        <div
+          role="alert"
+          className="rounded-2xl border border-danger/40 bg-danger/10 px-4 py-2.5 text-sm font-medium text-danger"
+        >
+          {error}
+        </div>
       )}
 
-      {step === "ai" && (
-        <AiDifficultyStepPage
-          aiDifficulty={aiDifficulty}
-          onChangeAiDifficulty={setAiDifficulty}
-        />
-      )}
+      <div className="grid items-start gap-4 lg:grid-cols-[17.5rem_minmax(0,1fr)] xl:grid-cols-[19rem_minmax(0,1fr)]">
+        <aside
+          className="min-w-0 space-y-4 lg:sticky lg:top-4 lg:max-h-[calc(100vh-6rem)] lg:overflow-y-auto"
+          aria-label={t("team.title")}
+        >
+          <SquadCard
+            name={teamName}
+            linkedTeamName={linkedSaved?.name ?? null}
+            team={team}
+            grade={
+              team.length === 0 ? "\u2014" : distribution ? GRADE_LETTER[distribution.grade] : "\u00b7"
+            }
+            score={distribution?.overallScore ?? 0}
+            covered={coverage?.covered ?? 0}
+            total={coverage?.total ?? 0}
+            sharedWeakCount={coverage ? Object.keys(coverage.analysis.weaknesses).length : 0}
+            analysisOpen={analysisOpen}
+            onToggleAnalysis={() => setAnalysisOpen((value) => !value)}
+            onRename={commitName}
+            onEdit={(entryId, pokemon) => openEditor({ entryId, side: "player", pokemon })}
+            onDuplicate={(entryId) => handleCopy(entryId, "player")}
+            onRemove={(entryId) => removeTeamEntry(entryId, "player")}
+            onEmptySlot={() => openNewBuilder(null, "player")}
+            onAddSlot={() => openNewBuilder(null, "player")}
+            onReorder={(from, to) => reorderTeam(from, to, "player")}
+          />
+          <div className={`${analysisOpen ? "block" : "hidden"} lg:block`}>
+            <TeamAnalysisCard
+              team={team}
+              chart={catalog.type_chart}
+              pokemonIndex={catalog.pokemon}
+              catalog={catalog}
+              canQuickAdd={team.length < MAX_TEAM_SIZE}
+              onPickSpecies={(species) => quickAddRecommended(species, "player")}
+            />
+          </div>
+        </aside>
 
-      {step === "team" && renderSquadEditor("player")}
+        <div className="min-w-0">
+          <TeamPoolGrid
+            catalog={catalog}
+            teamLength={team.length}
+            onAddRecommended={(species) => quickAddRecommended(species, "player")}
+            onOpenBuilder={(species) => openNewBuilder(species, "player")}
+          />
+        </div>
+      </div>
 
-      {step === "opponent" && (
+      <SquadVaultModal
+        open={vaultOpen}
+        initialTab={vaultTab}
+        side="player"
+        catalog={catalog}
+        currentTeam={team}
+        currentTeamName={teamName || linkedSaved?.name || ""}
+        linkedTeamId={linkedTeamId}
+        onClose={() => setVaultOpen(false)}
+        onReplaceTeam={(entries, name, savedId) => {
+          replaceTeam(entries, "player");
+          if (savedId !== undefined) setLinkedTeam(savedId, name ?? null, "player");
+          else if (name !== undefined) setTeamName(name, "player");
+        }}
+        onTeamNameChange={(name) => setTeamName(name, "player")}
+        onLinkedTeamChange={(id, name) => setLinkedTeam(id, name, "player")}
+        onNotice={setNotice}
+      />
+
+      <AiSquadDialog open={aiDialogOpen} onClose={() => setAiDialogOpen(false)}>
         <OpponentDifficultyStepPage
           catalog={catalog}
           playerTeam={team}
@@ -407,59 +507,14 @@ export function TeamBuilderPage({
           opponentTier={opponentTier}
           generating={oppBusy}
           showCustomBuilder={showCustomOpp}
-          onToggleCustomBuilder={setShowCustomOpp}
-          onSelectTier={(tier) => {
-            setOpponentTier(tier);
-            if (tier === "custom") setShowCustomOpp(true);
-            else generateTieredOpponent(tier);
-          }}
+          onToggleCustomBuilder={handleToggleCustomBuilder}
+          onSelectTier={handleSelectOpponentTier}
           onRegenerate={() =>
             generateTieredOpponent(opponentTier === "custom" ? "balanced-match" : opponentTier)
           }
           customBuilderNode={renderSquadEditor("opponent")}
         />
-      )}
-
-      <footer className="wizard-footer">
-        <button
-          type="button"
-          className="nav-btn nav-btn-secondary"
-          disabled={stepIdx === 0}
-          onClick={() => setStep(STEPS[Math.max(0, stepIdx - 1)].id)}
-        >
-          <span>{t("wizard.back")}</span>
-        </button>
-
-        <div className="wizard-footer-right">
-          {stepIdx < STEPS.length - 1 ? (
-            <button
-              type="button"
-              className="nav-btn nav-btn-primary"
-              onClick={() => setStep(STEPS[Math.min(STEPS.length - 1, stepIdx + 1)].id)}
-            >
-              <span>{t("wizard.next")}: {t(STEPS[stepIdx + 1].titleKey)}</span>
-              <ArrowRightIcon size={15} />
-            </button>
-          ) : (
-            <button
-              type="button"
-              className="nav-btn nav-btn-primary"
-              disabled={playMode === "pve-online" && (!team.length || busy || !backendOnline)}
-              onClick={launchSelectedMode}
-            >
-              <SwordsIcon size={16} />
-              <span>
-                {busy
-                  ? t("team.generating")
-                  : playMode === "pve-online"
-                    ? t("mode.startOnline")
-                    : t("mode.startLocal")}
-              </span>
-              <ArrowRightIcon size={15} />
-            </button>
-          )}
-        </div>
-      </footer>
+      </AiSquadDialog>
 
       {builder.open && (
         <PokemonBuilder

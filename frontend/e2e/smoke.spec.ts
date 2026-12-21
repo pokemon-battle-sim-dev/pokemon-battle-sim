@@ -153,23 +153,18 @@ test.describe("deterministic happy path", () => {
       )
       .toBe(true);
 
-    // Team builder opens on step 1 (Battle Mode), not on a random battle.
+    // Team builder opens as a single-screen editor in Local PvE mode, not on a random battle.
     await mainNav
       .getByRole("button", { name: "Team Builder", exact: true })
       .click();
-    await expect(
-      page.getByRole("heading", { name: "Prepare Your Team", level: 1 }),
-    ).toBeVisible();
-    const stepper = page.getByRole("navigation", { name: "Setup steps" });
-    const modeStep = stepper.getByRole("button", { name: /Battle Mode/ });
-    await expect(modeStep).toBeVisible();
-    await expect(modeStep.locator(".wizard-step-num")).toHaveText("1");
-    await expect(modeStep).toHaveAttribute("aria-current", "step");
-    await expect(
-      page.getByRole("heading", { name: "Choose Your Battle Mode", level: 2 }),
-    ).toBeVisible();
-    await expect(
-      page.locator(".wizard-panel").getByRole("button", { name: "PvE · Local" }),
-    ).toHaveClass(/\bactive\b/);
+    const modeGroup = page.getByRole("group", { name: "Mode" });
+    await expect(modeGroup).toBeVisible();
+    await expect(modeGroup.getByRole("button", { name: "Local", exact: true })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    await expect(page.getByRole("button", { name: "Start Local PvE", exact: true })).toBeVisible();
+    await expect(page.getByRole("searchbox")).toBeVisible();
+    await expect(page.getByText("1025 / 1025 species")).toBeVisible();
   });
 });
