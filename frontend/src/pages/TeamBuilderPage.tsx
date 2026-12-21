@@ -28,6 +28,7 @@ import { useAccount } from "../store/account";
 import { AlertIcon, RefreshIcon, SwordsIcon } from "../components/Icons";
 import "../styles/wizard.css";
 import "../styles/team-builder-v2.css";
+import "../styles/team-builder-art.css";
 
 const GRADE_LETTER: Record<Grade, string> = {
   excellent: "A",
@@ -432,9 +433,9 @@ export function TeamBuilderPage({
         </div>
       )}
 
-      <div className="grid items-start gap-4 lg:grid-cols-[17.5rem_minmax(0,1fr)] xl:grid-cols-[19rem_minmax(0,1fr)]">
+      <div className="tb-layout">
         <aside
-          className="min-w-0 space-y-4 lg:sticky lg:top-4 lg:max-h-[calc(100vh-6rem)] lg:overflow-y-auto"
+          className="tb-side"
           aria-label={t("team.title")}
         >
           <SquadCard
@@ -458,7 +459,7 @@ export function TeamBuilderPage({
             onAddSlot={() => openNewBuilder(null, "player")}
             onReorder={(from, to) => reorderTeam(from, to, "player")}
           />
-          <div className={`${analysisOpen ? "block" : "hidden"} lg:block`}>
+          <div className={`tb-analysis-wrap ${analysisOpen ? "block" : "hidden"} lg:block`}>
             <TeamAnalysisCard
               team={team}
               chart={catalog.type_chart}
@@ -470,7 +471,7 @@ export function TeamBuilderPage({
           </div>
         </aside>
 
-        <div className="min-w-0">
+        <div className="tb-main-col">
           <TeamPoolGrid
             catalog={catalog}
             teamLength={team.length}
