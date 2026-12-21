@@ -177,7 +177,7 @@ export function SquadBuilderStepPage({
             </button>
             <button
               type="button"
-              className="nav-btn nav-btn-primary"
+              className="nav-btn nav-btn-secondary"
               style={{ padding: "7px 12px", fontSize: "0.78rem" }}
               onClick={() => {
                 setVaultTab("save");
@@ -233,7 +233,7 @@ export function SquadBuilderStepPage({
                       />
                       <button
                         type="button"
-                        className="nav-btn nav-btn-primary"
+                        className="nav-btn nav-btn-secondary"
                         style={{ padding: "4px 9px", fontSize: "0.72rem" }}
                         onMouseDown={(e) => e.preventDefault()}
                         onClick={() => void commitName()}
@@ -336,7 +336,7 @@ export function SquadBuilderStepPage({
                       </button>
                       <button
                         type="button"
-                        className="nav-btn nav-btn-primary"
+                        className="nav-btn nav-btn-secondary"
                         style={{ padding: "8px 14px", fontSize: "0.82rem" }}
                         disabled={starterBusy}
                         onClick={onQuickStarter}

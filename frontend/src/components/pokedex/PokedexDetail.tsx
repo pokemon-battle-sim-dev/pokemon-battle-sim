@@ -99,11 +99,14 @@ export function PokedexDetail({
   catalog,
   onBack,
   onBuild,
+  embedded = false,
 }: {
   name: string;
   catalog: PokedexCatalog;
   onBack: () => void;
   onBuild: (species: string) => void;
+  /** When true the detail renders inside the Pokédex side pane (wide screens). */
+  embedded?: boolean;
 }) {
   const { t } = useTranslation();
   const profile: PokemonProfile = catalog.pokemon[name];
@@ -136,15 +139,17 @@ export function PokedexDetail({
   const accent = typeColor(profile.types[0] ?? "normal");
 
   return (
-    <div className="app">
-      <button type="button" className="nav-btn nav-btn-quiet" onClick={onBack}>
-        <ArrowLeftIcon size={15} />
-        <span>{t("pokedex.backToDex")}</span>
-      </button>
+    <div className={embedded ? "pokedex-detail-body" : "app"}>
+      {!embedded && (
+        <button type="button" className="nav-btn nav-btn-quiet" onClick={onBack}>
+          <ArrowLeftIcon size={15} />
+          <span>{t("pokedex.backToDex")}</span>
+        </button>
+      )}
 
       <div
-        className="card detail-hero-card"
-        style={{ marginTop: 14, "--type-accent": accent } as CSSProperties}
+        className={`card detail-hero-card${embedded ? " detail-hero-card--embedded" : ""}`}
+        style={{ marginTop: embedded ? 0 : 14, "--type-accent": accent } as CSSProperties}
       >
         <div className="detail-head">
           <img

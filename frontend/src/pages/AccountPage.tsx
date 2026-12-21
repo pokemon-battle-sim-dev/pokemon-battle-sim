@@ -97,29 +97,67 @@ export function AccountPage({
   };
 
   if (!account) {
+    const welcomePoints = isZh
+      ? [
+          { title: "训练家名片", body: "自定义头像、横幅、简介与头衔，记录你的每一步成长。" },
+          { title: "队伍与图鉴收藏", body: "把构筑好的队伍和单只宝可梦存进仓库，随时载入继续调整。" },
+          { title: "对战履历", body: "自动整理本地与在线对战的胜负记录，回看积分和进度。" },
+        ]
+      : [
+          { title: "Trainer card", body: "Customize your avatar, banner, bio and title as your journey grows." },
+          { title: "Squads & collection", body: "Keep built squads and individual Pokémon in one visual vault, ready to reload." },
+          { title: "Battle history", body: "Review local and online results, rating points and progress in one place." },
+        ];
     return (
-      <div className="app acct-hub-page">
-        <div className="status-banner-card">
-          <div className="status-banner-copy">
-            <div>
-              <strong>{isZh ? "尚未登录训练家账号" : "You are signed out"}</strong>
-              <p>
-                {isZh
-                  ? "登录或创建本地离线账号后即可自定义个人主页、头衔、积分，并可视化管理保存的队伍与对战记录。"
-                  : "Sign in or create a local offline account to customize your profile, titles, rating points, saved teams, and battle history."}
-              </p>
+      <div className="app acct-hub-page acct-signedout-page">
+        <div className="page-heading">
+          <div>
+            <div className="nav-kicker">{isZh ? "训练家资料" : "Trainer profile"}</div>
+            <h1>{isZh ? "你的训练家名片" : "Your trainer card"}</h1>
+            <p>
+              {isZh
+                ? "登录或创建本地离线账号，让每一场对战都留下记录。"
+                : "Sign in or create a local offline account so every battle leaves a record."}
+            </p>
+          </div>
+          <button type="button" className="nav-btn nav-btn-quiet" onClick={onBack}>
+            <ArrowLeftIcon size={15} />
+            <span>{isZh ? "返回" : "Back"}</span>
+          </button>
+        </div>
+
+        <section className="acct-welcome">
+          <div className="acct-welcome-copy">
+            <span className="acct-welcome-eyebrow">
+              {isZh ? "尚未登录训练家账号" : "You are signed out"}
+            </span>
+            <h2>{isZh ? "踏上你的训练家之旅。" : "Start your trainer journey."}</h2>
+            <p>
+              {isZh
+                ? "登录或创建本地离线账号后即可自定义个人主页、头衔、积分，并可视化管理保存的队伍与对战记录。"
+                : "Sign in or create a local offline account to customize your profile, titles, rating points, saved teams, and battle history."}
+            </p>
+            <div className="acct-welcome-actions">
+              <button type="button" className="nav-btn nav-btn-primary" onClick={openModal}>
+                <span>{isZh ? "登录 / 注册" : "Sign in / Register"}</span>
+              </button>
+              <span className="acct-welcome-note">
+                {isZh ? "本地离线账号无需邮箱，进度只保存在这台设备。" : "Local offline accounts need no email and stay on this device."}
+              </span>
             </div>
           </div>
-          <div className="status-banner-actions">
-            <button type="button" className="nav-btn nav-btn-secondary" onClick={onBack}>
-              <ArrowLeftIcon size={15} />
-              <span>{isZh ? "返回" : "Back"}</span>
-            </button>
-            <button type="button" className="nav-btn nav-btn-primary" onClick={openModal}>
-              <span>{isZh ? "登录 / 注册" : "Sign In / Register"}</span>
-            </button>
+          <div className="acct-welcome-traits">
+            {welcomePoints.map((point, index) => (
+              <article key={point.title} className="acct-welcome-trait">
+                <span className="acct-welcome-trait-num">0{index + 1}</span>
+                <div>
+                  <strong>{point.title}</strong>
+                  <p>{point.body}</p>
+                </div>
+              </article>
+            ))}
           </div>
-        </div>
+        </section>
       </div>
     );
   }

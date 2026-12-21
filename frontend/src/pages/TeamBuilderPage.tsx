@@ -320,7 +320,7 @@ export function TeamBuilderPage({
   };
 
   return (
-    <div className="app">
+    <div className="app team-builder-page">
       <div className="page-heading">
         <div>
           <div className="nav-kicker">{t("team.kicker")}</div>
@@ -334,7 +334,7 @@ export function TeamBuilderPage({
           </button>
           <button
             type="button"
-            className="nav-btn nav-btn-primary"
+            className="nav-btn nav-btn-secondary"
             disabled={playMode === "pve-online" && (!team.length || busy || !backendOnline)}
             onClick={launchSelectedMode}
           >
