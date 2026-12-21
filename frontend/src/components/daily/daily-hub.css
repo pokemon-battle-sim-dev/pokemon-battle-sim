@@ -577,12 +577,12 @@
   --daily-team-accent: var(--color-info);
   position: relative;
   display: grid;
-  grid-template-columns: 1.65rem minmax(0, 1fr);
+  grid-template-columns: 1.45rem minmax(0, 1fr);
   align-items: center;
-  column-gap: var(--space-1_5);
+  column-gap: var(--space-1);
   row-gap: var(--space-1_5);
   min-width: 0;
-  padding: var(--space-1_5) var(--space-2);
+  padding: var(--space-1_5) var(--space-1);
   border: var(--daily-hairline) solid var(--color-border);
   border-radius: var(--radius-md);
   background: color-mix(in srgb, var(--color-surface-raised) 74%, transparent);
@@ -601,8 +601,8 @@
 }
 
 .daily-team__sprite {
-  width: 1.65rem;
-  height: 1.65rem;
+  width: 1.45rem;
+  height: 1.45rem;
   object-fit: contain;
 }
 
