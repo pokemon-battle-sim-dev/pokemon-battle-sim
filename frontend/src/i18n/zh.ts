@@ -43,6 +43,8 @@ const zh: Translation = {
     brandSub: "对战模拟器",
     groupPlay: "对战",
     groupLibrary: "资料库",
+    support: "支持项目",
+    settings: "账号设置",
     signedIn: "已登录",
     signIn: "登录以保存队伍",
     shortHome: "首页",

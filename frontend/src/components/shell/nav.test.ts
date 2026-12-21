@@ -6,6 +6,7 @@ import {
   RAIL_GROUPS,
   RAIL_ITEMS,
   RAIL_STORAGE_KEY,
+  SUPPORT_URL,
   parseRailPreference,
   readRailPreference,
   resolveRailCollapsed,
@@ -26,6 +27,10 @@ describe("shell navigation manifest", () => {
 
   it("uses the four primary destinations plus More on the phone dock", () => {
     expect(MOBILE_TAB_IDS).toEqual(["landing", "team", "pokedex", "battle"]);
+  });
+
+  it("points the rail's Support entry at this project", () => {
+    expect(SUPPORT_URL).toBe("https://github.com/pokemon-battle-sim-dev/pokemon-battle-sim");
   });
 });
 

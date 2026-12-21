@@ -113,6 +113,9 @@ export const MOBILE_TAB_IDS: RailNavId[] = ["landing", "team", "pokedex", "battl
 export const RAIL_STORAGE_KEY = "pokemon-battle:rail";
 export const RAIL_COLLAPSE_BREAKPOINT = 1280;
 
+/** The rail's Support pill opens the project home in a new tab. */
+export const SUPPORT_URL = "https://github.com/pokemon-battle-sim-dev/pokemon-battle-sim";
+
 export type RailPreference = "expanded" | "collapsed";
 
 /**

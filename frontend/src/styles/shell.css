@@ -281,18 +281,126 @@ html {
 
 .app-rail__footer {
   flex-shrink: 0;
-  padding: var(--space-2) var(--space-3) var(--space-3);
+  padding: var(--space-2) var(--space-2) var(--space-3);
+  border-top: var(--shell-hairline) solid var(--color-border);
   box-sizing: border-box;
+}
+
+.app-rail__support {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  width: 100%;
+  height: 2.25rem; /* 34.34px — reference control-h-md pill */
+  margin-bottom: var(--space-2);
+  padding: 0 var(--space-3_5);
+  border: var(--shell-hairline) solid var(--color-border-strong);
+  border-radius: var(--radius-full);
+  background: var(--color-surface-raised);
+  color: var(--color-fg);
+  box-sizing: border-box;
+  font-family: var(--font-heading);
+  font-size: var(--text-xs); /* 11.448px */
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: -0.01em;
+  text-align: center;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color var(--duration-fast) var(--ease-smooth),
+    border-color var(--duration-fast) var(--ease-smooth),
+    color var(--duration-fast) var(--ease-smooth);
+}
+
+.app-rail__support:hover {
+  background: var(--color-surface-hover);
+}
+
+.app-rail__support:active {
+  background: var(--color-surface-active);
+}
+
+.app-rail__support:focus-visible {
+  outline: none;
+  box-shadow: var(--ring-primary);
+}
+
+.app-rail__support svg {
+  flex-shrink: 0;
+  width: 1.125rem; /* 17.17px */
+  height: 1.125rem;
+  transition: rotate var(--duration-fast) var(--ease-smooth);
+}
+
+.app-rail__support:hover svg {
+  rotate: -12deg;
+}
+
+.app-rail__account-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2_5);
+  width: 100%;
+  min-width: 0;
 }
 
 .app-rail__account {
   --rail-tone: var(--color-primary);
-  align-self: flex-start;
+  flex: 1 1 auto;
   width: auto;
+  min-width: 0;
   max-width: 100%;
   min-height: 2.16rem; /* 32.96px */
   padding: var(--space-1);
   gap: var(--space-2_5);
+}
+
+.app-rail__settings {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: var(--shell-control); /* 28.23px */
+  height: var(--shell-control);
+  padding: 0;
+  border: var(--shell-hairline) solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  color: var(--color-muted);
+  cursor: pointer;
+  transition:
+    background-color var(--duration-fast) var(--ease-smooth),
+    border-color var(--duration-fast) var(--ease-smooth),
+    color var(--duration-fast) var(--ease-smooth);
+}
+
+.app-rail__settings svg {
+  width: 1.125rem; /* 18.1px reference */
+  height: 1.125rem;
+  transition: transform var(--duration-fast) var(--ease-smooth);
+}
+
+.app-rail__settings:hover {
+  background: var(--color-surface-hover);
+  color: var(--color-fg);
+}
+
+.app-rail__settings:hover svg {
+  transform: rotate(45deg);
+}
+
+.app-rail__settings.is-active {
+  border-color: var(--color-primary);
+  background: var(--color-primary-soft);
+  color: var(--color-primary-text);
+}
+
+.app-rail__settings:focus-visible {
+  outline: none;
+  box-shadow: var(--ring-primary);
 }
 
 .app-rail__avatar {
@@ -384,6 +492,7 @@ html {
 }
 
 .app-rail.is-collapsed .app-rail__account {
+  flex: 0 0 auto;
   width: 2.25rem; /* 34.34px */
   min-height: 2.25rem;
   height: 2.25rem;
@@ -398,6 +507,22 @@ html {
 
 .app-rail.is-collapsed .app-rail__footer {
   padding: var(--space-2) 0 var(--space-3);
+}
+
+.app-rail.is-collapsed .app-rail__support {
+  width: 2.25rem;
+  height: 2.25rem;
+  margin-inline: auto;
+  padding: 0;
+}
+
+.app-rail.is-collapsed .app-rail__support-label {
+  display: none;
+}
+
+.app-rail.is-collapsed .app-rail__account-row {
+  justify-content: center;
+  gap: 0;
 }
 
 .app-rail__tooltip {

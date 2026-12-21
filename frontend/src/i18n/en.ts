@@ -41,6 +41,8 @@ const en = {
     brandSub: "Battle Simulator",
     groupPlay: "Play",
     groupLibrary: "Library",
+    support: "Support the project",
+    settings: "Account settings",
     signedIn: "Signed in",
     signIn: "Sign in to save teams",
     shortHome: "Home",
