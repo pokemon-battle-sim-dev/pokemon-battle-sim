@@ -8,10 +8,8 @@ import { formatDailyShareText, type DailyShareCopy } from "../../utils/dailyShar
 import { titleCase } from "../../utils/format";
 import { useTeamBuilder } from "../../store/teamBuilder";
 import {
-  ArrowRightIcon,
   CheckIcon,
   CopyIcon,
-  RefreshIcon,
   ShieldIcon,
   SparklesIcon,
   TrophyIcon,
@@ -38,10 +36,10 @@ function isShareAbort(error: unknown): boolean {
 }
 
 /**
- * Post-battle settlement for the Daily Challenge. It replaces the shared
- * arena's generic result panel so we can show first-win CP, milestone CP,
- * shield overflow, newly unlocked badges/titles and the live streak — all
- * derived from the pure applyAttemptResult() return value.
+ * Daily Challenge rewards shown inside the shared BattleSummaryPanel.
+ * The surrounding summary owns the result header, recap, KPIs and full log;
+ * this block adds first-win CP, milestone CP, shield overflow, newly unlocked
+ * badges/titles, the live streak and the Share-result action.
  */
 export function DailySettlementCard({
   info,
@@ -50,8 +48,6 @@ export function DailySettlementCard({
   turns,
   won,
   timedOut = false,
-  onRetry,
-  onBack,
   onHome,
 }: {
   info: DailyInfo;
@@ -60,8 +56,6 @@ export function DailySettlementCard({
   turns: number;
   won: boolean;
   timedOut?: boolean;
-  onRetry: () => void;
-  onBack: () => void;
   onHome: () => void;
 }) {
   const { t, i18n } = useTranslation();
@@ -70,11 +64,6 @@ export function DailySettlementCard({
   const copy = getDailyCopy(i18n.language);
   const lang = i18n.language;
   const practice = won && reward === null;
-  const title = won
-    ? practice
-      ? copy.settlement.practiceTitle
-      : copy.settlement.winTitle
-    : copy.settlement.lossTitle;
   const body = won
     ? practice
       ? copy.settlement.practiceBody
@@ -165,60 +154,18 @@ export function DailySettlementCard({
 
   return (
     <section
-      className={`daily-settlement mx-auto w-full max-w-3xl overflow-hidden rounded-3xl border bg-surface-raised shadow-xl ${
-        won ? "border-success/40" : "border-border"
+      className={`daily-settlement rounded-2xl border bg-surface p-4 sm:p-5 ${
+        won ? "border-success/30" : "border-border"
       }`}
-      aria-labelledby="daily-settlement-title"
-      role="status"
+      aria-label={`${copy.eyebrow} · ${info.tier.id}`}
     >
-      <div
-        className={`relative border-b px-5 py-6 sm:px-7 sm:py-7 ${
-          won ? "border-success/25 bg-success/10" : "border-border bg-surface"
-        }`}
-      >
-        <div
-          aria-hidden="true"
-          className={`pointer-events-none absolute -right-16 -top-20 h-56 w-56 rounded-full blur-3xl ${
-            won ? "bg-success opacity-20" : "bg-danger opacity-10"
-          }`}
-        />
-        <div className="relative flex flex-wrap items-start justify-between gap-4">
-          <div className="min-w-0">
-            <span
-              className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 font-display text-2xs font-semibold uppercase tracking-[0.14em] ${
-                won
-                  ? "border-success/30 bg-success/10 text-success"
-                  : "border-border bg-surface-raised text-fg-secondary"
-              }`}
-            >
-              {won ? <TrophyIcon size={12} /> : <ShieldIcon size={12} />}
-              {copy.eyebrow} · {info.tier.id}
-            </span>
-            <h2
-              id="daily-settlement-title"
-              className="mb-2 mt-3 font-heading text-2xl font-semibold leading-tight tracking-tight text-fg sm:text-3xl"
-            >
-              {title}
-            </h2>
-            <p className="m-0 max-w-xl text-sm leading-relaxed text-fg-secondary">{body}</p>
-          </div>
+      <span className="inline-flex items-center gap-1.5 font-display text-2xs font-semibold uppercase tracking-[0.14em] text-accent">
+        {won ? <TrophyIcon size={12} /> : <ShieldIcon size={12} />}
+        {copy.eyebrow} · {info.tier.id}
+      </span>
+      <p className="m-0 mt-2 max-w-3xl text-sm leading-relaxed text-fg-secondary">{body}</p>
 
-          <div className="flex shrink-0 flex-col items-end gap-1">
-            <span
-              className={`rounded-xl border px-3 py-2 font-heading text-lg font-semibold ${
-                won ? "border-success/30 bg-success/10 text-success" : "border-border bg-surface text-fg-secondary"
-              }`}
-            >
-              {won ? copy.settlement.victoryLabel : copy.settlement.defeatLabel}
-            </span>
-            <span className="font-display text-2xs uppercase tracking-[0.12em] text-muted">
-              {copy.settlement.turns} {turns}
-            </span>
-          </div>
-        </div>
-      </div>
-
-      <div className="grid gap-4 p-5 sm:p-7">
+      <div className="mt-4 grid gap-4">
         {reward && (
           <div className="rounded-2xl border border-accent/30 bg-accent/5 p-4 sm:p-5">
             <div className="flex flex-wrap items-end justify-between gap-3">
@@ -263,7 +210,7 @@ export function DailySettlementCard({
         )}
 
         {firstWinDone && !practice && (
-          <p className="m-0 flex items-center gap-2 rounded-xl border border-border bg-surface px-3.5 py-2.5 text-xs text-fg-secondary">
+          <p className="m-0 flex items-center gap-2 rounded-xl border border-border bg-surface-raised px-3.5 py-2.5 text-xs text-fg-secondary">
             <CheckIcon size={14} />
             {copy.settlement.firstWinNote}
           </p>
@@ -271,9 +218,9 @@ export function DailySettlementCard({
 
         {(reward?.newBadges.length ?? 0) > 0 && (
           <div>
-            <h3 className="m-0 mb-2 font-display text-2xs font-semibold uppercase tracking-[0.14em] text-muted">
+            <h4 className="m-0 mb-2 font-display text-2xs font-semibold uppercase tracking-[0.14em] text-muted">
               {copy.settlement.newBadges}
-            </h3>
+            </h4>
             <div className="flex flex-wrap gap-2">
               {reward?.newBadges.map((badgeId) => (
                 <span
@@ -290,9 +237,9 @@ export function DailySettlementCard({
 
         {(reward?.newTitles.length ?? 0) > 0 && (
           <div>
-            <h3 className="m-0 mb-2 font-display text-2xs font-semibold uppercase tracking-[0.14em] text-muted">
+            <h4 className="m-0 mb-2 font-display text-2xs font-semibold uppercase tracking-[0.14em] text-muted">
               {copy.settlement.newTitles}
-            </h3>
+            </h4>
             <div className="flex flex-wrap gap-2">
               {reward?.newTitles.map((titleId) => (
                 <span
@@ -308,7 +255,7 @@ export function DailySettlementCard({
         )}
 
         <dl className="m-0 grid grid-cols-2 gap-2.5 sm:grid-cols-4">
-          <div className="rounded-2xl border border-border bg-surface px-3.5 py-3">
+          <div className="rounded-2xl border border-border bg-surface-raised px-3.5 py-3">
             <dt className="font-display text-2xs uppercase tracking-[0.12em] text-muted">
               {copy.settlement.streakNow}
             </dt>
@@ -317,7 +264,7 @@ export function DailySettlementCard({
               <span className="text-xs font-normal text-fg-secondary">{dayUnit(state.currentStreak, lang)}</span>
             </dd>
           </div>
-          <div className="rounded-2xl border border-border bg-surface px-3.5 py-3">
+          <div className="rounded-2xl border border-border bg-surface-raised px-3.5 py-3">
             <dt className="font-display text-2xs uppercase tracking-[0.12em] text-muted">
               {copy.settlement.best}
             </dt>
@@ -326,7 +273,7 @@ export function DailySettlementCard({
               <span className="text-xs font-normal text-fg-secondary">{dayUnit(state.bestStreak, lang)}</span>
             </dd>
           </div>
-          <div className="rounded-2xl border border-border bg-surface px-3.5 py-3">
+          <div className="rounded-2xl border border-border bg-surface-raised px-3.5 py-3">
             <dt className="font-display text-2xs uppercase tracking-[0.12em] text-muted">
               {copy.settlement.shieldNow}
             </dt>
@@ -334,7 +281,7 @@ export function DailySettlementCard({
               {state.shields} <span className="text-xs font-normal text-fg-secondary">/ 1</span>
             </dd>
           </div>
-          <div className="rounded-2xl border border-border bg-surface px-3.5 py-3">
+          <div className="rounded-2xl border border-border bg-surface-raised px-3.5 py-3">
             <dt className="font-display text-2xs uppercase tracking-[0.12em] text-muted">
               {copy.settlement.rankNow}
             </dt>
@@ -352,16 +299,7 @@ export function DailySettlementCard({
         <div className="flex flex-wrap items-center gap-2.5 pt-1">
           <button
             type="button"
-            className="inline-flex items-center gap-2 rounded-xl border border-transparent bg-primary px-4 py-2.5 text-sm font-semibold text-on-primary shadow-md transition-all hover:brightness-110 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-            onClick={onRetry}
-          >
-            <RefreshIcon size={15} />
-            <span>{copy.settlement.tryAgain}</span>
-            <ArrowRightIcon size={15} />
-          </button>
-          <button
-            type="button"
-            className="inline-flex items-center gap-2 rounded-xl border border-border bg-surface px-4 py-2.5 text-sm font-semibold text-fg transition-colors hover:bg-surface-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+            className="inline-flex items-center gap-2 rounded-xl border border-border bg-surface-raised px-4 py-2.5 text-sm font-semibold text-fg transition-colors hover:bg-surface-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
             onClick={() => void handleShare()}
           >
             <CopyIcon size={15} />
@@ -369,14 +307,7 @@ export function DailySettlementCard({
           </button>
           <button
             type="button"
-            className="inline-flex items-center gap-2 rounded-xl border border-border bg-surface px-4 py-2.5 text-sm font-semibold text-fg transition-colors hover:bg-surface-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-            onClick={onBack}
-          >
-            <span>{copy.settlement.backToHub}</span>
-          </button>
-          <button
-            type="button"
-            className="inline-flex items-center gap-2 rounded-xl border border-transparent px-3 py-2.5 text-sm font-medium text-fg-secondary transition-colors hover:text-fg"
+            className="inline-flex items-center gap-2 rounded-xl border border-transparent px-3 py-2.5 text-sm font-medium text-fg-secondary transition-colors hover:text-fg focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
             onClick={onHome}
           >
             <span>{copy.settlement.home}</span>
