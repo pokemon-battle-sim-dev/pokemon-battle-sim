@@ -19,7 +19,6 @@ export type ReferencePageId =
   | "tools"
   | "pokepuzzle"
   | "tierlist"
-  | "quiz"
   | "battlesFriends"
   | "library";
 
@@ -271,17 +270,6 @@ export const REFERENCE_PAGES: ReferencePageSpec[] = [
       { label: "Back to Today", to: "#/games", primary: true },
       { label: "Open the Pokédex", to: "#/pokedex" },
     ],
-  },
-  {
-    id: "quiz",
-    kind: "prototype",
-    kicker: "Daily games",
-    title: "Quiz",
-    lead:
-      "Name the Pokémon from its Pokédex entry and type. Five questions, one sitting, no sign-in.",
-    statusNote:
-      "Local prototype: a short five-question run with sample Gen 1 entries below. Scores stay in this tab and are not saved.",
-    sections: [],
   },
   {
     id: "battlesFriends",

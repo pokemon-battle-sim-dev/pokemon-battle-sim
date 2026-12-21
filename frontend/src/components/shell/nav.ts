@@ -101,7 +101,7 @@ export const RAIL_ROUTES: Record<RailNavId, RailRouteEntry> = {
   champion: { page: "champion", path: "#/champion" },
   tower: { page: "tower", path: "#/tower" },
   tierlist: { page: "ref", path: "#/ref/tierlist" },
-  quiz: { page: "ref", path: "#/ref/quiz" },
+  quiz: { page: "quiz", path: "#/quiz" },
   battlesFriends: { page: "ref", path: "#/ref/battles-friends" },
   library: { page: "library", path: "#/ref/library" },
   types: { page: "types", path: "#/types" },
@@ -303,6 +303,10 @@ export const MOBILE_TAB_IDS: RailNavId[] = ["landing", "team", "pokedex", "battl
  */
 export function findRailRouteByHash(hash: string): ResolvedRailRoute | null {
   const normalized = hash === "" || hash === "#" ? "#/" : hash;
+  // Legacy prototype URL kept as an alias so old links land on the real quiz.
+  if (normalized === "#/ref/quiz") {
+    return { id: "quiz", ...RAIL_ROUTES.quiz };
+  }
   const id = (Object.keys(RAIL_ROUTES) as RailNavId[]).find(
     (candidate) => RAIL_ROUTES[candidate].path === normalized
   );
