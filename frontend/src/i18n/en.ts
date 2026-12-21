@@ -663,6 +663,10 @@ const en = {
     suggestedAdditions: "Suggested Additions",
     wellBalanced: "Well Balanced",
     sharedWeakCount: "{{count}} shared weak",
+    stripWeakness: "Top shared weakness",
+    stripResistance: "Resisted / neutral",
+    stripRating: "Rating band",
+    identityAria: "Team insights and identity",
   },
 
   pokedex: {
@@ -1202,6 +1206,7 @@ const en = {
       trackAria: "{{count}} of {{max}} squad slots filled",
       addSlot: "Add Pokémon to slot {{slot}}",
       editSlot: "Edit {{name}} in slot {{slot}}",
+      emptySlotLabel: "Empty Slot {{num}}",
       named: "Current squad named \"{{name}}\".",
     },
     actions: {
