@@ -5,7 +5,6 @@ import type { AccountHubTab } from "../components/account/AccountDropdown";
 import { SavedTeamDeckCard } from "../components/account/SavedTeamDeckCard";
 import { BattleSummaryPanel } from "../components/battle/BattleSummaryPanel";
 import { TeamPokemonCard } from "../components/team/TeamPokemonCard";
-import { TypeIcon } from "../components/TypeIcon";
 import { useAccount } from "../store/account";
 import { MAX_TEAM_SIZE, useTeamBuilder } from "../store/teamBuilder";
 import { ALL_TYPES, newId, titleCase, typeName } from "../utils/format";
@@ -15,11 +14,14 @@ import {
   BANNER_PRESETS,
   TRAINER_TITLES,
   computeBattlePoints,
-  getBannerGradient,
 } from "../utils/trainerProfile";
 import { ArrowLeftIcon, SwordsIcon, TrashIcon } from "../components/Icons";
 import { ThemePicker } from "../theme/ThemePicker";
+import { ProfileBannerCard } from "../components/account/ProfileBannerCard";
+import { MasteryEvolutionCard } from "../components/account/MasteryEvolutionCard";
+import { DayReceiptCard } from "../components/account/DayReceiptCard";
 import "../styles/account-hub.css";
+import "../styles/account-art.css";
 
 export function AccountPage({
   catalog,
@@ -162,8 +164,6 @@ export function AccountPage({
     );
   }
 
-  const avatar = account.avatarSpecies || "pikachu";
-  const banner = getBannerGradient(account.bannerColor);
   const activeTitle = trainerStats.activeTitle;
 
   const openEditor = () => {
@@ -303,66 +303,43 @@ export function AccountPage({
 
   return (
     <div className="app acct-hub-page">
-      {/* Top Customizable Banner */}
-      <div className="acct-banner" style={{ background: banner }}>
-        <button type="button" className="nav-btn nav-btn-secondary" onClick={onBack}>
-          <ArrowLeftIcon size={15} />
-          <span>{isZh ? "返回" : "Back"}</span>
-        </button>
-        <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
-          <span className={`title-badge tone-${activeTitle.tone}`}>
-            {isZh ? activeTitle.nameZh : activeTitle.nameEn}
-          </span>
-          <button type="button" className="nav-btn nav-btn-primary" onClick={onOpenBuilder}>
+      <div className="page-heading acct-page-heading">
+        <div>
+          <div className="nav-kicker">{isZh ? "训练家资料" : "Trainer profile"}</div>
+          <h1>{isZh ? "你的训练家名片" : "Your trainer card"}</h1>
+          <p>
+            {isZh
+              ? "编辑你的形象与头衔，并回看每一场已结算的对战。"
+              : "Shape your trainer identity and look back at every settled battle."}
+          </p>
+        </div>
+        <div className="acct-page-actions">
+          <button type="button" className="nav-btn nav-btn-secondary" onClick={onBack}>
+            <ArrowLeftIcon size={15} />
+            <span>{isZh ? "返回" : "Back"}</span>
+          </button>
+          <button type="button" className="nav-btn nav-btn-secondary" onClick={onOpenBuilder}>
             <SwordsIcon size={15} />
             <span>{isZh ? "前往组队向导" : "Team Builder"}</span>
           </button>
         </div>
       </div>
 
-      {toast && (
-        <div className="nav-chip" style={{ marginTop: 12 }}>
-          {toast}
-        </div>
-      )}
-
-      <div className="acct-hub-layout">
-        {/* Left GitHub-Style Sticky Profile Sidebar */}
-        <aside className="acct-sidebar">
-          <div className="acct-hero-avatar-row">
-            <div className="acct-hero-avatar">
-              <img src={getPokemonImage(avatar, "full")} alt={avatar} />
+      <div className="acct-art-layout">
+        <main className="acct-main acct-art-main">
+          {toast && (
+            <div className="nav-chip acct-toast" role="status">
+              {toast}
             </div>
-            <div className="acct-identity">
-              <h1>{account.displayName}</h1>
-              <div className="acct-handle">@{account.username}</div>
-            </div>
-          </div>
+          )}
 
-          <div style={{ display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center" }}>
-            <span className={`title-badge tone-${activeTitle.tone}`}>
-              {isZh ? activeTitle.nameZh : activeTitle.nameEn}
-            </span>
-            {account.favoriteType && (
-              <span className="nav-chip" style={{ fontSize: "0.7rem", padding: "2px 8px" }}>
-                <TypeIcon type={account.favoriteType} size={13} />
-                <span>{typeName(account.favoriteType)}</span>
-              </span>
-            )}
-          </div>
-
-          <p className="acct-bio">
-            {account.bio ||
-              (isZh
-                ? "这位训练家还没有写下个人宣言。点击下方按钮自定义头像、横幅、简介与头衔。"
-                : "No trainer motto yet. Click Edit Profile to customize your avatar, banner, bio, and title.")}
-          </p>
-
-          <button type="button" className="nav-btn nav-btn-secondary" onClick={openEditor}>
-            <span>{editing ? (isZh ? "取消编辑" : "Cancel") : isZh ? "编辑个人资料" : "Edit Profile"}</span>
-          </button>
-
-          {editing && (
+          <ProfileBannerCard
+            account={account}
+            trainerStats={trainerStats}
+            isZh={isZh}
+            editing={editing}
+            onToggleEdit={openEditor}
+          >
             <form className="acct-edit-form" onSubmit={(e) => void saveEditor(e)}>
               <label>
                 {isZh ? "显示名称" : "Display Name"}
@@ -432,52 +409,8 @@ export function AccountPage({
                 {isZh ? "保存更改" : "Save Profile"}
               </button>
             </form>
-          )}
+          </ProfileBannerCard>
 
-          <div className="acct-kpi-grid">
-            <div className="acct-kpi-tile">
-              <small>{isZh ? "总胜场" : "Wins"}</small>
-              <strong>{trainerStats.wins}</strong>
-            </div>
-            <div className="acct-kpi-tile">
-              <small>{isZh ? "胜率" : "Win Rate"}</small>
-              <strong>{trainerStats.winRate}%</strong>
-            </div>
-            <div className="acct-kpi-tile">
-              <small>{isZh ? "积分" : "Points"}</small>
-              <strong>{trainerStats.points}</strong>
-            </div>
-            <div className="acct-kpi-tile">
-              <small>{isZh ? "已存队伍" : "Saved Teams"}</small>
-              <strong>{account.savedTeams.length}</strong>
-            </div>
-          </div>
-
-          <div className="acct-progress-box">
-            <div className="acct-progress-head">
-              <span>
-                {trainerStats.nextTitle
-                  ? isZh
-                    ? `距离「${trainerStats.nextTitle.nameZh}」`
-                    : `Next: ${trainerStats.nextTitle.nameEn}`
-                  : isZh
-                    ? "已达成最高积分头衔"
-                    : "Max rank reached"}
-              </span>
-              <strong>
-                {trainerStats.nextTitle
-                  ? `${trainerStats.points} / ${trainerStats.nextTitle.pointsRequired}`
-                  : `${trainerStats.points} pts`}
-              </strong>
-            </div>
-            <div className="acct-progress-track">
-              <div className="acct-progress-fill" style={{ width: `${trainerStats.progressPct}%` }} />
-            </div>
-          </div>
-        </aside>
-
-        {/* Right Main Workspace */}
-        <main className="acct-main">
           <div className="acct-hub-tabs" role="tablist">
             {(
               [
@@ -502,6 +435,7 @@ export function AccountPage({
 
           {tab === "overview" && (
             <>
+              <MasteryEvolutionCard points={trainerStats.points} isZh={isZh} />
               <ThemePicker />
               <section>
                 <h2 style={{ margin: "0 0 10px", fontSize: "1.05rem" }}>
@@ -838,6 +772,7 @@ export function AccountPage({
             </>
           )}
         </main>
+        <DayReceiptCard account={account} isZh={isZh} />
       </div>
     </div>
   );

@@ -79,6 +79,7 @@
   --color-primary: #6A2BF0;
   --color-primary-soft: rgba(106, 43, 240, 0.1);
   --color-on-primary: #FFFFFF;
+  --color-primary-text: #5B22D6;
   --color-primary-lip: #4A1BB5;
   --color-accent: #8A5A00;
   --color-accent-soft: rgba(255, 210, 63, 0.24);
@@ -105,6 +106,7 @@
   --color-primary: #2563EB;
   --color-primary-soft: rgba(37, 99, 235, 0.1);
   --color-on-primary: #FFFFFF;
+  --color-primary-text: #1D4ED8;
   --color-accent: #8A5A00;
   --color-accent-soft: rgba(255, 210, 63, 0.24);
   --color-bg: #EEF2FB;
@@ -180,6 +182,7 @@
   --color-primary: #9A5F07;
   --color-primary-soft: rgba(154, 95, 7, 0.1);
   --color-on-primary: #FFFFFF;
+  --color-primary-text: #7A4A05;
   --color-accent: #8A5A00;
   --color-accent-soft: rgba(255, 210, 63, 0.24);
   --color-bg: #F5F2E2;

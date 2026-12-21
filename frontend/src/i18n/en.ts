@@ -1761,6 +1761,43 @@ const en = {
     disclaimer: "Runs the battle engine's Gen 5+ damage formula across 16 rolls (85%–100%). Assumes the defender is at full HP; edit the stats to model your exact spread.",
     loading: "Loading the battle catalog…",
   },
+  accountReceipt: {
+    railLabel: "Today's battle receipt",
+    title: "Pokémon Battle Simulator",
+    subtitle: "DAY RECEIPT",
+    date: "DATE",
+    game: "GAME",
+    result: "RESULT",
+    onlineBattle: "Online battle",
+    battleTower: "Battle Tower",
+    localBattle: "Local battle",
+    localBattleWithDifficulty: "Local battle · {{difficulty}}",
+    difficulty: {
+      easy: "Easy",
+      normal: "Normal",
+      hard: "Hard",
+      expert: "Expert",
+      mcts: "MCTS",
+    },
+    outcomes: {
+      win: "Win +{{points}} pts",
+      loss: "Loss +{{points}} pts",
+      draw: "Draw +{{points}} pts",
+    },
+    noSettled: "No settled battles",
+    more: "+{{count}} more in the full receipt",
+    hint: "Finish a battle today and its result lands here automatically.",
+    summary: {
+      today: "TODAY",
+      todayWins: "TODAY WINS",
+      activeDays: "ACTIVE DAYS",
+    },
+    stamp: "Today",
+    played: "{{count}} played",
+    trainerId: "TRAINER ID {{id}}",
+    playDaily: "Play daily challenge",
+    fullReceipt: "Full receipt",
+  },
 };
 
 export default en;

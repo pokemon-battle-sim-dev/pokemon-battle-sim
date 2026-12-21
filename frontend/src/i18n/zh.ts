@@ -1725,6 +1725,43 @@ const zh: Translation = {
     disclaimer: "使用战斗引擎的第五世代及以后伤害公式，并计算 85%–100% 的 16 档随机数。默认防守方为满 HP；你可以编辑能力值来模拟自己的实际配置。",
     loading: "正在加载对战图鉴…",
   },
+  accountReceipt: {
+    railLabel: "今日对战回执",
+    title: "宝可梦对战模拟器",
+    subtitle: "每日回执",
+    date: "日期",
+    game: "对战",
+    result: "结果",
+    onlineBattle: "在线对战",
+    battleTower: "对战塔",
+    localBattle: "本地对战",
+    localBattleWithDifficulty: "本地对战 · {{difficulty}}",
+    difficulty: {
+      easy: "简单",
+      normal: "普通",
+      hard: "困难",
+      expert: "专家",
+      mcts: "蒙特卡洛",
+    },
+    outcomes: {
+      win: "胜 +{{points}} 积分",
+      loss: "负 +{{points}} 积分",
+      draw: "平 +{{points}} 积分",
+    },
+    noSettled: "尚无已结算对战",
+    more: "另有 {{count}} 场，见完整回执",
+    hint: "完成今天的对战，这里会自动记录结果与积分。",
+    summary: {
+      today: "今日对战",
+      todayWins: "今日胜场",
+      activeDays: "活跃天数",
+    },
+    stamp: "今日",
+    played: "{{count}} 场对战",
+    trainerId: "训练家 ID {{id}}",
+    playDaily: "进入每日挑战",
+    fullReceipt: "查看完整回执",
+  },
 };
 
 export default zh;
