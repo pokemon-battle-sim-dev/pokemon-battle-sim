@@ -376,6 +376,7 @@ const zh: Translation = {
     noMatch: "没有找到匹配的宝可梦。",
     clearFilter: "清空筛选",
     backToDex: "返回图鉴列表",
+    backToTop: "返回顶部",
     detailPane: "宝可梦资料",
     closeDetail: "关闭宝可梦资料",
     detailPaneEmptyTitle: "选择一只宝可梦查看资料",

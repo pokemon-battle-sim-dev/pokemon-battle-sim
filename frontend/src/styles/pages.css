@@ -1587,3 +1587,67 @@
     transform: none;
   }
 }
+
+/* Floating "back to top" control for the Pokédex detail scroller. It sits at
+   the viewport corner (not inside the scrolling pane) and clears the mobile
+   dock so the last move rows are never covered by the control. */
+.pokedex-back-to-top {
+  position: fixed;
+  right: max(var(--space-6), env(safe-area-inset-right, 0px));
+  bottom: max(var(--space-6), env(safe-area-inset-bottom, 0px));
+  z-index: var(--z-sticky);
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1_5);
+  padding: var(--space-2_5) var(--space-4);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-full);
+  background: var(--color-surface-raised);
+  color: var(--color-fg);
+  font-family: var(--font-body);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-semibold);
+  line-height: 1;
+  white-space: nowrap;
+  box-shadow: var(--elevation-3);
+  cursor: pointer;
+  transition:
+    background-color var(--duration-fast) var(--ease-out),
+    border-color var(--duration-fast) var(--ease-out),
+    color var(--duration-fast) var(--ease-out),
+    transform var(--duration-fast) var(--ease-out),
+    box-shadow var(--duration-fast) var(--ease-out);
+}
+
+.pokedex-back-to-top:hover {
+  border-color: var(--color-primary);
+  background: var(--color-surface-hover);
+  transform: translateY(-2px);
+}
+
+.pokedex-back-to-top:active {
+  transform: translateY(0);
+}
+
+.pokedex-back-to-top:focus-visible {
+  outline: none;
+  box-shadow: var(--ring-focus);
+}
+
+@media (max-width: 1023px) {
+  .pokedex-back-to-top {
+    right: max(var(--space-4), env(safe-area-inset-right, 0px));
+    bottom: calc(
+      var(--shell-dock-inset) + var(--shell-dock-height) + var(--space-3) +
+        env(safe-area-inset-bottom, 0px)
+    );
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pokedex-back-to-top,
+  .pokedex-back-to-top:hover {
+    transition: none;
+    transform: none;
+  }
+}

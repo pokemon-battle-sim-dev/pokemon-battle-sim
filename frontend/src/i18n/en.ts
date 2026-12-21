@@ -377,6 +377,7 @@ const en = {
     noMatch: "No matching Pokémon found.",
     clearFilter: "Clear filters",
     backToDex: "Back to Pokédex",
+    backToTop: "Back to top",
     detailPane: "Pokémon data",
     closeDetail: "Close Pokémon data",
     detailPaneEmptyTitle: "Pick a species to inspect",
