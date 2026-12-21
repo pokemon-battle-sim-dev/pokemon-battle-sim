@@ -21,7 +21,16 @@ from src.server.planning import recommend_moves
 SEED_VERSION = 1
 SEED_PREFIX = "pbs-tower-v1"
 TOWER_LEVEL = 50
+# Legacy global value kept in the public config for wire compatibility.  New
+# wins pay the band-scaled ``TOWER_BAND_REWARD_CP`` amounts below.
 TOWER_REWARD_CP_PER_FLOOR = 20
+# Per-floor CP for bands B1..B5 (floors 1-2, 3-4, 5-6, 7-8, 9-10).
+TOWER_BAND_REWARD_CP: Tuple[int, ...] = (10, 15, 20, 30, 40)
+TOWER_BAND_FIRST_CLEAR_BONUS_CP = 50
+TOWER_CHAMPION_FLOOR = 10
+TOWER_CHAMPION_BONUS_CP = 100
+TOWER_REPEAT_CLEAR_BONUS_CP = 25
+TOWER_CHAMPION_MILESTONE = "CHAMPION"
 DEFAULT_MAX_FLOORS = 10
 MAX_FLOORS_ENV = "TOWER_MAX_FLOORS"
 
@@ -66,9 +75,9 @@ class TowerBand:
 TOWER_BANDS: Tuple[TowerBand, ...] = (
     TowerBand(1, 2, 3, "easy", 0.82, 0.90, 260, 399),
     TowerBand(3, 4, 3, "normal", 0.84, 0.92, 400, 439),
-    TowerBand(5, 6, 4, "normal", 0.86, 0.94, 440, 479),
+    TowerBand(5, 6, 4, "hard", 0.88, 0.96, 440, 479),
     TowerBand(7, 8, 4, "hard", 0.96, 1.02, 480, 569),
-    TowerBand(9, 10, 5, "hard", 0.84, 0.92, 570, 720),
+    TowerBand(9, 10, 5, "hard", 0.90, 0.98, 570, 720),
 )
 
 
@@ -112,6 +121,31 @@ def band_for_floor(floor: int) -> TowerBand:
         if band.floor_min <= floor <= band.floor_max:
             return band
     raise ValueError(f"no tower band configured for floor {floor}")
+
+
+def reward_cp_for_floor(floor: int) -> int:
+    """Return the base CP for winning ``floor`` (band-scaled 10/15/20/30/40)."""
+    band = band_for_floor(floor)
+    return TOWER_BAND_REWARD_CP[TOWER_BANDS.index(band)]
+
+
+def earned_milestones_for_floor(floor: int) -> List[str]:
+    """Return the cumulative milestone set earned by reaching ``floor``.
+
+    ``B1``..``B5`` unlock on the first clear of any floor in their band, and
+    ``CHAMPION`` unlocks only on a floor-10 clear.  The result is cumulative
+    so it can also backfill the set for legacy records from ``best_floor``.
+    """
+    if not isinstance(floor, int) or isinstance(floor, bool) or floor < 0:
+        raise ValueError("floor must be a non-negative integer")
+    milestones = [
+        f"B{index}"
+        for index, band in enumerate(TOWER_BANDS, start=1)
+        if floor >= band.floor_min
+    ]
+    if floor >= TOWER_CHAMPION_FLOOR:
+        milestones.append(TOWER_CHAMPION_MILESTONE)
+    return milestones
 
 
 def floor_seed(run_seed: str, floor: int) -> int:
@@ -261,6 +295,12 @@ __all__ = [
     "SEED_PREFIX",
     "TOWER_LEVEL",
     "TOWER_REWARD_CP_PER_FLOOR",
+    "TOWER_BAND_REWARD_CP",
+    "TOWER_BAND_FIRST_CLEAR_BONUS_CP",
+    "TOWER_CHAMPION_FLOOR",
+    "TOWER_CHAMPION_BONUS_CP",
+    "TOWER_REPEAT_CLEAR_BONUS_CP",
+    "TOWER_CHAMPION_MILESTONE",
     "DEFAULT_MAX_FLOORS",
     "MAX_FLOORS_ENV",
     "TOWER_NATURES",
@@ -269,6 +309,8 @@ __all__ = [
     "max_floors",
     "tower_config",
     "band_for_floor",
+    "reward_cp_for_floor",
+    "earned_milestones_for_floor",
     "floor_seed",
     "build_tower_opponent_entries",
     "opponent_preview",

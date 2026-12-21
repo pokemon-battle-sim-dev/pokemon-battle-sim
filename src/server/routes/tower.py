@@ -34,12 +34,12 @@ from src.server.schemas import TeamEntry
 from src.server.session_manager import BattleSessionManager
 from src.server.tower_db import TowerRunError
 from src.server.tower_teams import (
-    TOWER_REWARD_CP_PER_FLOOR,
     band_for_floor,
     build_tower_opponent_entries,
     floor_seed,
     max_floors,
     opponent_preview,
+    reward_cp_for_floor,
     tower_config,
 )
 
@@ -435,10 +435,13 @@ async def advance_tower_run(
     won = winner == "player"
     is_top_floor = floor >= max_floors()
     finished = (not won) or is_top_floor
-    reward_cp = TOWER_REWARD_CP_PER_FLOOR if won else 0
+    # ``reward_cp`` is the band-scaled per-floor reward.  Band first-clear,
+    # first champion and repeat-clear bonuses are applied atomically with the
+    # run/record update and returned as additive fields below.
+    reward_cp = reward_cp_for_floor(floor) if won else 0
     now_ms = int(time.time() * 1000)
     try:
-        updated = tower_db.advance_run(
+        updated, reward_info = tower_db.advance_run_with_rewards(
             run_id,
             floor,
             won,
@@ -493,6 +496,9 @@ async def advance_tower_run(
         "run": _public_run(updated),
         "finished": finished,
         "rewardCp": reward_cp,
+        "bonusCp": reward_info["bonusCp"],
+        "totalRewardCp": reward_info["totalRewardCp"],
+        "milestonesUnlocked": reward_info["milestonesUnlocked"],
         "next": next_info,
     }
 
