@@ -1,14 +1,13 @@
 /* ============================================================
    APP SHELL — left rail, in-content header, phone dock
    Grounded in the live-site capture (t58 visual ground truth):
-   rail 206.06px expanded / 57.24px collapsed, row 26.71px,
-   radius 9.54px, body type 12.402px, header 53.42px, fixed
-   viewport shell. The rem density (15.264px) makes the token
-   scales land on those measured values.
+   rail expanded / collapsed, row, radius, body type, header
+   and a fixed viewport shell. Root density is the reference's
+   true 16px (100%), so the token scales share one baseline.
    ============================================================ */
 
 html {
-  font-size: calc(0.954 * 100% * var(--ui-scale, 1));
+  font-size: calc(100% * var(--ui-scale, 1));
 }
 
 .app-shell {
