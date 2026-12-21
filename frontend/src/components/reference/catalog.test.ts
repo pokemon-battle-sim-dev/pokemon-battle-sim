@@ -22,6 +22,7 @@ const KNOWN_ROUTES = new Set([
   "#/champion",
   "#/tower",
   "#/quiz",
+  "#/pokepuzzle",
   "#/",
 ]);
 
@@ -29,14 +30,13 @@ const EXPECTED_IDS = [
   "forum",
   "meta",
   "tools",
-  "pokepuzzle",
   "tierlist",
   "battlesFriends",
   "library",
 ];
 
 describe("reference catalog", () => {
-  it("covers exactly the ten reference-rail destinations still served from the catalog", () => {
+  it("covers exactly the six reference-rail destinations still served from the catalog", () => {
     expect(REFERENCE_PAGE_IDS).toEqual(EXPECTED_IDS);
     expect(new Set(REFERENCE_PAGE_IDS).size).toBe(EXPECTED_IDS.length);
   });
@@ -82,7 +82,7 @@ describe("reference catalog", () => {
 
   it("keeps deferred pages out of the prototype kind and says why they are waiting", () => {
     const deferred = REFERENCE_PAGES.filter((page) => page.kind === "deferred");
-    expect(deferred.map((page) => page.id).sort()).toEqual(["forum", "pokepuzzle"]);
+    expect(deferred.map((page) => page.id).sort()).toEqual(["forum"]);
     for (const page of deferred) {
       expect(page.statusNote.toLowerCase()).toContain("not connected");
     }

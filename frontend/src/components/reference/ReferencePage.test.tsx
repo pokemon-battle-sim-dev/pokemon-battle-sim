@@ -58,10 +58,6 @@ describe("ReferencePage", () => {
     expect(forum).toContain("Daily log");
     expect(forum).not.toContain("<button");
 
-    const puzzle = render("pokepuzzle");
-    expect(puzzle).toContain('data-kind="deferred"');
-    expect(puzzle).not.toContain("<button");
-    expect(puzzle).not.toContain('data-testid="ref-quiz"');
   });
 
   it("draws the static tier-list board only on the tier-list page", () => {

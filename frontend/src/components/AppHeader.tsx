@@ -18,6 +18,7 @@ export type HeaderPage =
   | "gyms"
   | "tierlist"
   | "quiz"
+  | "pokepuzzle"
   | "account"
   | "guides";
 
@@ -36,6 +37,7 @@ export const HEADER_PAGE_KEYS: Record<HeaderPage, string> = {
   gyms: "nav.gyms",
   tierlist: "nav.tierlist",
   quiz: "nav.quiz",
+  pokepuzzle: "nav.pokepuzzle",
   account: "nav.account",
   guides: "nav.guides",
 };
