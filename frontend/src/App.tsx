@@ -15,6 +15,7 @@ import { GamesHubPage } from "./pages/GamesHubPage";
 import { MyTeamsPage } from "./pages/MyTeamsPage";
 import { ChampionPage } from "./pages/ChampionPage";
 import { GymsPage } from "./pages/GymsPage";
+import { TierListPage } from "./pages/TierListPage";
 import { ReferencePage } from "./components/reference/ReferencePage";
 import { parsePvpHash, pvpBattleHash, type PvpRoute } from "./api/pvpAdapter";
 import { useBootstrap } from "./hooks/useBootstrap";
@@ -84,7 +85,7 @@ interface PendingLeave {
   restoreHash?: string;
 }
 
-function toHeaderPage(page: Page): HeaderPage {
+function toHeaderPage(page: Page, refPageId?: RailNavId | null): HeaderPage {
   if (page === "pvp") return "pvp";
   if (page === "battle" || page === "local") return "battle";
   if (page === "daily") return "daily";
@@ -95,7 +96,8 @@ function toHeaderPage(page: Page): HeaderPage {
   if (page === "gyms") return "gyms";
   if (page === "landing") return "landing";
   if (page === "account" || page === "teams") return "account";
-  if (page === "ref" || page === "games") return "landing";
+  if (page === "ref") return refPageId === "tierlist" ? "tierlist" : "landing";
+  if (page === "games") return "landing";
   return "team";
 }
 
@@ -576,10 +578,32 @@ function AppInner() {
       </div>
     );
   } else if (page === "ref") {
-    // Every reference-rail destination without a native screen renders from the
-    // static catalog in components/reference (S1): read-only previews, honest
-    // deferred empty states, and one local quiz prototype.
-    content = <ReferencePage pageId={refPageId} />;
+    // Tier list maker is a native page; the remaining reference-rail
+    // destinations render their catalog-backed previews.
+    if (refPageId === "tierlist") {
+      content = catalog ? (
+        <TierListPage catalog={catalog} />
+      ) : (
+        <div className="app">
+          <div className="status-banner-card">
+            <div className="status-banner-copy">
+              <div>
+                <strong>{error ? error.banner : t("team.loading")}</strong>
+                <p>{error ? error.detail : t("landing.initializing")}</p>
+              </div>
+            </div>
+            <div className="status-banner-actions">
+              <button type="button" className="nav-btn nav-btn-secondary" onClick={retry}>
+                <RefreshIcon size={15} />
+                <span>{t("landing.retry")}</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      );
+    } else {
+      content = <ReferencePage pageId={refPageId} />;
+    }
   } else if (page === "gyms") {
     // WP12: the Kanto gym leaders and the Pokémon League as cards, with a
     // device-local challenge application, beaten marks and badge case.
@@ -626,7 +650,7 @@ function AppInner() {
         />
         <div className="app-shell__main">
           <AppHeader
-            currentPage={toHeaderPage(page)}
+            currentPage={toHeaderPage(page, refPageId)}
             hasActiveBattle={Boolean(battleId) || dailyInProgress || towerInProgress}
             onOpenAccountHub={openAccountHub}
           />
