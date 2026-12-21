@@ -1,0 +1,61 @@
+/*
+ * WP8 Journeys — only what Tailwind utilities cannot express cleanly.
+ * Layout, cards and typography live in pages/JourneysPage.tsx as utility
+ * classes; this sheet adds the hero's decorative backdrop, built from the
+ * same semantic tokens as the other pages (light and dark follow along).
+ * The legacy `.journeys-card` strip in styles/journeys.css is untouched.
+ */
+
+.journeys-page .journey-hero::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(120% 140% at 100% 0%, color-mix(in srgb, var(--color-primary) 26%, transparent), transparent 55%),
+    radial-gradient(90% 120% at 0% 100%, color-mix(in srgb, var(--color-success) 16%, transparent), transparent 55%);
+}
+
+.journeys-page .journey-hero::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  opacity: 0.5;
+  background-image: radial-gradient(circle, color-mix(in srgb, var(--color-fg) 12%, transparent) 1px, transparent 1.2px);
+  background-size: 22px 22px;
+  mask-image: linear-gradient(100deg, transparent 20%, currentColor 90%);
+  -webkit-mask-image: linear-gradient(100deg, transparent 20%, currentColor 90%);
+}
+
+/* --- mission toggle ---------------------------------------------------------
+   The tick is a <button role="checkbox"> sized only by Tailwind utilities. The
+   shared unlayered `button` rule in global.css (padding 9px 15px, gap 7px and
+   its own hover background) otherwise wins: the 24px circle inflates into a
+   blank 34px pill and the tick's SVG collapses to zero width. This class is
+   loaded after global.css, so it zeroes the shared chrome and states the
+   checked/unchecked colours explicitly (the shared hover rule must not repaint
+   a done mission). Keep the round border from `rounded-full border-2`. */
+.journey-mission__check {
+  padding: 0;
+  gap: 0;
+}
+.journey-mission__check[aria-checked="false"],
+.journey-mission__check[aria-checked="false"]:hover:not(:disabled) {
+  background: transparent;
+  color: transparent;
+}
+.journey-mission__check[aria-checked="false"]:hover:not(:disabled) {
+  border-color: var(--color-primary);
+}
+.journey-mission__check[aria-checked="true"],
+.journey-mission__check[aria-checked="true"]:hover:not(:disabled) {
+  background: var(--color-success);
+  border-color: var(--color-success);
+  color: var(--color-on-primary);
+}
+.journey-mission__check:active:not(:disabled) {
+  transform: none;
+}

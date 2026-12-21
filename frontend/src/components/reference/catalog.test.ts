@@ -26,7 +26,6 @@ const KNOWN_ROUTES = new Set([
 ]);
 
 const EXPECTED_IDS = [
-  "journeys",
   "forum",
   "meta",
   "tools",
@@ -38,7 +37,7 @@ const EXPECTED_IDS = [
 ];
 
 describe("reference catalog", () => {
-  it("covers exactly the ten reference-rail destinations", () => {
+  it("covers exactly the ten reference-rail destinations still served from the catalog", () => {
     expect(REFERENCE_PAGE_IDS).toEqual(EXPECTED_IDS);
     expect(new Set(REFERENCE_PAGE_IDS).size).toBe(EXPECTED_IDS.length);
   });
