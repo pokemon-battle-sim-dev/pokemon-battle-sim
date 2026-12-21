@@ -7,7 +7,7 @@ import {
   SwordsIcon,
   TrophyIcon,
 } from "../components/Icons";
-import "../styles/champion-page.css";
+import "../styles/games-hub.css";
 
 export function ChampionPage() {
   const { t } = useTranslation();
