@@ -4,7 +4,9 @@
   --daily-hairline: var(--shell-hairline, 0.667px);
   position: relative;
   min-height: 0;
-  overflow: hidden;
+  /* `clip` keeps the glow inside the page without creating a scroll
+     container, so the sticky ranking rail still tracks the page scroller. */
+  overflow: clip;
   background: var(--color-bg);
   color: var(--color-fg);
 }
@@ -514,6 +516,9 @@
 /* ---- Right rail --------------------------------------------------------- */
 
 .daily-side {
+  position: sticky;
+  top: var(--space-4);
+  align-self: start;
   display: flex;
   flex-direction: column;
   gap: var(--space-3_5);
@@ -1105,13 +1110,47 @@
 
 @media (max-width: 63.99rem) {
   .daily-layout {
-    grid-template-columns: minmax(0, 1fr);
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: var(--space-4);
+  }
+
+  /* Mobile keeps its reading order: hero, squad, rail, then the boss roster
+     and notes. The desktop grid nests everything in `.daily-main` so the
+     sticky rail spans the full page; flattening it here restores that order. */
+  .daily-main {
+    display: contents;
+  }
+
+  .daily-hero {
+    order: 1;
+  }
+
+  .daily-squad-card {
+    order: 2;
   }
 
   .daily-side {
+    order: 3;
+    position: static;
+    top: auto;
+    align-self: stretch;
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     align-items: start;
+  }
+
+  .daily-boss-section {
+    order: 4;
+  }
+
+  .daily-progress {
+    order: 5;
+  }
+
+  .daily-howto-card {
+    order: 6;
   }
 }
 

@@ -321,7 +321,7 @@ function ProgressPanel({
   const earnedCount = allBadges.filter((badge) => state.badgeIds.includes(badge.id)).length;
 
   return (
-    <section className="mt-8" aria-labelledby="daily-progress-title">
+    <section className="daily-progress mt-8" aria-labelledby="daily-progress-title">
       <div className="mb-4 flex flex-wrap items-end justify-between gap-2">
         <div>
           <span className="font-display text-2xs font-semibold uppercase tracking-[0.16em] text-accent">
@@ -760,6 +760,60 @@ export function DailyChallengePage({
               )}
               <TeamPreview team={team} max={maxTeam} copy={copy} onGoTeam={onGoTeam} />
             </section>
+
+            <section className="daily-boss-section mt-8" aria-labelledby="daily-boss-title">
+              <div className="mb-4 flex flex-wrap items-end justify-between gap-2">
+                <div>
+                  <span className="font-display text-2xs font-semibold uppercase tracking-[0.16em] text-accent">
+                    {tierLabel(info.tier, copy)} · {info.tierId}
+                  </span>
+                  <h2
+                    id="daily-boss-title"
+                    className="m-0 mt-1 font-heading text-xl font-semibold tracking-tight text-fg sm:text-2xl"
+                  >
+                    {copy.boss.title}
+                  </h2>
+                  <p className="m-0 mt-1 text-xs text-fg-secondary">{copy.boss.subtitle}</p>
+                </div>
+                {earnedTierBadge && (
+                  <span className="inline-flex items-center gap-1.5 rounded-full border border-warning/40 bg-warning/10 px-3 py-1.5 text-xs font-semibold text-fg">
+                    <TrophyIcon size={13} />
+                    {badgeName(earnedTierBadge, lang)}
+                  </span>
+                )}
+              </div>
+              <div className="grid gap-3.5 md:grid-cols-2">
+                {boss.entries.map((entry, index) => (
+                  <BossCard
+                    key={entry.id}
+                    entry={entry}
+                    index={index}
+                    copy={copy}
+                    catalog={catalog}
+                    isLead={index === 0}
+                  />
+                ))}
+              </div>
+            </section>
+
+            <ProgressPanel state={state} info={info} copy={copy} lang={lang} />
+
+            <section className="daily-howto-card mt-6 rounded-3xl border border-border bg-surface-raised p-5 sm:p-6">
+              <h2 className="m-0 flex items-center gap-2 font-heading text-lg font-semibold tracking-tight text-fg">
+                <ShieldIcon size={17} />
+                {copy.hero.howTitle}
+              </h2>
+              <ol className="m-0 mt-3 grid list-none gap-2 p-0 text-sm leading-relaxed text-fg-secondary sm:grid-cols-3">
+                {[copy.hero.rule1, copy.hero.rule2, copy.hero.rule3].map((rule, index) => (
+                  <li key={rule} className="flex gap-2.5 rounded-2xl border border-border bg-surface px-3.5 py-3">
+                    <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-surface-active font-display text-2xs font-semibold text-fg">
+                      {index + 1}
+                    </span>
+                    <span>{rule}</span>
+                  </li>
+                ))}
+              </ol>
+            </section>
           </div>
 
           <DailyRail
@@ -771,60 +825,6 @@ export function DailyChallengePage({
             lang={lang}
             trainerName={trainerName}
           />
-        </section>
-
-        <section className="daily-boss-section mt-8" aria-labelledby="daily-boss-title">
-          <div className="mb-4 flex flex-wrap items-end justify-between gap-2">
-            <div>
-              <span className="font-display text-2xs font-semibold uppercase tracking-[0.16em] text-accent">
-                {tierLabel(info.tier, copy)} · {info.tierId}
-              </span>
-              <h2
-                id="daily-boss-title"
-                className="m-0 mt-1 font-heading text-xl font-semibold tracking-tight text-fg sm:text-2xl"
-              >
-                {copy.boss.title}
-              </h2>
-              <p className="m-0 mt-1 text-xs text-fg-secondary">{copy.boss.subtitle}</p>
-            </div>
-            {earnedTierBadge && (
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-warning/40 bg-warning/10 px-3 py-1.5 text-xs font-semibold text-fg">
-                <TrophyIcon size={13} />
-                {badgeName(earnedTierBadge, lang)}
-              </span>
-            )}
-          </div>
-          <div className="grid gap-3.5 md:grid-cols-2">
-            {boss.entries.map((entry, index) => (
-              <BossCard
-                key={entry.id}
-                entry={entry}
-                index={index}
-                copy={copy}
-                catalog={catalog}
-                isLead={index === 0}
-              />
-            ))}
-          </div>
-        </section>
-
-        <ProgressPanel state={state} info={info} copy={copy} lang={lang} />
-
-        <section className="mt-6 rounded-3xl border border-border bg-surface-raised p-5 sm:p-6">
-          <h2 className="m-0 flex items-center gap-2 font-heading text-lg font-semibold tracking-tight text-fg">
-            <ShieldIcon size={17} />
-            {copy.hero.howTitle}
-          </h2>
-          <ol className="m-0 mt-3 grid list-none gap-2 p-0 text-sm leading-relaxed text-fg-secondary sm:grid-cols-3">
-            {[copy.hero.rule1, copy.hero.rule2, copy.hero.rule3].map((rule, index) => (
-              <li key={rule} className="flex gap-2.5 rounded-2xl border border-border bg-surface px-3.5 py-3">
-                <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-surface-active font-display text-2xs font-semibold text-fg">
-                  {index + 1}
-                </span>
-                <span>{rule}</span>
-              </li>
-            ))}
-          </ol>
         </section>
       </div>
     </div>

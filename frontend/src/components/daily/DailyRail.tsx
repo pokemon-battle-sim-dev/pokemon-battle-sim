@@ -10,7 +10,7 @@ import {
 import type { DailyCopy } from "../../utils/dailyCopy";
 import { formatCopy } from "../../utils/dailyCopy";
 import { titleCase } from "../../utils/format";
-import { formatDateLabel, tierLabel } from "./dailyUi";
+import { getDailyRowMeta, getDailyRowName, tierLabel } from "./dailyUi";
 import {
   getDailyRankingEntries,
   summarizeDailyRail,
@@ -39,22 +39,6 @@ export function DailyRail({ info, boss, state, todayKey, copy, lang, trainerName
     done: summary.todayGames,
     total: summary.todayGamesTotal,
   });
-
-  function rowMeta(entry: DailyRankingEntry): string {
-    if (entry.kind === "lifetime") {
-      return formatCopy(copy.ranking.metaLifetime, {
-        wins: entry.wins ?? 0,
-        attempts: entry.attempts,
-      });
-    }
-    const base = entry.won
-      ? formatCopy(copy.ranking.metaWonDay, {
-          turns: entry.turns ?? "—",
-          attempts: entry.attempts,
-        })
-      : formatCopy(copy.ranking.metaTriedDay, { attempts: entry.attempts });
-    return tab === "week" && entry.dayKey ? `${formatDateLabel(entry.dayKey, lang)} · ${base}` : base;
-  }
 
   function rowValue(entry: DailyRankingEntry): string {
     if (entry.kind === "lifetime") {
@@ -148,13 +132,9 @@ export function DailyRail({ info, boss, state, todayKey, copy, lang, trainerName
                   </span>
                   <span className="daily-row__body">
                     <span className="daily-row__name">
-                      {entry.kind === "lifetime"
-                        ? displayName
-                        : tab === "week" && entry.dayKey
-                          ? `${displayName} · ${formatDateLabel(entry.dayKey, lang)}`
-                          : displayName}
+                      {getDailyRowName(tab, entry, displayName, lang)}
                     </span>
-                    <span className="daily-row__meta">{rowMeta(entry)}</span>
+                    <span className="daily-row__meta">{getDailyRowMeta(entry, copy)}</span>
                   </span>
                   <span className="daily-row__value">{rowValue(entry)}</span>
                 </li>

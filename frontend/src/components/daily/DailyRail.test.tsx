@@ -10,6 +10,8 @@ import {
 } from "../../utils/dailyChallenge";
 import { getDailyCopy } from "../../utils/dailyCopy";
 import { DailyRail } from "./DailyRail";
+import { getDailyRowMeta, getDailyRowName } from "./dailyUi";
+import type { DailyRankingEntry } from "./dailyRailModel";
 
 const TODAY = "2026-12-22";
 const info = getDailyInfo(TODAY);
@@ -127,5 +129,60 @@ describe("DailyRail", () => {
     expect(markup).toContain("今日战局 1/1");
     expect(markup).toContain("你");
     expect(markup).toContain("本地训练日志");
+  });
+});
+
+describe("DailyRail row polish", () => {
+  const wonOnce: DailyRankingEntry = {
+    key: TODAY,
+    kind: "day",
+    dayKey: TODAY,
+    won: true,
+    attempts: 1,
+    turns: 4,
+    baseCp: 30,
+    teamNames: [],
+  };
+  const lostOnce: DailyRankingEntry = {
+    ...wonOnce,
+    key: "2026-12-21",
+    dayKey: "2026-12-21",
+    won: false,
+    turns: null,
+  };
+  const lifetime: DailyRankingEntry = {
+    ...wonOnce,
+    key: "lifetime",
+    kind: "lifetime",
+    dayKey: null,
+    wins: 1,
+  };
+
+  it("shows the Week date once, in the row name, never repeated in the meta line", () => {
+    const copy = getDailyCopy("en");
+    const name = getDailyRowName("week", lostOnce, "Ash", "en");
+    const meta = getDailyRowMeta(lostOnce, copy);
+
+    expect(name).toContain("Ash · ");
+    expect(name).toContain("Dec 21");
+    expect(meta).toBe("No win yet · 1 attempt");
+    expect(meta).not.toContain("Dec 21");
+    expect(`${name} ${meta}`.split("Dec 21")).toHaveLength(2);
+    expect(getDailyRowName("daily", wonOnce, "Ash", "en")).toBe("Ash");
+  });
+
+  it("uses singular labels for one attempt and one lifetime win", () => {
+    const copy = getDailyCopy("en");
+    expect(getDailyRowMeta(wonOnce, copy)).toBe("Won in 4 turns · 1 attempt");
+    expect(getDailyRowMeta(lifetime, copy)).toBe("1 win · 1 attempt");
+    expect(getDailyRowMeta({ ...lifetime, wins: 3, attempts: 2 }, copy)).toBe("3 wins · 2 attempts");
+    expect(getDailyRowMeta({ ...wonOnce, attempts: 3 }, copy)).toBe("Won in 4 turns · 3 attempts");
+  });
+
+  it("keeps the Chinese counter wording unchanged for singular and plural attempts", () => {
+    const copy = getDailyCopy("zh");
+    expect(getDailyRowMeta(wonOnce, copy)).toBe("用 4 回合获胜 · 1 次挑战");
+    expect(getDailyRowMeta({ ...wonOnce, attempts: 2 }, copy)).toBe("用 4 回合获胜 · 2 次挑战");
+    expect(getDailyRowMeta(lifetime, copy)).toBe("1 胜 · 1 次挑战");
   });
 });
