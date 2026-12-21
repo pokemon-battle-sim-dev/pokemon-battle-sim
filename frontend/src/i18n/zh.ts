@@ -1151,6 +1151,61 @@ const zh: Translation = {
     forfeitConfirm: "认输并退出",
     forfeiting: "正在认输…",
   },
+  builderUi: {
+    bar: {
+      mode: "模式",
+      ai: "AI",
+      opponent: "对手",
+      customizeOpponent: "自定义 AI 队伍",
+      more: "更多队伍操作",
+      onlineUnavailable: "在线对战需要连接服务器。",
+    },
+    mode: {
+      local: "本地",
+      online: "在线",
+      pvp: "PvP",
+    },
+    squad: {
+      nameAria: "队伍名称",
+      namePlaceholder: "为队伍命名",
+      linked: "已关联 · {{name}}",
+      count: "{{count}}/{{max}}",
+      empty: "你的队伍是空的。从右侧卡池添加宝可梦，或试试快速生成首发队伍。",
+      summary: "队伍 {{grade}} · {{score}}/100",
+      showAnalysis: "展开分析",
+      hideAnalysis: "收起分析",
+      trackAria: "已填满 {{count}}/{{max}} 个栏位",
+      addSlot: "将宝可梦加入第 {{slot}} 个栏位",
+      editSlot: "编辑第 {{slot}} 个栏位的 {{name}}",
+      named: "当前队伍已命名为“{{name}}”。",
+    },
+    actions: {
+      save: "保存队伍",
+      vault: "打开队伍库",
+      edit: "编辑",
+      duplicate: "复制",
+      remove: "移除",
+    },
+    pool: {
+      types: "属性",
+      allTypes: "全部属性",
+      favorites: "仅看收藏",
+      count: "显示 {{filtered}} / {{total}} 只",
+      empty: "没有符合条件的宝可梦",
+      clearFilters: "清除筛选",
+      quickAdd: "快速加入",
+      quickAddAria: "以随机配置快速加入 {{name}}",
+      customize: "自定义",
+      customizeAria: "自定义 {{name}}",
+    },
+    opponent: {
+      dialogTitle: "自定义 AI 队伍",
+      close: "关闭",
+    },
+    analysis: {
+      tabCoverage: "属性覆盖",
+    },
+  },
 };
 
 export default zh;
