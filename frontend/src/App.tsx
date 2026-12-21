@@ -20,6 +20,10 @@ import { AccountModal } from "./components/AccountModal";
 import { LeaveBattleDialog } from "./components/battle/LeaveBattleDialog";
 import type { AccountHubTab } from "./components/account/AccountDropdown";
 import { AppHeader, type HeaderPage } from "./components/AppHeader";
+import { AppRail } from "./components/shell/AppRail";
+import { MobileTabBar } from "./components/shell/MobileTabBar";
+import { useRailCollapsed } from "./components/shell/useRailCollapsed";
+import type { RailNavId } from "./components/shell/nav";
 import {
   OnboardingModal,
   shouldShowOnboarding,
@@ -47,7 +51,8 @@ interface PendingLeave {
 
 function toHeaderPage(page: Page): HeaderPage {
   if (page === "pvp") return "pvp";
-  if (page === "battle" || page === "local" || page === "daily") return "battle";
+  if (page === "battle" || page === "local") return "battle";
+  if (page === "daily") return "daily";
   if (page === "pokedex") return "pokedex";
   if (page === "types") return "types";
   if (page === "landing") return "landing";
@@ -91,6 +96,7 @@ export default function App() {
 function AppInner() {
   const { t } = useTranslation();
   useDeviceMode();
+  const { collapsed: railCollapsed, toggle: toggleRail } = useRailCollapsed();
   const { catalog, backendOnline, status, error, retry } = useBootstrap();
   const imagePreload = useImagePreload(catalog);
   const { openNewBuilder } = useTeamBuilder();
@@ -282,6 +288,10 @@ function AppInner() {
   };
 
   const performNavigate = (target: HeaderPage) => {
+    if (target === "daily") {
+      launchDailyChallenge();
+      return;
+    }
     if (target === "pvp") {
       openPvpLobby();
       return;
@@ -315,6 +325,7 @@ function AppInner() {
   };
 
   const navigate = (target: HeaderPage) => {
+    if (target === page) return;
     if (page === "pvp") {
       performNavigate(target);
       return;
@@ -345,6 +356,17 @@ function AppInner() {
     setShowOnboarding(false);
     openNewBuilder(result.starter);
     setPage("team");
+  };
+
+  const railActive: RailNavId =
+    page === "local" ? "battle" : page === "account" ? "account" : page;
+
+  const handleRailSelect = (id: RailNavId) => {
+    if (id === "account") {
+      openAccountHub("overview");
+      return;
+    }
+    navigate(id);
   };
 
   let content: JSX.Element;
@@ -487,12 +509,32 @@ function AppInner() {
   return (
     <>
       <BrandIntro />
-      <AppHeader
-        currentPage={toHeaderPage(page)}
-        hasActiveBattle={Boolean(battleId) || dailyInProgress}
-        onNavigate={navigate}
-        onOpenAccountHub={openAccountHub}
-      />
+      <div className="app-shell">
+        <AppRail
+          active={railActive}
+          collapsed={railCollapsed}
+          onToggle={toggleRail}
+          onSelect={handleRailSelect}
+          onAccount={() => openAccountHub("overview")}
+        />
+        <div className="app-shell__main">
+          <AppHeader
+            currentPage={toHeaderPage(page)}
+            hasActiveBattle={Boolean(battleId) || dailyInProgress}
+            onOpenAccountHub={openAccountHub}
+          />
+          <MobileTabBar
+            active={railActive}
+            onSelect={handleRailSelect}
+            onAccount={() => openAccountHub("overview")}
+          />
+          <div className="app-shell__content" id="app-content">
+            <main className="app-shell__body">
+              <div className="app-shell__frame">{content}</div>
+            </main>
+          </div>
+        </div>
+      </div>
       <AccountModal />
       <LeaveBattleDialog
         open={pendingLeave !== null}
@@ -502,7 +544,6 @@ function AppInner() {
       {showOnboarding && catalog && page === "landing" && (
         <OnboardingModal onDone={handleOnboardingDone} />
       )}
-      {content}
     </>
   );
 }

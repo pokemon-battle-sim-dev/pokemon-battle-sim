@@ -26,11 +26,13 @@
 }
 
 .theme-toggle.is-dark .theme-toggle__disc {
-  scale: 1.7;
+  scale: 1.5;
 }
 
 .theme-toggle.is-dark .theme-toggle__bite {
-  translate: calc(var(--space-4) * -0.8) var(--space-0_5);
+  /* Offset the bite just enough to carve a crescent out of the disc; the
+     previous almost-full-width shift clipped the whole moon away. */
+  translate: calc(var(--space-4) * -0.26) var(--space-0_5);
   transition-delay: 60ms;
 }
 
