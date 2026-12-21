@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import type { PokedexCatalog, TeamEntryInput } from "../types";
 import { useTeamBuilder } from "../store/teamBuilder";
+import { useAccount } from "../store/account";
 import { useTodayKey } from "../hooks/useTodayKey";
 import {
   ensureEvaluated,
@@ -32,13 +33,14 @@ import {
   ZapIcon,
 } from "../components/Icons";
 import { DailyBattleView } from "../components/daily/DailyBattleView";
+import { DailyRail } from "../components/daily/DailyRail";
 import { PokemonAnimatedSprite } from "../components/PokemonAnimatedSprite";
+import "../components/daily/daily-hub.css";
 import {
   badgeName,
   clearBadgeForTier,
   dayUnit,
   formatDateLabel,
-  isZh,
   nextRankOf,
   rankColorClass,
   rankName,
@@ -60,11 +62,6 @@ function loadEvaluated(dayKey: string): DailyChallengeState {
   const next = ensureEvaluated(loadDailyState(), dayKey);
   saveDailyState(next);
   return next;
-}
-
-function aiLabel(ai: "normal" | "hard", lang: string | undefined): string {
-  if (isZh(lang)) return ai === "hard" ? "困难" : "普通";
-  return ai === "hard" ? "Hard" : "Normal";
 }
 
 function TypeChip({ type, small = false }: { type: string; small?: boolean }) {
@@ -125,13 +122,9 @@ function TeamPreview({
 }) {
   if (team.length === 0) {
     return (
-      <div className="mt-4 flex flex-col items-start gap-3 rounded-2xl border border-dashed border-border-strong bg-surface px-4 py-5 sm:flex-row sm:items-center sm:justify-between">
-        <p className="m-0 max-w-xl text-sm leading-relaxed text-fg-secondary">{copy.hero.teamEmpty}</p>
-        <button
-          type="button"
-          className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-border bg-surface-raised px-3.5 py-2 text-sm font-semibold text-fg transition-colors hover:bg-surface-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-          onClick={onGoTeam}
-        >
+      <div className="daily-preview-empty">
+        <p>{copy.hero.teamEmpty}</p>
+        <button type="button" className="daily-secondary" onClick={onGoTeam}>
           <BookIcon size={15} />
           {copy.hero.editTeam}
           <ArrowRightIcon size={14} />
@@ -141,53 +134,41 @@ function TeamPreview({
   }
   const shown = team.slice(0, max);
   return (
-    <div className="mt-4">
-      <div
-        className={`grid gap-2.5 sm:grid-cols-2 ${
-          shown.length === 4 ? "xl:grid-cols-2" : "xl:grid-cols-3"
-        }`}
-      >
+    <div className="daily-preview">
+      <div className="daily-preview__list">
         {shown.map((entry, index) => {
           const p = entry.pokemon;
           return (
-            <div
-              key={entry.id}
-              className="flex min-w-0 items-center gap-3 rounded-2xl border border-border bg-surface px-3 py-2.5"
-            >
-              <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-surface-active font-display text-2xs font-semibold text-fg-secondary">
-                {index + 1}
-              </span>
-              <span className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-border bg-surface-raised">
+            <div key={entry.id} className="daily-preview__slot">
+              <span className="daily-preview__index">{index + 1}</span>
+              <span className="daily-preview__sprite">
                 <PokemonAnimatedSprite
                   species={p.name}
                   side="front"
                   alt=""
                   loading="lazy"
-                  className="h-full w-full object-contain p-0.5"
                 />
               </span>
-              <span className="min-w-0 flex-1">
-                <span className="block truncate text-sm font-semibold text-fg">
-                  {p.nickname || titleCase(p.name)}
-                </span>
-                <span className="mt-1 flex flex-wrap items-center gap-1">
+              <span className="daily-preview__body">
+                <span className="daily-preview__name">{p.nickname || titleCase(p.name)}</span>
+                <span className="daily-preview__types">
                   {p.types.map((type) => (
                     <TypeChip key={type} type={type} small />
                   ))}
                 </span>
               </span>
-              <span className="shrink-0 font-display text-2xs text-muted">Lv.{p.level ?? 50}</span>
+              <span className="daily-preview__level">Lv.{p.level ?? 50}</span>
             </div>
           );
         })}
       </div>
       {team.length > max && (
-        <p className="m-0 mt-3 flex items-start gap-2 rounded-xl border border-warning/30 bg-warning/10 px-3.5 py-2.5 text-xs leading-relaxed text-warning">
+        <p className="daily-preview__warning">
           <ShieldIcon size={14} />
           {formatCopy(copy.hero.teamTooBig, { count: team.length, max })}
         </p>
       )}
-      <p className="m-0 mt-3 text-xs text-muted">{copy.hero.noStreakRisk}</p>
+      <p className="daily-preview__note">{copy.hero.noStreakRisk}</p>
     </div>
   );
 }
@@ -577,6 +558,8 @@ export function DailyChallengePage({
   const copy = getDailyCopy(lang);
   const todayKey = useTodayKey();
   const { team } = useTeamBuilder();
+  const { account } = useAccount();
+  const trainerName = account?.displayName || account?.username || null;
   const [state, setState] = useState<DailyChallengeState>(() => loadEvaluated(todayKey));
   const [mode, setMode] = useState<"hub" | "battle">("hub");
   const [battleDayKey, setBattleDayKey] = useState<string | null>(null);
@@ -630,11 +613,7 @@ export function DailyChallengePage({
   }
 
   const backButton = (
-    <button
-      type="button"
-      className="inline-flex items-center gap-1.5 rounded-xl border border-transparent px-2.5 py-1.5 text-sm font-medium text-fg-secondary transition-colors hover:bg-surface hover:text-fg focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-      onClick={onExit}
-    >
+    <button type="button" className="daily-back" onClick={onExit}>
       <ArrowLeftIcon size={15} />
       {copy.back}
     </button>
@@ -642,14 +621,14 @@ export function DailyChallengePage({
 
   if (!catalog || !boss) {
     return (
-      <div className="daily-page mx-auto w-full max-w-3xl px-4 py-8 sm:px-6">
-        {backButton}
-        <div className="mt-5 rounded-3xl border border-border bg-surface-raised p-6 sm:p-8">
-          <span className="font-display text-2xs font-semibold uppercase tracking-[0.16em] text-accent">
-            {copy.eyebrow}
-          </span>
-          <h1 className="m-0 mt-2 font-heading text-2xl font-semibold text-fg sm:text-3xl">{copy.title}</h1>
-          <p className="m-0 mt-3 text-sm leading-relaxed text-fg-secondary">{copy.common.unavailable}</p>
+      <div className="daily-page daily-hub daily-hub--state">
+        <div className="daily-hub__inner">
+          {backButton}
+          <div className="daily-state-card">
+            <span className="daily-hero__eyebrow">{copy.eyebrow}</span>
+            <h1>{copy.title}</h1>
+            <p>{copy.common.unavailable}</p>
+          </div>
         </div>
       </div>
     );
@@ -673,169 +652,128 @@ export function DailyChallengePage({
   const earnedTierBadge = todayRecord?.won ? clearBadgeForTier(info.tierId).id : null;
 
   return (
-    <div className="daily-page relative min-h-screen overflow-hidden bg-bg text-fg">
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-x-0 top-0 h-[460px] opacity-90"
-        style={{
-          background:
-            "radial-gradient(60% 100% at 15% 0%, color-mix(in srgb, var(--color-danger) 16%, transparent) 0%, transparent 65%), radial-gradient(45% 80% at 90% 5%, color-mix(in srgb, var(--color-accent) 12%, transparent) 0%, transparent 70%)",
-        }}
-      />
-      <div className="relative mx-auto w-full max-w-6xl px-4 pb-16 pt-5 sm:px-6 lg:pt-8">
+    <div className="daily-page daily-hub">
+      <div aria-hidden="true" className="daily-hub__glow" />
+      <div className="daily-hub__inner">
         {backButton}
 
-        <section className="mt-4 grid gap-4 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,0.85fr)]">
-          <div className="relative flex flex-col justify-between overflow-hidden rounded-3xl border border-border bg-surface-raised p-5 shadow-lg sm:p-8">
-            <div
-              aria-hidden="true"
-              className="pointer-events-none absolute -right-16 -top-20 h-64 w-64 rounded-full bg-primary opacity-20 blur-3xl"
-            />
-            <div className="relative">
-              <span className="inline-flex items-center gap-2 rounded-full border border-accent/30 bg-accent/10 px-3 py-1.5 font-display text-2xs font-semibold uppercase tracking-[0.16em] text-accent">
-                <SparklesIcon size={13} />
-                {copy.eyebrow} · {formatDateLabel(todayKey, lang)}
-              </span>
-              <h1 className="m-0 mt-4 max-w-xl font-heading text-3xl font-semibold leading-[1.08] tracking-tight text-fg sm:text-4xl">
-                {copy.title}
-              </h1>
-              <p className="m-0 mt-4 max-w-xl text-sm leading-relaxed text-fg-secondary sm:text-base">
-                {copy.subtitle}
-              </p>
-              <div className="mt-5 flex flex-wrap items-center gap-2">
-                <span className="inline-flex items-center gap-1.5 rounded-full border border-border bg-surface px-3 py-1.5 text-xs font-medium text-fg">
-                  <TrophyIcon size={13} />
+        <section className="daily-layout" aria-label={copy.title}>
+          <div className="daily-main">
+            <article className="daily-hero" aria-labelledby="daily-hero-title">
+              <div className="daily-hero__art" aria-hidden="true">
+                <span className="daily-hero__beam" />
+                <span className="daily-hero__ball" />
+                <span className="daily-hero__star daily-hero__star--one" />
+                <span className="daily-hero__star daily-hero__star--two" />
+                <span className="daily-hero__star daily-hero__star--three" />
+                <span className="daily-hero__star daily-hero__star--four" />
+                <PokemonAnimatedSprite
+                  species={boss.entries[0]?.pokemon.name}
+                  side="front"
+                  alt=""
+                  className="daily-hero__boss"
+                />
+                {team[0] ? (
+                  <PokemonAnimatedSprite
+                    species={team[0].pokemon.name}
+                    side="back"
+                    alt=""
+                    className="daily-hero__ally"
+                  />
+                ) : (
+                  <span className="daily-hero__ally daily-hero__ally--empty" />
+                )}
+                <span className="daily-hero__vs">VS</span>
+                <span className="daily-hero__plaque">
                   {tierLabel(info.tier, copy)} · {info.tier.id}
                 </span>
-                <span className="inline-flex items-center gap-1.5 rounded-full border border-border bg-surface px-3 py-1.5 text-xs font-medium text-fg-secondary">
-                  <ClockIcon size={13} />
-                  {formatCopy(copy.hero.season, { season: info.seasonIndex + 1 })}
-                </span>
-                <span className="inline-flex items-center gap-1.5 rounded-full border border-border bg-surface px-3 py-1.5 text-xs font-medium text-fg-secondary">
-                  {formatCopy(copy.hero.seasonDay, { day: info.cycleDay + 1 })}
-                </span>
-                <span className="inline-flex items-center gap-1.5 rounded-full border border-border bg-surface px-3 py-1.5 text-xs font-medium text-fg-secondary">
-                  <ClockIcon size={13} />
-                  {formatDateLabel(todayKey, lang)}
-                </span>
               </div>
-            </div>
 
-            <div className="relative mt-6 flex flex-wrap items-center gap-2.5">
-              <button
-                type="button"
-                className="inline-flex items-center justify-center gap-2 rounded-xl border border-transparent bg-primary px-5 py-3 text-sm font-semibold text-on-primary shadow-md transition-all hover:brightness-110 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-                onClick={primaryAction}
-              >
-                {canStart ? <SwordsIcon size={17} /> : <BookIcon size={17} />}
-                {primaryLabel}
-                <ArrowRightIcon size={16} />
-              </button>
-              {canStart && (
-                <button
-                  type="button"
-                  className="inline-flex items-center justify-center gap-2 rounded-xl border border-border bg-surface px-4 py-3 text-sm font-semibold text-fg transition-colors hover:bg-surface-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-                  onClick={onGoTeam}
-                >
-                  {copy.hero.editTeam}
-                </button>
-              )}
-              {!canStart && (
-                <span className="text-xs text-fg-secondary">{copy.hero.teamEmpty}</span>
-              )}
-            </div>
-          </div>
-
-          <aside className="relative flex flex-col overflow-hidden rounded-3xl border border-primary/30 bg-surface-raised p-5 shadow-lg sm:p-6">
-            <div
-              aria-hidden="true"
-              className="pointer-events-none absolute -bottom-16 -right-8 select-none font-heading text-[9rem] font-semibold leading-none text-primary opacity-10"
-            >
-              {info.tier.id}
-            </div>
-            <div className="relative flex items-center justify-between gap-2">
-              <span className="font-display text-2xs font-semibold uppercase tracking-[0.16em] text-primary">
-                {copy.hero.today}
-              </span>
-              <span className="rounded-full border border-primary/30 bg-primary/10 px-2.5 py-1 font-display text-2xs font-semibold text-primary">
-                {info.tier.id} · {aiLabel(info.tier.ai, lang)}
-              </span>
-            </div>
-            <h2 className="relative m-0 mt-3 font-heading text-2xl font-semibold tracking-tight text-fg">
-              {tierLabel(info.tier, copy)}
-            </h2>
-            <p className="relative m-0 mt-2.5 text-sm leading-relaxed text-fg-secondary">
-              {copy.tiers[info.tierId].body}
-            </p>
-
-            <dl className="relative m-0 mt-5 grid grid-cols-2 gap-2">
-              <div className="rounded-2xl border border-border bg-surface px-3.5 py-3">
-                <dt className="font-display text-2xs uppercase tracking-[0.12em] text-muted">{copy.hero.bossSize}</dt>
-                <dd className="m-0 mt-1 inline-flex items-baseline gap-1 font-heading text-xl font-semibold text-fg">
-                  {info.tier.teamSize}
-                  <span className="font-sans text-2xs font-normal text-fg-secondary">Pokémon</span>
-                </dd>
-              </div>
-              <div className="rounded-2xl border border-border bg-surface px-3.5 py-3">
-                <dt className="font-display text-2xs uppercase tracking-[0.12em] text-muted">{copy.hero.ai}</dt>
-                <dd className="m-0 mt-1 inline-flex items-baseline gap-1 font-heading text-xl font-semibold text-fg">
-                  {aiLabel(info.tier.ai, lang)}
-                  <span className="font-sans text-2xs font-normal text-fg-secondary">{copy.hero.level}</span>
-                </dd>
-              </div>
-              <div className="col-span-2 flex items-center justify-between gap-3 rounded-2xl border border-accent/30 bg-accent/5 px-3.5 py-3">
-                <div>
-                  <dt className="font-display text-2xs uppercase tracking-[0.12em] text-muted">
-                    {copy.hero.firstReward}
-                  </dt>
-                  <dd className="m-0 mt-1 font-heading text-xl font-semibold leading-none text-accent">
-                    +{info.tier.baseCp} <span className="font-display text-sm font-semibold">{copy.hero.cpUnit}</span>
-                  </dd>
+              <div className="daily-hero__copy">
+                <span className="daily-hero__eyebrow">
+                  <SparklesIcon size={12} />
+                  {copy.eyebrow} · {formatDateLabel(todayKey, lang)}
+                </span>
+                <h1 id="daily-hero-title" className="daily-hero__title">
+                  {copy.title}
+                </h1>
+                <p className="daily-hero__desc">{copy.subtitle}</p>
+                <ul className="daily-meta" aria-label={copy.hero.today}>
+                  <li>
+                    <TrophyIcon size={13} />
+                    {tierLabel(info.tier, copy)} · {info.tier.id}
+                  </li>
+                  <li>
+                    <ClockIcon size={13} />
+                    {formatCopy(copy.hero.season, { season: info.seasonIndex + 1 })}
+                  </li>
+                  <li>{formatCopy(copy.hero.seasonDay, { day: info.cycleDay + 1 })}</li>
+                  <li>{formatDateLabel(todayKey, lang)}</li>
+                </ul>
+                <div className="daily-reward">
+                  <SparklesIcon size={13} />
+                  <strong>
+                    +{info.tier.baseCp} {copy.hero.cpUnit}
+                  </strong>
+                  <span>{firstWinDone ? copy.entry.firstWinDone : copy.entry.firstWinReady}</span>
+                  {firstWinDone && <CheckIcon size={13} />}
                 </div>
-                <span
-                  className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-2xs font-semibold ${
-                    firstWinDone
-                      ? "border-success/30 bg-success/10 text-success"
-                      : "border-accent/30 bg-accent/10 text-accent"
-                  }`}
-                >
-                  {firstWinDone ? <CheckIcon size={12} /> : <SparklesIcon size={12} />}
-                  {firstWinDone ? copy.entry.firstWinDone : copy.entry.firstWinReady}
-                </span>
+                <div className="daily-hero__actions">
+                  <button type="button" className="daily-primary" onClick={primaryAction}>
+                    {canStart ? <SwordsIcon size={17} /> : <BookIcon size={17} />}
+                    {primaryLabel}
+                    <ArrowRightIcon size={16} />
+                  </button>
+                  {canStart && (
+                    <button type="button" className="daily-secondary" onClick={onGoTeam}>
+                      {copy.hero.editTeam}
+                    </button>
+                  )}
+                  {!canStart && <span className="daily-hero__hint">{copy.hero.teamEmpty}</span>}
+                </div>
               </div>
-            </dl>
-          </aside>
-        </section>
+            </article>
 
-        <section className="mt-5 rounded-3xl border border-border bg-surface-raised p-4 sm:p-5">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <h2 className="m-0 font-heading text-lg font-semibold tracking-tight text-fg sm:text-xl">
-                {copy.hero.teamTitle}
-              </h2>
-              <p className="m-0 mt-1 font-display text-2xs font-semibold uppercase tracking-[0.12em] text-muted">
-                {formatCopy(copy.hero.teamCount, { count: team.length, max: maxTeam })}
-              </p>
-            </div>
-            <button
-              type="button"
-              className="inline-flex items-center gap-1.5 rounded-xl border border-border bg-surface px-3.5 py-2 text-sm font-semibold text-fg transition-colors hover:bg-surface-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-              onClick={onGoTeam}
+            <section
+              className="daily-rail-card daily-squad-card"
+              aria-labelledby="daily-squad-title"
             >
-              {copy.hero.editTeam}
-              <ArrowRightIcon size={14} />
-            </button>
+              <div className="daily-squad-card__head">
+                <div>
+                  <h2 id="daily-squad-title" className="daily-section-title">
+                    {copy.hero.teamTitle}
+                  </h2>
+                  <p className="daily-squad-card__count">
+                    {formatCopy(copy.hero.teamCount, { count: team.length, max: maxTeam })}
+                  </p>
+                </div>
+                <button type="button" className="daily-secondary" onClick={onGoTeam}>
+                  {copy.hero.editTeam}
+                  <ArrowRightIcon size={14} />
+                </button>
+              </div>
+              {firstWinDone && (
+                <p className="daily-hint">
+                  <SparklesIcon size={14} />
+                  {copy.hero.practiceHint}
+                </p>
+              )}
+              <TeamPreview team={team} max={maxTeam} copy={copy} onGoTeam={onGoTeam} />
+            </section>
           </div>
-          {firstWinDone && (
-            <p className="m-0 mt-3 flex items-start gap-2 rounded-xl border border-info/30 bg-info/10 px-3.5 py-2.5 text-xs leading-relaxed text-info">
-              <SparklesIcon size={14} />
-              {copy.hero.practiceHint}
-            </p>
-          )}
-          <TeamPreview team={team} max={maxTeam} copy={copy} onGoTeam={onGoTeam} />
+
+          <DailyRail
+            info={info}
+            boss={boss}
+            state={state}
+            todayKey={todayKey}
+            copy={copy}
+            lang={lang}
+            trainerName={trainerName}
+          />
         </section>
 
-        <section className="mt-8" aria-labelledby="daily-boss-title">
+        <section className="daily-boss-section mt-8" aria-labelledby="daily-boss-title">
           <div className="mb-4 flex flex-wrap items-end justify-between gap-2">
             <div>
               <span className="font-display text-2xs font-semibold uppercase tracking-[0.16em] text-accent">
