@@ -641,6 +641,10 @@
   }
 }
 
+.home-tower-entry {
+  min-width: 0;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .tower-spinner {
     animation-duration: 2.4s;
