@@ -10,6 +10,9 @@ import { TypeChartPage } from "./pages/TypeChartPage";
 import { AccountPage } from "./pages/AccountPage";
 import { PvpPage } from "./pages/PvpPage";
 import { PvpBattlePage } from "./pages/PvpBattlePage";
+import { GamesHubPage } from "./pages/GamesHubPage";
+import { MyTeamsPage } from "./pages/MyTeamsPage";
+import { ChampionPage } from "./pages/ChampionPage";
 import { ReferencePage } from "./components/reference/ReferencePage";
 import { parsePvpHash, pvpBattleHash, type PvpRoute } from "./api/pvpAdapter";
 import { useBootstrap } from "./hooks/useBootstrap";
@@ -544,15 +547,14 @@ function AppInner() {
     // static catalog in components/reference (S1): read-only previews, honest
     // deferred empty states, and one local quiz prototype.
     content = <ReferencePage pageId={refPageId} />;
-  } else if (
-    page === "games" ||
-    page === "tower" ||
-    page === "teams" ||
-    page === "champion"
-  ) {
-    const placeholderId: RailNavId =
-      page === "teams" ? "myTeams" : page;
-    const placeholder = RAIL_ITEMS[placeholderId];
+  } else if (page === "games") {
+    content = <GamesHubPage online={backendOnline} />;
+  } else if (page === "teams") {
+    content = <MyTeamsPage onOpenBuilder={() => handleRailSelect("team")} />;
+  } else if (page === "champion") {
+    content = <ChampionPage />;
+  } else if (page === "tower") {
+    const placeholder = RAIL_ITEMS.tower;
     content = (
       <div className="app">
         <div className="page-heading">
