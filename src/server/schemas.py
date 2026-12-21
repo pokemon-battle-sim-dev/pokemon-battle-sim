@@ -183,6 +183,15 @@ class LobbyResponse(BaseModel):
     created_at: int
 
 
+class PvpForfeitResponse(BaseModel):
+    """Result of a PvP forfeit; ``winner`` is in canonical seat terms."""
+
+    battle_id: str
+    status: Literal["finished"]
+    winner: Literal["player", "opponent"]
+    forfeited_by: Literal["player", "opponent"]
+
+
 class BattleEventResponse(BaseModel):
     type: str = Field(description="Event type (see BATTLE_EVENT_PROTOCOL.md).")
     actor: Optional[str] = Field(default=None, description="The acting/instigating side: 'player' | 'opponent' | null.")

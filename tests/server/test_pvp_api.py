@@ -445,3 +445,190 @@ def test_pvp_moves_never_auto_resolve_opponent(monkeypatch, tmp_path):
         after = client.get(f"/api/v1/battles/{bid}", headers=_auth(host_token)).json()
         if after["status"] != "finished":
             assert after["turn_count"] == turn + 1
+
+
+# ---------------------------------------------------------------------------
+# Forfeit: a leaving player awards the win to the opponent
+# ---------------------------------------------------------------------------
+def test_pvp_forfeit_by_host_awards_guest_and_persists(monkeypatch, tmp_path):
+    _setup_env(monkeypatch, tmp_path)
+    client = make_client()
+    host_token, _ = _register(client, "ash")
+    guest_token, _ = _register(client, "misty")
+    _, lobby = _start_battle(client, host_token, guest_token)
+    bid = lobby["battle_id"]
+
+    # Host parks a move; the guest still owes theirs.
+    parked = client.post(
+        f"/api/v1/battles/{bid}/moves", json={"move_index": 0}, headers=_auth(host_token)
+    )
+    assert parked.status_code == 200, parked.text
+    before = client.get(f"/api/v1/battles/{bid}/events", headers=_auth(guest_token)).json()
+
+    forfeited = client.post(f"/api/v1/pvp/battles/{bid}/forfeit", headers=_auth(host_token))
+    assert forfeited.status_code == 200, forfeited.text
+    assert forfeited.json() == {
+        "battle_id": bid,
+        "status": "finished",
+        "winner": "opponent",
+        "forfeited_by": "player",
+    }
+
+    for token in (host_token, guest_token):
+        state = client.get(f"/api/v1/battles/{bid}", headers=_auth(token)).json()
+        assert state["status"] == "finished"
+        assert state["winner"] == "opponent"
+        assert state["battle_type"] == "pvp"
+        assert state["pending_sides"] == [] and state["owed_sides"] == []
+        assert state["needs_switch"] is False
+        assert state["available_actions"] == {
+            "move": False,
+            "switch": False,
+            "needs_switch": False,
+            "finished": True,
+        }
+
+    result = client.get(f"/api/v1/battles/{bid}/result", headers=_auth(guest_token)).json()
+    assert result["finished"] is True
+    assert result["winner"] == "opponent"
+    assert result["turn_count"] == 1
+
+    # No events exist yet (the parked move was never resolved), so the closed
+    # event cursor is 0/-1 and the full tail is fetched without a query cursor.
+    assert before["events"] == []
+    tail = client.get(
+        f"/api/v1/battles/{bid}/events",
+        headers=_auth(guest_token),
+    ).json()
+    assert len(tail["events"]) == 1
+    closing = tail["events"][0]
+    assert closing["type"] == "battle_end"
+    assert closing["sequence"] == before["latest_sequence"] + 1
+    assert "forfeited" in closing["text"].lower()
+
+    # No further moves or second forfeit are accepted after the concession.
+    late_move = client.post(
+        f"/api/v1/battles/{bid}/moves", json={"move_index": 0}, headers=_auth(guest_token)
+    )
+    assert late_move.status_code == 409
+    assert late_move.json()["detail"]["code"] == "BATTLE_FINISHED"
+    again = client.post(f"/api/v1/pvp/battles/{bid}/forfeit", headers=_auth(guest_token))
+    assert again.status_code == 409
+    assert again.json()["detail"]["code"] == "BATTLE_FINISHED"
+
+    # A fresh app instance hydrates the finished battle from storage.
+    restarted = make_client()
+    restored = restarted.get(f"/api/v1/battles/{bid}", headers=_auth(guest_token)).json()
+    assert restored["status"] == "finished" and restored["winner"] == "opponent"
+
+
+def test_pvp_forfeit_by_guest_awards_host(monkeypatch, tmp_path):
+    _setup_env(monkeypatch, tmp_path)
+    client = make_client()
+    host_token, _ = _register(client, "ash")
+    guest_token, _ = _register(client, "misty")
+    _, lobby = _start_battle(client, host_token, guest_token)
+    bid = lobby["battle_id"]
+
+    parked = client.post(
+        f"/api/v1/battles/{bid}/moves", json={"move_index": 0}, headers=_auth(host_token)
+    )
+    assert parked.status_code == 200, parked.text
+
+    forfeited = client.post(f"/api/v1/pvp/battles/{bid}/forfeit", headers=_auth(guest_token))
+    assert forfeited.status_code == 200, forfeited.text
+    assert forfeited.json() == {
+        "battle_id": bid,
+        "status": "finished",
+        "winner": "player",
+        "forfeited_by": "opponent",
+    }
+
+    host_state = client.get(f"/api/v1/battles/{bid}", headers=_auth(host_token)).json()
+    guest_state = client.get(f"/api/v1/battles/{bid}", headers=_auth(guest_token)).json()
+    assert host_state["status"] == "finished" and host_state["winner"] == "player"
+    assert guest_state["status"] == "finished" and guest_state["winner"] == "player"
+    assert guest_state["pending_sides"] == [] and guest_state["owed_sides"] == []
+    assert guest_state["available_actions"]["finished"] is True
+    assert host_state["turn_count"] == 1
+
+
+def test_pvp_forfeit_requires_participant_and_existing_pvp_battle(monkeypatch, tmp_path):
+    _setup_env(monkeypatch, tmp_path)
+    client = make_client()
+    host_token, _ = _register(client, "ash")
+    guest_token, _ = _register(client, "misty")
+    third_token, _ = _register(client, "brock")
+    _, lobby = _start_battle(client, host_token, guest_token)
+    bid = lobby["battle_id"]
+    url = f"/api/v1/pvp/battles/{bid}/forfeit"
+
+    missing = client.post(url)
+    assert missing.status_code == 401
+    assert missing.json()["detail"]["code"] == "AUTH_REQUIRED"
+    bad = client.post(url, headers=_auth("garbage"))
+    assert bad.status_code == 401
+    assert bad.json()["detail"]["code"] == "INVALID_TOKEN"
+    outsider = client.post(url, headers=_auth(third_token))
+    assert outsider.status_code == 403
+    assert outsider.json()["detail"]["code"] == "NOT_A_PARTICIPANT"
+    unknown = client.post(
+        "/api/v1/pvp/battles/00000000-0000-0000-0000-000000000000/forfeit",
+        headers=_auth(host_token),
+    )
+    assert unknown.status_code == 404
+    assert unknown.json()["detail"]["code"] == "BATTLE_NOT_FOUND"
+
+    # Rejected attempts never touch the battle: both seats still owe an action.
+    still_active = client.get(f"/api/v1/battles/{bid}", headers=_auth(host_token)).json()
+    assert still_active["status"] == "waiting_for_action"
+    assert still_active["winner"] is None
+    assert still_active["owed_sides"] == ["player", "opponent"]
+
+    # The PvP endpoint never ends a legacy AI battle.
+    ai_created = client.post(
+        "/api/v1/battles",
+        json={"player_team": _team("a"), "opponent_team": _team("b"), "mode": "fast"},
+    )
+    ai_id = ai_created.json()["battle_id"]
+    ai_forfeit = client.post(
+        f"/api/v1/pvp/battles/{ai_id}/forfeit", headers=_auth(host_token)
+    )
+    assert ai_forfeit.status_code == 404
+    assert ai_forfeit.json()["detail"]["code"] == "BATTLE_NOT_FOUND"
+    ai_state = client.get(f"/api/v1/battles/{ai_id}").json()
+    assert ai_state["status"] == "waiting_for_action" and ai_state["winner"] is None
+
+
+def test_pvp_forfeit_after_natural_finish_is_conflict(monkeypatch, tmp_path):
+    _setup_env(monkeypatch, tmp_path)
+    client = make_client()
+    host_token, _ = _register(client, "ash")
+    guest_token, _ = _register(client, "misty")
+    # Single-Pokémon teams so the faster guest's first hit ends the battle
+    # outright (a two-Pokémon team would stop at WAITING_FOR_SWITCH instead).
+    _, lobby = _start_battle(
+        client,
+        host_token,
+        guest_token,
+        team_to_json([{"id": "a1", "pokemon": make_pokemon(
+            "amon", hp=10, speed=10, moves=[make_move("tackle", power=40)])}]),
+        team_to_json([{"id": "b1", "pokemon": make_pokemon(
+            "bmon", hp=500, speed=200, moves=[make_move("tackle", power=250)])}]),
+    )
+    bid = lobby["battle_id"]
+    assert client.post(
+        f"/api/v1/battles/{bid}/moves", json={"move_index": 0}, headers=_auth(host_token)
+    ).status_code == 200
+    decided = client.post(
+        f"/api/v1/battles/{bid}/moves", json={"move_index": 0}, headers=_auth(guest_token)
+    )
+    assert decided.json()["status"] == "finished"
+    assert decided.json()["winner"] == "opponent"
+
+    for token in (host_token, guest_token):
+        late = client.post(f"/api/v1/pvp/battles/{bid}/forfeit", headers=_auth(token))
+        assert late.status_code == 409
+        assert late.json()["detail"]["code"] == "BATTLE_FINISHED"
+    final = client.get(f"/api/v1/battles/{bid}", headers=_auth(host_token)).json()
+    assert final["status"] == "finished" and final["winner"] == "opponent"

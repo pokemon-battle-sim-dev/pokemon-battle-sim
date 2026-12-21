@@ -804,6 +804,12 @@ const en = {
     finishReturn: "Back to PvP lobby",
     sessionMissing:
       "No active PvP battle was found for this link. Return to the lobby to start a new duel.",
+    forfeitTitle: "Leave and forfeit this PvP battle?",
+    forfeitBody:
+      "Your opponent will be awarded the win as soon as you concede. This cannot be undone.",
+    forfeitStay: "Keep Battling",
+    forfeitConfirm: "Forfeit & Leave",
+    forfeiting: "Forfeiting…",
   },
 };
 

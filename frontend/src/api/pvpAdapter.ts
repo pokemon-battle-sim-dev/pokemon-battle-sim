@@ -11,6 +11,15 @@ export interface PvpLobby {
   created_at: string;
 }
 
+export interface PvpForfeitResponse {
+  battle_id: string;
+  status: "finished";
+  /** Canonical seat that won (the seat opposite the player who forfeited). */
+  winner: PvpSeat;
+  /** Canonical seat that conceded. */
+  forfeited_by: PvpSeat;
+}
+
 export interface RawPvpBattleState extends Omit<BattleStateResponse, "mode"> {
   mode: string;
   battle_type: "ai" | "pvp";

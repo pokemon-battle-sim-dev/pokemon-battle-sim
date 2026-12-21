@@ -12,7 +12,7 @@ import type {
 } from "../types";
 import type { PublicAccountProfile } from "../data/accountStore";
 import { getLanguage } from "../i18n";
-import type { PvpLobby, RawPvpBattleState } from "./pvpAdapter";
+import type { PvpForfeitResponse, PvpLobby, RawPvpBattleState } from "./pvpAdapter";
 
 const BASE = "/api/v1";
 
@@ -223,6 +223,11 @@ export const api = {
     request<unknown>(`/battles/${encodeURIComponent(battleId)}/switch`, {
       method: "POST",
       body: JSON.stringify({ target_index: targetIndex }),
+    }),
+
+  forfeitPvpBattle: (battleId: string) =>
+    request<PvpForfeitResponse>(`/pvp/battles/${encodeURIComponent(battleId)}/forfeit`, {
+      method: "POST",
     }),
 
   // ---- Trainer accounts (server-side register/login/JWT + cross-device sync) ----

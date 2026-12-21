@@ -28,6 +28,7 @@ from src.server.schemas import (
     CreateLobbyRequest,
     JoinLobbyRequest,
     LobbyResponse,
+    PvpForfeitResponse,
 )
 from src.server.session_manager import BattleSessionManager
 
@@ -186,3 +187,54 @@ async def join_lobby(
             raise _http_error(404, "LOBBY_NOT_FOUND", "Lobby not found.")
         raise _http_error(409, "LOBBY_FULL", "This lobby has already been joined.")
     return _lobby_response(pvp_db.get_lobby(normalized))
+
+
+@router.post(
+    "/pvp/battles/{battle_id}/forfeit",
+    response_model=PvpForfeitResponse,
+    tags=["pvp"],
+    summary="Forfeit a PvP battle",
+    description=(
+        "Concede an in-progress PvP battle. Only a participant may forfeit; the "
+        "other seat is declared the winner and polling clients observe FINISHED."
+    ),
+)
+async def forfeit_battle(
+    battle_id: str,
+    user_id: str = Depends(get_current_user),
+    manager: BattleSessionManager = Depends(get_manager),
+) -> Dict[str, Any]:
+    """Mark a PvP battle finished with the opponent as winner."""
+    participants = manager.get_participants(battle_id)
+    if participants is None:
+        raise _http_error(404, "BATTLE_NOT_FOUND", "Battle not found.")
+    seat = manager.seat_for_user(battle_id, user_id)
+    if seat is None:
+        raise _http_error(403, "NOT_A_PARTICIPANT", "You are not a participant in this battle.")
+
+    try:
+        lock = manager.get_lock(battle_id)
+    except KeyError:
+        raise _http_error(404, "BATTLE_NOT_FOUND", "Battle not found.")
+    async with lock:
+        try:
+            session = manager.get_session(battle_id)
+        except KeyError:
+            raise _http_error(404, "BATTLE_NOT_FOUND", "Battle not found.")
+        try:
+            result = session.forfeit_pvp(seat)
+        except ValueError as exc:
+            message = str(exc)
+            if message == "battle is already finished":
+                raise _http_error(409, "BATTLE_FINISHED", "This battle has already finished.")
+            if message == "battle is not a pvp battle":
+                raise _http_error(404, "BATTLE_NOT_FOUND", "Battle not found.")
+            raise _http_error(409, "INVALID_STATE", message)
+        manager.save_session(battle_id)
+
+    return {
+        "battle_id": battle_id,
+        "status": "finished",
+        "winner": result.winner,
+        "forfeited_by": seat,
+    }
