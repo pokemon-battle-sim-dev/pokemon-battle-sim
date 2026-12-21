@@ -1,8 +1,8 @@
 /* Tactile card, badge, and arena polish inspired by modern team builders
  * (pokemonbuilder.app / ensinho/pokemonTeamBuilder).
  *
- * Pure visual layer using existing CSS theme variables so all four themes
- * (classic, light, ocean, meadow) stay harmonious.
+ * Pure visual layer using the semantic theme variables so all six palettes
+ * (dark, eclipse, midnight, daybreak, light, solar) stay harmonious.
  */
 
 .mon-card {

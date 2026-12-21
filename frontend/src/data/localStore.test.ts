@@ -65,7 +65,7 @@ describe("createLocalStore", () => {
 
   it("clear resets to empty", async () => {
     const store = createLocalStore();
-    await store.save({ teams: [makeTeam("t1")], settings: { theme: "classic", language: "en" } });
+    await store.save({ teams: [makeTeam("t1")], settings: { theme: "dark", language: "en" } });
     await store.clear();
     expect((await store.load()).teams).toEqual([]);
   });

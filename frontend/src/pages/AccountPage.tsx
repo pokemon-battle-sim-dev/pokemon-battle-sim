@@ -18,6 +18,7 @@ import {
   getBannerGradient,
 } from "../utils/trainerProfile";
 import { ArrowLeftIcon, SwordsIcon, TrashIcon } from "../components/Icons";
+import { ThemePicker } from "../theme/ThemePicker";
 import "../styles/account-hub.css";
 
 export function AccountPage({
@@ -463,6 +464,7 @@ export function AccountPage({
 
           {tab === "overview" && (
             <>
+              <ThemePicker />
               <section>
                 <h2 style={{ margin: "0 0 10px", fontSize: "1.05rem" }}>
                   {isZh ? "头衔与成就墙" : "Titles & Achievements"}

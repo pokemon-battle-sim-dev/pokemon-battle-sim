@@ -48,10 +48,24 @@ const zh: Translation = {
 
   theme: {
     label: "主题",
-    classic: "经典深海",
-    light: "明朗实验室",
-    ocean: "碧蓝洋流",
-    meadow: "森野草场",
+    switchToLight: "切换到浅色主题",
+    switchToDark: "切换到深色主题",
+    chooseTitle: "外观主题",
+    chooseDescription: "六套配色，三组明暗。顶部按钮在组内切换；在这里可以选择任意一套。",
+    darkGroup: "夜间",
+    lightGroup: "日间",
+    dark: "暗夜",
+    eclipse: "日蚀",
+    midnight: "午夜",
+    daybreak: "破晓",
+    light: "明亮",
+    solar: "暖阳",
+    hintDark: "紫罗兰夜色",
+    hintEclipse: "纯黑底色，紫色微光",
+    hintMidnight: "深蓝控制台",
+    hintDaybreak: "清冷晨光",
+    hintLight: "纸面紫墨",
+    hintSolar: "暖米色，琥珀墨迹",
   },
 
   type: {

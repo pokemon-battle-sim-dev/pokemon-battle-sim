@@ -2,7 +2,7 @@
    Global Frontend Visual Design System Upgrade (v1.0.1)
    High-craft depth, typography clarity, ambient backdrop, specular borders,
    and smooth micro-interactions across Desktop and Mobile.
-   Respects light/meadow themes and prefers-reduced-motion.
+   Respects the light-family themes and prefers-reduced-motion.
    ========================================================================== */
 
 @keyframes pbsFadeUp {
@@ -21,7 +21,7 @@ body {
   background-attachment: fixed;
 }
 
-:root:not([data-theme="light"]):not([data-theme="meadow"]) body {
+:root:not([data-theme="light"]):not([data-theme="daybreak"]):not([data-theme="solar"]) body {
   background-image:
     radial-gradient(ellipse 900px 480px at 14% -8%, color-mix(in srgb, var(--color-primary) 16%, transparent), transparent 62%),
     radial-gradient(ellipse 760px 440px at 88% 4%, color-mix(in srgb, var(--color-accent) 9%, transparent), transparent 60%),
