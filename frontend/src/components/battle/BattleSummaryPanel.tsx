@@ -2,7 +2,7 @@
 // Shows per-Pokémon total damage dealt, damage taken, highest single-hit damage,
 // KOs, remaining HP, MVP spotlight, and the full filterable turn-by-turn record log.
 
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import type { BattleEvent, TeamMemberInfo } from "../../types";
 import { deriveBattleRecap } from "../../utils/battleRecap";
@@ -204,6 +204,7 @@ export function BattleSummaryPanel({
   newBattleBadge = false,
   showRewards = true,
   returnLabel,
+  beforeRecap,
 }: {
   winner: string;
   turnCount: number;
@@ -217,6 +218,8 @@ export function BattleSummaryPanel({
   newBattleBadge?: boolean;
   showRewards?: boolean;
   returnLabel?: string;
+  /** Optional mode-specific content shown between the hero and the recap strip. */
+  beforeRecap?: ReactNode;
 }) {
   const { t, i18n } = useTranslation();
   const [filter, setFilter] = useState<LogFilter>("all");
@@ -322,6 +325,8 @@ export function BattleSummaryPanel({
           </button>
         </div>
       </div>
+
+      {beforeRecap}
 
       <section className="summary-recap" aria-label={recapCopy.title}>
         <div className="summary-recap-head">

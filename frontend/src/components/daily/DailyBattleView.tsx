@@ -5,12 +5,13 @@
 //   - engine seed = info.battleSeed, AI difficulty = today's tier.ai;
 //   - the MCTS opponent picker is never installed (normal/hard heuristic AI);
 //   - every terminal state (win, loss, 500-turn timeout) is settled through
-//     applyAttemptResult() and shown with DailySettlementCard.
+//     applyAttemptResult() and shown in the full BattleSummaryPanel settlement,
+//     with DailySettlementCard providing the daily reward block.
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createBattleEngine } from "../../battle/engine/battleEngine";
 import type { BattleSnapshot } from "../../battle/runtime/contracts";
-import type { BattleEvent } from "../../types";
+import type { BattleEvent, BattleStateResponse } from "../../types";
 import { createLocalStore } from "../../data/localStore";
 import { useAccount } from "../../store/account";
 import { useTeamBuilder } from "../../store/teamBuilder";
@@ -18,6 +19,7 @@ import { useBattlePlayback } from "../../hooks/useBattlePlayback";
 import { useBattleAnimations } from "../../hooks/useBattleAnimations";
 import { initialPresentation, mergeActive } from "../../utils/presentation";
 import { BattleArenaShell } from "../battle/BattleArenaShell";
+import { BattleSummaryPanel } from "../battle/BattleSummaryPanel";
 import {
   applyAttemptResult,
   loadDailyState,
@@ -28,6 +30,7 @@ import {
   type DailyWinReward,
 } from "../../utils/dailyChallenge";
 import { DAILY_MAX_TURNS } from "../../utils/dailyChallengeConstants";
+import { getDailyCopy } from "../../utils/dailyCopy";
 import {
   buildDailyStateResponse,
   createDailySnapshot,
@@ -42,6 +45,71 @@ interface Settlement {
   won: boolean;
   timedOut: boolean;
   turns: number;
+}
+
+/**
+ * Full post-battle settlement shown over the Daily Challenge arena. It mirrors
+ * the regular battle summary (hero, recap, KPIs, team stats, filterable log)
+ * and slots the daily reward/share block in between the hero and the recap.
+ */
+export function DailyBattleSettlement({
+  info,
+  settlement,
+  events,
+  state,
+  aiLabel,
+  returnLabel,
+  ariaLabel,
+  onRetry,
+  onBackToHub,
+  onHome,
+}: {
+  info: DailyInfo;
+  settlement: Settlement;
+  events: BattleEvent[];
+  state: BattleStateResponse;
+  aiLabel: string;
+  returnLabel: string;
+  ariaLabel: string;
+  onRetry: () => void;
+  onBackToHub: () => void;
+  onHome: () => void;
+}) {
+  return (
+    <div
+      className="daily-settlement-overlay fixed inset-0 z-[110] overflow-y-auto bg-black/70 px-3 py-6 backdrop-blur-sm sm:px-6 sm:py-10"
+      role="dialog"
+      aria-modal="true"
+      aria-label={ariaLabel}
+    >
+      <div className="mx-auto w-full max-w-6xl">
+        <BattleSummaryPanel
+          winner={settlement.won ? "player" : "opponent"}
+          turnCount={settlement.turns}
+          events={events}
+          playerTeam={state.player_team}
+          opponentTeam={state.opponent_team}
+          aiBadge={aiLabel}
+          isLocal
+          onPlayAgain={onRetry}
+          onReturn={onBackToHub}
+          returnLabel={returnLabel}
+          showRewards={false}
+          beforeRecap={
+            <DailySettlementCard
+              info={info}
+              reward={settlement.reward}
+              state={settlement.state}
+              turns={settlement.turns}
+              won={settlement.won}
+              timedOut={settlement.timedOut}
+              onHome={onHome}
+            />
+          }
+        />
+      </div>
+    </div>
+  );
 }
 
 export function DailyBattleView({
@@ -268,6 +336,7 @@ export function DailyBattleView({
 
   const needsSwitch = !playing && state.needs_switch && !finished;
   const aiLabel = `${tierShortLabel(info.tier, i18n.language)} · ${info.tier.id}`;
+  const copy = getDailyCopy(i18n.language);
 
   return (
     <div className="daily-battle-view relative">
@@ -299,24 +368,18 @@ export function DailyBattleView({
       />
 
       {settlement && (
-        <div
-          className="daily-settlement-overlay fixed inset-0 z-[110] overflow-y-auto bg-black/70 px-3 py-6 backdrop-blur-sm sm:px-6 sm:py-10"
-          role="dialog"
-          aria-modal="true"
-          aria-label={i18n.language.toLowerCase().startsWith("zh") ? "每日挑战结算" : "Daily Challenge result"}
-        >
-          <DailySettlementCard
-            info={info}
-            reward={settlement.reward}
-            state={settlement.state}
-            turns={settlement.turns}
-            won={settlement.won}
-            timedOut={settlement.timedOut}
-            onRetry={restartMatch}
-            onBack={onBackToHub}
-            onHome={onHome}
-          />
-        </div>
+        <DailyBattleSettlement
+          info={info}
+          settlement={settlement}
+          events={snapshot.events}
+          state={state}
+          aiLabel={aiLabel}
+          returnLabel={copy.settlement.backToHub}
+          ariaLabel={i18n.language.toLowerCase().startsWith("zh") ? "每日挑战结算" : "Daily Challenge result"}
+          onRetry={restartMatch}
+          onBackToHub={onBackToHub}
+          onHome={onHome}
+        />
       )}
     </div>
   );
