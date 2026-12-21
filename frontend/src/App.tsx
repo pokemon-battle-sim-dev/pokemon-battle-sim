@@ -10,6 +10,7 @@ import { TypeChartPage } from "./pages/TypeChartPage";
 import { AccountPage } from "./pages/AccountPage";
 import { PvpPage } from "./pages/PvpPage";
 import { PvpBattlePage } from "./pages/PvpBattlePage";
+import { ReferencePage } from "./components/reference/ReferencePage";
 import { parsePvpHash, pvpBattleHash, type PvpRoute } from "./api/pvpAdapter";
 import { useBootstrap } from "./hooks/useBootstrap";
 import { useImagePreload } from "./hooks/useImagePreload";
@@ -538,15 +539,19 @@ function AppInner() {
         </div>
       </div>
     );
+  } else if (page === "ref") {
+    // Every reference-rail destination without a native screen renders from the
+    // static catalog in components/reference (S1): read-only previews, honest
+    // deferred empty states, and one local quiz prototype.
+    content = <ReferencePage pageId={refPageId} />;
   } else if (
-    page === "ref" ||
     page === "games" ||
     page === "tower" ||
     page === "teams" ||
     page === "champion"
   ) {
     const placeholderId: RailNavId =
-      page === "ref" ? (refPageId ?? "journeys") : page === "teams" ? "myTeams" : page;
+      page === "teams" ? "myTeams" : page;
     const placeholder = RAIL_ITEMS[placeholderId];
     content = (
       <div className="app">

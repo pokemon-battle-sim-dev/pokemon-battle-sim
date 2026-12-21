@@ -77,6 +77,33 @@ const zh: Translation = {
     shortDaily: "每日",
   },
 
+  reference: {
+    backHome: "返回首页",
+    notFoundKicker: "参考导览",
+    notFoundTitle: "这个参考页面不存在",
+    notFoundBody: "该入口可能已经移动。请从侧边栏选择一个页面，或回到首页开始对战。",
+    kindReadonly: "只读预览",
+    kindDeferred: "等待后端接入",
+    kindPrototype: "本地原型",
+    actionsLabel: "在本模拟器中体验",
+    quiz: {
+      progress: "第 {{current}} / {{total}} 题",
+      prompt: "哪只宝可梦符合这段图鉴描述？",
+      optionsLabel: "选择一个答案",
+      pick: "选出最符合的宝可梦。",
+      correct: "回答正确！",
+      wrong: "差一点——正确答案是 {{answer}}。",
+      next: "下一题",
+      seeResult: "查看结果",
+      resultKicker: "答题完成",
+      resultTitle: "你答对了 {{score}} / {{total}} 题",
+      resultBody: "原型答题——分数只保留在当前标签页，不会保存。",
+      restart: "再玩一次",
+      explorePokedex: "浏览图鉴",
+      exploreGames: "今日游戏",
+    },
+  },
+
   typeChart: {
     title: "属性克制表",
     subtitle:

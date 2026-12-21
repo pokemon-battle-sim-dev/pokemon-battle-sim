@@ -76,6 +76,34 @@ const en = {
     shortDaily: "Daily",
   },
 
+  reference: {
+    backHome: "Back to Home",
+    notFoundKicker: "Reference tour",
+    notFoundTitle: "That reference page does not exist",
+    notFoundBody:
+      "The destination may have moved. Pick a page from the sidebar, or head back home and start a battle.",
+    kindReadonly: "Read-only preview",
+    kindDeferred: "Waiting on backend",
+    kindPrototype: "Local prototype",
+    actionsLabel: "Try it in this simulator",
+    quiz: {
+      progress: "Question {{current}} of {{total}}",
+      prompt: "Which Pokémon matches this entry?",
+      optionsLabel: "Choose an answer",
+      pick: "Pick the Pokémon that fits.",
+      correct: "Correct!",
+      wrong: "Not quite — the answer is {{answer}}.",
+      next: "Next question",
+      seeResult: "See result",
+      resultKicker: "Quiz complete",
+      resultTitle: "You scored {{score}} of {{total}}",
+      resultBody: "Prototype quiz — scores stay in this tab and nothing is saved.",
+      restart: "Play again",
+      explorePokedex: "Browse the Pokédex",
+      exploreGames: "Today's games",
+    },
+  },
+
   typeChart: {
     title: "Type Chart",
     subtitle:
