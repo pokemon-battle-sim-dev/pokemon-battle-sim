@@ -2,7 +2,10 @@ name: Auto-Merge Green PRs
 
 # Automatically squash-merges same-repo, non-draft pull requests targeting
 # `main` once ALL required CI and Docker/CD verify checks succeed on the exact
-# PR head SHA. Add label `no-automerge` or `hold` to opt out on any PR.
+# PR head SHA. Add label `no-automerge`, `hold`, `wip`, or `needs-visual-qa`
+# to opt out. `needs-visual-qa` is the visual gate: CI-only changes merge
+# automatically; UI changes stay open until a QA member verifies in a real
+# browser and removes the label.
 on:
   workflow_run:
     workflows: ["CI", "Docker build & CD verify"]
@@ -45,7 +48,7 @@ jobs:
               "Build frontend image",
               "CD verify (compose & runtime smoke test)",
           }
-          OPT_OUT_LABELS = {"no-automerge", "hold", "wip"}
+          OPT_OUT_LABELS = {"no-automerge", "hold", "wip", "needs-visual-qa"}
 
           def gh_json(*args):
               out = subprocess.check_output(["gh", *args], text=True)
