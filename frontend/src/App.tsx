@@ -8,6 +8,7 @@ import { TowerPage } from "./pages/TowerPage";
 import { PokedexPage } from "./pages/PokedexPage";
 import { TeamBuilderPage } from "./pages/TeamBuilderPage";
 import { TypeChartPage } from "./pages/TypeChartPage";
+import { DamageCalcPage } from "./pages/DamageCalcPage";
 import { AccountPage } from "./pages/AccountPage";
 import { PvpPage } from "./pages/PvpPage";
 import { PvpBattlePage } from "./pages/PvpBattlePage";
@@ -602,6 +603,8 @@ function AppInner() {
         </div>
       </div>
     );
+  } else if (page === "ref" && refPageId === "tools") {
+    content = <DamageCalcPage catalog={catalog} />;
   } else if (page === "ref") {
     // Tier list maker is a native page; the remaining reference-rail
     // destinations render their catalog-backed previews.
@@ -677,7 +680,11 @@ function AppInner() {
         />
         <div className="app-shell__main">
           <AppHeader
-            currentPage={toHeaderPage(page, refPageId)}
+            currentPage={
+              page === "ref" && refPageId === "tools"
+                ? "tools"
+                : toHeaderPage(page, refPageId)
+            }
             hasActiveBattle={Boolean(battleId) || dailyInProgress || towerInProgress}
             onOpenAccountHub={openAccountHub}
           />
