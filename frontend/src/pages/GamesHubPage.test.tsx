@@ -71,12 +71,8 @@ describe("GamesHubPage", () => {
     expect(getGamesHubCards(true).filter((card) => !card.featured)).toHaveLength(6);
   });
 
-  it("shows Tower as open while keeping other unbuilt modes honest", () => {
-    for (const id of ["champion"]) {
-      const markup = cardMarkup(onlineHtml, id);
-      expect(markup).toContain("gamesHub.status.soon");
-      expect(markup).not.toContain("gamesHub.status.open");
-    }
+  it("shows Tower, Champion and other playable modes as open", () => {
+    expect(cardMarkup(onlineHtml, "champion")).toContain("gamesHub.status.open");
     expect(cardMarkup(onlineHtml, "tower")).toContain("gamesHub.status.open");
     expect(cardMarkup(onlineHtml, "daily")).toContain("gamesHub.status.open");
     expect(cardMarkup(onlineHtml, "local")).toContain("gamesHub.status.open");

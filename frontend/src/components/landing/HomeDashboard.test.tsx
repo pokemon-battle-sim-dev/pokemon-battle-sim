@@ -101,10 +101,9 @@ describe("HomeDashboard structure", () => {
     expect(html).toContain('aria-label="landing.home.dayAria"');
   });
 
-  it("shows an honest disabled Daily Mime and the Center statuses", () => {
+  it("shows the interactive Daily Mimic card and Center statuses", () => {
     const html = render();
-    expect(html).toContain('class="home-mime__play" disabled=""');
-    expect(html).toContain("landing.home.mimeSoon");
+    expect(html).toContain('class="home-mime__play"');
     expect(html).toContain("landing.home.centerPuzzleStatus");
     expect(html).toContain("landing.home.centerChampionStatus");
     expect(html).toContain("landing.home.centerDiaryStatus");

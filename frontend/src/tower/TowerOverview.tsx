@@ -185,7 +185,8 @@ export function TowerOverview({
           )}
         </section>
 
-        <section id="tower-setup" className="tower-panel mt-6 rounded-3xl border border-border bg-surface-raised/75 p-5 sm:p-6" aria-labelledby="tower-setup-title">
+        {!activeRunBanner && (
+          <section id="tower-setup" className="tower-panel mt-6 rounded-3xl border border-border bg-surface-raised/75 p-5 sm:p-6" aria-labelledby="tower-setup-title">
           <div className="tower-panel-head">
             <span className="text-[11px] font-bold uppercase tracking-[0.18em] text-primary">
               {t("tower.overview.setupKicker")}
@@ -281,7 +282,8 @@ export function TowerOverview({
               </div>
             </div>
           )}
-        </section>
+          </section>
+        )}
       </div>
     </div>
   );

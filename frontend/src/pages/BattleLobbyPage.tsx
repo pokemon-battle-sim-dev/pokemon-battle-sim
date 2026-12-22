@@ -18,7 +18,7 @@ import {
 } from "../utils/teamRating";
 import { titleCase } from "../utils/format";
 import { getPokemonImage } from "../utils/pokemonAssets";
-import type { BuiltPokemon, PokedexCatalog } from "../types";
+import type { BuiltPokemon, PokedexCatalog, TeamEntryInput } from "../types";
 import { useAccount } from "../store/account";
 import { MAX_TEAM_SIZE, useTeamBuilder, type TeamSide } from "../store/teamBuilder";
 import type { PlayMode } from "../components/team/ModeEntryPanel";
@@ -188,6 +188,46 @@ export function BattleLobbyPage({
     closeBuilder();
   };
 
+  const syncOpponentTeam = (
+    opp: TeamEntryInput[],
+    playerSquad: TeamEntryInput[],
+    tier: OpponentTeamTier
+  ): TeamEntryInput[] => {
+    if (!catalog || playerSquad.length === 0) return opp;
+    const targetLen = playerSquad.length;
+    if (tier !== "custom") {
+      if (opp.length === targetLen) return opp;
+      const res = generateOpponentByTier(tier, playerSquad, catalog);
+      replaceTeam(res.entries, "opponent");
+      return res.entries;
+    }
+    if (opp.length === 0) {
+      const res = generateOpponentByTier("balanced-match", playerSquad, catalog);
+      replaceTeam(res.entries, "opponent");
+      return res.entries;
+    }
+    if (opp.length > targetLen) {
+      const trimmed = opp.slice(0, targetLen);
+      replaceTeam(trimmed, "opponent");
+      return trimmed;
+    }
+    if (opp.length < targetLen) {
+      const extra = generateOpponentByTier("balanced-match", playerSquad, catalog).entries;
+      const combined = [...opp, ...extra].slice(0, targetLen);
+      replaceTeam(combined, "opponent");
+      return combined;
+    }
+    return opp;
+  };
+
+  useEffect(() => {
+    if (!catalog || team.length === 0 || opponentTier === "custom") return;
+    if (opponentTeam.length > 0 && opponentTeam.length !== team.length) {
+      const res = generateOpponentByTier(opponentTier, team, catalog);
+      replaceTeam(res.entries, "opponent");
+    }
+  }, [catalog, team, opponentTeam.length, opponentTier, replaceTeam]);
+
   const launchBattle = async () => {
     setError(null);
     if (playMode === "pve-online") {
@@ -197,15 +237,7 @@ export function BattleLobbyPage({
       }
       setBusy(true);
       try {
-        let opp = opponentTeam;
-        if (opp.length === 0 && catalog) {
-          const res = generateOpponentByTier(
-            opponentTier === "custom" ? "balanced-match" : opponentTier,
-            team,
-            catalog
-          );
-          opp = res.entries;
-        }
+        const opp = syncOpponentTeam(opponentTeam, team, opponentTier);
         if (!backendOnline) {
           await api.initializeCache().catch(() => undefined);
         }
@@ -223,9 +255,8 @@ export function BattleLobbyPage({
       return;
     }
 
-    if (opponentTeam.length === 0 && opponentTier !== "custom" && team.length > 0 && catalog) {
-      const res = generateOpponentByTier(opponentTier, team, catalog);
-      replaceTeam(res.entries, "opponent");
+    if (team.length > 0 && catalog) {
+      syncOpponentTeam(opponentTeam, team, opponentTier);
     }
     onLocalBattle();
   };

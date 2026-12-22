@@ -52,6 +52,7 @@ export function LandingPage({
       <HomeDashboard
         account={account}
         stats={trainerStats}
+        catalog={catalog}
         loading={loading}
         offline={Boolean(error)}
         loadingStep={status.step}

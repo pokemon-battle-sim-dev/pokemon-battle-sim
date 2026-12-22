@@ -1,8 +1,14 @@
+import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { api } from "../../api/client";
 import type { PublicAccountProfile } from "../../data/accountStore";
+import type { PokedexCatalog } from "../../types";
+import { dayKeyFor } from "../../quiz/quizModel";
+import { loadDailyMimicState, MIMIC_MAX_GUESSES, type DailyMimicState } from "../../utils/dailyMimic";
 import type { TrainerStats } from "../../utils/trainerProfile";
 import { getPokemonImage, getPokemonSprite } from "../../utils/pokemonAssets";
 import { Mascot } from "../Mascot";
+import { DailyMimicModal } from "./DailyMimicModal";
 import {
   AlertIcon,
   ArrowRightIcon,
@@ -18,7 +24,7 @@ import {
   ZapIcon,
 } from "../Icons";
 import { buildWeekActivity, getGreetingKey, getSeasonPhase } from "./homeModel";
-import { TowerEntryCard } from "../../tower/TowerEntryCard";
+import { TowerEntryCard, type TowerEntryStatus } from "../../tower/TowerEntryCard";
 
 const SQUAD_ART = ["garchomp", "gengar", "dragonite", "metagross", "milotic", "tyranitar"];
 const ONBOARD_ART = ["pikachu", "eevee", "bulbasaur"];
@@ -30,6 +36,7 @@ const WEEKDAY_KEYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"] as const;
 export interface HomeDashboardProps {
   account: PublicAccountProfile | null;
   stats: TrainerStats;
+  catalog?: PokedexCatalog | null;
   /** Caller-supplied clock keeps greeting/streak rendering deterministic in tests. */
   now?: Date;
   loading?: boolean;
@@ -53,6 +60,7 @@ export interface HomeDashboardProps {
 export function HomeDashboard({
   account,
   stats,
+  catalog = null,
   now = new Date(),
   loading = false,
   offline = false,
@@ -72,6 +80,41 @@ export function HomeDashboard({
   const battleTimestamps = (account?.battleHistory ?? []).map((record) => record.endedAt);
   const week = buildWeekActivity(battleTimestamps, now);
   const activeToday = week.days.find((day) => day.isToday)?.active ?? false;
+  const todayKey = dayKeyFor(now);
+
+  const [mimicOpen, setMimicOpen] = useState(false);
+  const [mimicState, setMimicState] = useState<DailyMimicState>(() => loadDailyMimicState(todayKey));
+  const [towerStatus, setTowerStatus] = useState<TowerEntryStatus | null>(null);
+
+  useEffect(() => {
+    setMimicState(loadDailyMimicState(todayKey));
+  }, [todayKey]);
+
+  useEffect(() => {
+    if (!account) {
+      setTowerStatus(null);
+      return;
+    }
+    let cancelled = false;
+    void Promise.all([
+      api.getTowerActive().catch(() => null),
+      api.getTowerRecord().catch(() => null),
+    ]).then(([active, record]) => {
+      if (cancelled) return;
+      const activeFloor =
+        active && active.active && active.run.status === "active"
+          ? active.run.current_floor
+          : null;
+      const maxFloors = 10;
+      const bestFloor = record?.bestFloor ?? (active && active.active ? active.run.best_floor : 0);
+      if (activeFloor !== null || bestFloor > 0) {
+        setTowerStatus({ activeFloor, maxFloors, bestFloor });
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [account]);
 
   const titleName = (title: TrainerStats["activeTitle"] | null | undefined) =>
     title ? (isZh ? title.nameZh : title.nameEn) : "";
@@ -219,7 +262,7 @@ export function HomeDashboard({
 
         {onTower && (
           <div className="home-tower-entry">
-            <TowerEntryCard onOpen={onTower} />
+            <TowerEntryCard onOpen={onTower} towerStatus={towerStatus} />
           </div>
         )}
 
@@ -386,29 +429,66 @@ export function HomeDashboard({
 
         <article className="home-rail-card home-mime" aria-labelledby="home-mime-title">
           <div className="home-mime__art" aria-hidden="true">
-            <Mascot size={40} mood="think" />
+            <Mascot size={40} mood={mimicState.solved ? "celebrate" : "think"} />
           </div>
           <div className="home-mime__body">
             <p className="home-mime__eyebrow">
               <span className="home-dot home-dot--pink" aria-hidden="true" />
               {t("landing.home.mimeTitleShort")}
-              <span className="home-mime__soon">{t("landing.home.mimeSoon")}</span>
+              <span className="home-mime__soon">
+                {mimicState.solved
+                  ? isZh
+                    ? "已识破"
+                    : "Solved"
+                  : isZh
+                    ? "今日开放"
+                    : "Live"}
+              </span>
             </p>
             <p className="home-mime__pips" aria-hidden="true">
               {Array.from({ length: MIME_CLUES }, (_, index) => (
-                <i key={index} className={index === 0 ? "is-active" : undefined} />
+                <i
+                  key={index}
+                  className={
+                    index < Math.min(MIME_CLUES, mimicState.guesses.length + 1)
+                      ? "is-active"
+                      : undefined
+                  }
+                />
               ))}
             </p>
             <h3 id="home-mime-title" className="home-mime__heading">
               {t("landing.home.mimeTitle")}
             </h3>
-            <p className="home-mime__desc">{t("landing.home.mimeDesc")}</p>
-            <button type="button" className="home-mime__play" disabled>
-              <span>{t("landing.home.mimePlay")}</span>
+            <p className="home-mime__desc">
+              {isZh
+                ? "根据 5 条渐进线索，猜出百变怪今天变身成了哪只宝可梦。"
+                : "Guess which mystery Pokémon Ditto is mimicking today from 5 progressive clues."}
+            </p>
+            <button
+              type="button"
+              className="home-mime__play"
+              disabled={!catalog}
+              onClick={() => setMimicOpen(true)}
+            >
+              <span>
+                {mimicState.solved || mimicState.guesses.length >= MIMIC_MAX_GUESSES
+                  ? isZh
+                    ? "查看结果"
+                    : "View result"
+                  : t("landing.home.mimePlay")}
+              </span>
               <ArrowRightIcon size={13} />
             </button>
           </div>
         </article>
+        <DailyMimicModal
+          open={mimicOpen}
+          onClose={() => setMimicOpen(false)}
+          catalog={catalog}
+          dayKey={todayKey}
+          onStateChange={setMimicState}
+        />
 
         <article className="home-rail-card home-center" aria-labelledby="home-center-title">
           <h3 id="home-center-title" className="home-center__title">
