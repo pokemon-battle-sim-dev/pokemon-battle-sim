@@ -253,7 +253,7 @@ export function TowerPage({ onExit, onGoTeam, onProgressChange }: TowerPageProps
         if (mountedRef.current) setSettling(false);
       }
     },
-    [settling, refreshRecord]
+    [settling, refreshRecord, accountKey]
   );
 
   const handleFinished = useCallback(
