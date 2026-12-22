@@ -7,6 +7,8 @@
 [![GitHub Pages](https://github.com/pokemon-battle-sim-dev/pokemon-battle-sim/actions/workflows/pages.yml/badge.svg)](https://pokemon-battle-sim-dev.github.io/pokemon-battle-sim/)
 [![License](https://img.shields.io/badge/License-PolyForm_Noncommercial_1.0.0-blue.svg)](./LICENSE)
 
+> **Open-Core Showcase**: This public branch showcases the Python battle engine, FastAPI backend, cross-engine parity suite, K3s/Helm manifests, CI/CD workflows, and curated frontend slices (`BattleArenaShell`, `useBattlePlayback`, `battle/engine`, design tokens). Full product UI pages and MCTS tuning weights live in the private repository. See **[OPEN_CORE.md](./OPEN_CORE.md)** and the turnkey **[Release v1.0.2](https://github.com/pokemon-battle-sim-dev/pokemon-battle-sim/releases/tag/v1.0.2)**.
+
 The project **began as a two-week course project** and has been continuously engineered into an independent full-stack battle simulation platform — reproducing Generation 1–5+ turn-based mechanics (speed-based turn order, the Generation 5+ damage formula, an 18-type effectiveness chart, status conditions, stat-stage changes, Protect variants, entry hazards, Transform, and weather/terrain/field effects) rather than a simplified approximation. The rules ship twice: a Python engine behind FastAPI and a TypeScript engine that runs in the browser, tied together by shared parity vectors. It is built and maintained by **Yichen Wu**.
 
 | | |
