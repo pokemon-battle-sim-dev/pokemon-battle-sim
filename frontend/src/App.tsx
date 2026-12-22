@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { BattlePage } from "./pages/BattlePage";
+import { BattleLobbyPage } from "./pages/BattleLobbyPage";
 import { LandingPage } from "./pages/LandingPage";
 import { JourneysPage } from "./pages/JourneysPage";
 import { LocalBattlePage } from "./pages/LocalBattlePage";
@@ -415,8 +416,8 @@ function AppInner() {
 
   const exitBattle = () => {
     setBattleId(null);
-    setPage(catalog ? "team" : "landing");
-    window.location.hash = "";
+    setPage(catalog ? "battle" : "landing");
+    window.location.hash = catalog ? "#/battle" : "";
   };
 
   const guardedExitBattle = () => guardLeave(exitBattle);
@@ -486,7 +487,11 @@ function AppInner() {
           window.location.hash = `#/battle/${battleId}`;
         });
       } else {
-        guardLeave(launchLocalBattle);
+        guardLeave(() => {
+          setPvpRoute(null);
+          setPage("battle");
+          window.location.hash = "#/battle";
+        });
       }
       return;
     }
@@ -546,6 +551,20 @@ function AppInner() {
         typeChart={catalog?.type_chart}
         onExit={guardedExitBattle}
         onProgressChange={handleBattleProgress}
+      />
+    );
+  } else if (page === "battle") {
+    content = (
+      <BattleLobbyPage
+        catalog={catalog}
+        backendOnline={backendOnline}
+        onRetryCatalog={retry}
+        onGoTeam={() => {
+          setPage("team");
+          window.location.hash = "#/team";
+        }}
+        onStartBattle={startBattle}
+        onLocalBattle={launchLocalBattle}
       />
     );
   } else if (page === "landing") {
@@ -688,9 +707,11 @@ function AppInner() {
         catalogError={error ? `${error.banner} ${error.detail}` : null}
         onRetryCatalog={retry}
         onOpenPokedex={() => setPage("pokedex")}
-        onStartBattle={startBattle}
+        onOpenBattle={() => {
+          setPage("battle");
+          window.location.hash = "#/battle";
+        }}
         onLocalBattle={launchLocalBattle}
-        onOpenPvp={openPvpLobby}
       />
     );
   }

@@ -1,28 +1,21 @@
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { api } from "../api/client";
-import type { BuiltPokemon, PokedexCatalog, TeamEntryInput } from "../types";
+import type { BuiltPokemon, PokedexCatalog } from "../types";
 import { titleCase } from "../utils/format";
 import { generateScoredRandomAdditions } from "../utils/randomTeam";
 import { offlineBuildRandomPokemon } from "../utils/offlineBuilder";
 import {
   averageTeamLevel,
-  generateOpponentByTier,
   ratePokemon,
   rateSquadWithDistribution,
-  type OpponentTeamTier,
 } from "../utils/teamRating";
 import { computeTeamCoverage, type Grade } from "../utils/typeCoverage";
-import type { PlayMode } from "../components/team/ModeEntryPanel";
-import { SquadBuilderStepPage } from "../components/team/wizard/SquadBuilderStepPage";
-import { OpponentDifficultyStepPage } from "../components/team/wizard/OpponentDifficultyStepPage";
 import { PokemonBuilder } from "../components/team/PokemonBuilder";
 import { SquadVaultModal } from "../components/team/SquadVaultModal";
 import { BuilderHeaderBar } from "../components/team/builder/BuilderHeaderBar";
 import { SquadCard } from "../components/team/builder/SquadCard";
 import { TeamAnalysisCard } from "../components/team/builder/TeamAnalysisCard";
 import { TeamPoolGrid } from "../components/team/builder/TeamPoolGrid";
-import { AiSquadDialog } from "../components/team/builder/AiSquadDialog";
 import { MAX_TEAM_SIZE, useTeamBuilder, type TeamSide } from "../store/teamBuilder";
 import { useAccount } from "../store/account";
 import { AlertIcon, RefreshIcon, SwordsIcon } from "../components/Icons";
@@ -46,20 +39,19 @@ const GRADE_LETTER: Record<Grade, string> = {
  */
 export function TeamBuilderPage({
   catalog,
-  backendOnline = true,
   catalogError,
   onRetryCatalog,
   onOpenPokedex,
-  onStartBattle,
+  onOpenBattle,
   onLocalBattle,
-  onOpenPvp,
 }: {
   catalog: PokedexCatalog | null;
   backendOnline?: boolean;
   catalogError: string | null;
   onRetryCatalog?: () => void;
   onOpenPokedex: () => void;
-  onStartBattle: (battleId: string) => void;
+  onOpenBattle?: () => void;
+  onStartBattle?: (battleId: string) => void;
   onLocalBattle?: () => void;
   onOpenPvp?: () => void;
 }) {
@@ -68,11 +60,7 @@ export function TeamBuilderPage({
     team,
     opponentTeam,
     teamName,
-    opponentTeamName,
     linkedTeamId,
-    linkedOpponentTeamId,
-    aiDifficulty,
-    setAiDifficulty,
     setTeamName,
     setLinkedTeam,
     builder,
@@ -89,31 +77,16 @@ export function TeamBuilderPage({
   } = useTeamBuilder();
   const { account, updateTeam } = useAccount();
 
-  const [playMode, setPlayMode] = useState<PlayMode>("pve-local");
-  const [opponentTier, setOpponentTier] = useState<OpponentTeamTier>("balanced-match");
-  const [showCustomOpp, setShowCustomOpp] = useState(false);
-  const [aiDialogOpen, setAiDialogOpen] = useState(false);
   const [vaultOpen, setVaultOpen] = useState(false);
   const [vaultTab, setVaultTab] = useState<"save" | "teams">("save");
   const [analysisOpen, setAnalysisOpen] = useState(false);
-  const [busy, setBusy] = useState(false);
   const [starterBusy, setStarterBusy] = useState(false);
-  const [oppBusy, setOppBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
   const linkedSaved = linkedTeamId
     ? (account?.savedTeams.find((saved) => saved.id === linkedTeamId) ?? null)
     : null;
-
-  // Opening the builder from the opponent dialog (or the custom builder node)
-  // always brings the dialog back into view.
-  useEffect(() => {
-    if (builder.open && builder.side === "opponent") {
-      setAiDialogOpen(true);
-      setShowCustomOpp(true);
-    }
-  }, [builder.open, builder.side]);
 
   useEffect(() => {
     if (!notice) return;
@@ -248,79 +221,6 @@ export function TeamBuilderPage({
     }
   };
 
-  const generateTieredOpponent = (tier: Exclude<OpponentTeamTier, "custom">) => {
-    setOppBusy(true);
-    setError(null);
-    try {
-      const res = generateOpponentByTier(tier, team, catalog);
-      replaceTeam(res.entries, "opponent");
-      setOpponentTier(tier);
-      setNotice(
-        t("mode.opponentGenerated", {
-          tier: t(
-            tier === "underdog"
-              ? "mode.oppUnderdog"
-              : tier === "ace-carry"
-                ? "mode.oppAce"
-                : tier === "elite"
-                  ? "mode.oppElite"
-                  : "mode.oppBalanced",
-          ),
-          score: res.rating.overallScore,
-          avg: res.rating.meanIndividual,
-          std: res.rating.stdDev,
-        }),
-      );
-    } finally {
-      setOppBusy(false);
-    }
-  };
-
-  const startOnlineBattle = async () => {
-    if (!team.length) return;
-    setBusy(true);
-    setError(null);
-    try {
-      let opp: TeamEntryInput[] = opponentTeam;
-      if (opp.length === 0) {
-        const result = await generateScoredRandomAdditions({
-          count: Math.min(MAX_TEAM_SIZE, Math.max(1, team.length)),
-          existing: [],
-          catalog,
-          buildOne: buildOneSafe,
-          level: generatedLevel,
-        });
-        opp = result.added;
-      }
-      const res = await api.createBattle({
-        player_team: team,
-        opponent_team: opp,
-        mode: "normal",
-      });
-      onStartBattle(res.battle_id);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const launchSelectedMode = () => {
-    if (playMode === "pve-online") {
-      if (!team.length) {
-        setNotice(t("team.needOne"));
-        return;
-      }
-      void startOnlineBattle();
-      return;
-    }
-    if (opponentTeam.length === 0 && opponentTier !== "custom" && team.length > 0) {
-      const res = generateOpponentByTier(opponentTier, team, catalog);
-      replaceTeam(res.entries, "opponent");
-    }
-    onLocalBattle?.();
-  };
-
   const commitName = async (nextName: string) => {
     const trimmed = nextName.trim().slice(0, 48);
     if (!trimmed || trimmed === teamName) return;
@@ -337,72 +237,11 @@ export function TeamBuilderPage({
     }
   };
 
-  const openCustomizeDialog = () => {
-    setAiDialogOpen(true);
-    setShowCustomOpp(true);
-    setOpponentTier("custom");
-  };
-
-  const handleSelectOpponentTier = (tier: OpponentTeamTier) => {
-    setOpponentTier(tier);
-    setShowCustomOpp(tier === "custom");
-    if (tier !== "custom") generateTieredOpponent(tier);
-  };
-
-  const handleToggleCustomBuilder = (next: boolean) => {
-    setShowCustomOpp(next);
-    if (next) setOpponentTier("custom");
-  };
-
-  const renderSquadEditor = (side: TeamSide) => {
-    const list = side === "opponent" ? opponentTeam : team;
-    const currentName = side === "opponent" ? opponentTeamName : teamName;
-    const currentLinkedId = side === "opponent" ? linkedOpponentTeamId : linkedTeamId;
-    return (
-      <SquadBuilderStepPage
-        side={side}
-        catalog={catalog}
-        team={list}
-        teamName={currentName}
-        linkedTeamId={currentLinkedId}
-        starterBusy={starterBusy}
-        onBuildNew={() => openNewBuilder(null, side)}
-        onEdit={(entry) => openEditor({ entryId: entry.id, side, pokemon: entry.pokemon })}
-        onCopy={(entryId) => handleCopy(entryId, side)}
-        onRemove={(entryId) => removeTeamEntry(entryId, side)}
-        onReorder={(from, to) => reorderTeam(from, to, side)}
-        onReplace={(entries, nextName, savedId) => {
-          replaceTeam(entries, side);
-          if (savedId !== undefined) setLinkedTeam(savedId, nextName ?? null, side);
-          else if (nextName !== undefined) setTeamName(nextName, side);
-        }}
-        onTeamNameChange={(name) => setTeamName(name, side)}
-        onLinkedTeamChange={(id, name) => setLinkedTeam(id, name, side)}
-        onClear={() => clearTeam(side)}
-        onQuickStarter={() => void generateStarterSquad(side)}
-        onQuickAddRecommended={(species) => quickAddRecommended(species, side)}
-        onNotice={setNotice}
-      />
-    );
-  };
-
   return (
     <div className="app team-builder-page tb-page flex flex-col gap-4 pb-24 lg:pb-0">
       <BuilderHeaderBar
-        playMode={playMode}
-        backendOnline={backendOnline}
-        aiDifficulty={aiDifficulty}
-        opponentTier={opponentTier}
-        opponentBusy={oppBusy}
-        busy={busy}
         teamEmpty={team.length === 0}
         starterBusy={starterBusy}
-        onPlayModeChange={setPlayMode}
-        onOpenPvp={onOpenPvp}
-        onAiChange={setAiDifficulty}
-        onOpponentTierChange={(tier) => void generateTieredOpponent(tier)}
-        onOpenCustomOpponent={openCustomizeDialog}
-        onStartBattle={launchSelectedMode}
         onOpenPokedex={onOpenPokedex}
         onSaveSquad={() => {
           setVaultTab("save");
@@ -414,6 +253,7 @@ export function TeamBuilderPage({
         }}
         onQuickStarter={() => void generateStarterSquad("player")}
         onClearSquad={() => clearTeam("player")}
+        onOpenBattle={onOpenBattle}
       />
 
       {notice && (
@@ -499,23 +339,6 @@ export function TeamBuilderPage({
         onLinkedTeamChange={(id, name) => setLinkedTeam(id, name, "player")}
         onNotice={setNotice}
       />
-
-      <AiSquadDialog open={aiDialogOpen} onClose={() => setAiDialogOpen(false)}>
-        <OpponentDifficultyStepPage
-          catalog={catalog}
-          playerTeam={team}
-          opponentTeam={opponentTeam}
-          opponentTier={opponentTier}
-          generating={oppBusy}
-          showCustomBuilder={showCustomOpp}
-          onToggleCustomBuilder={handleToggleCustomBuilder}
-          onSelectTier={handleSelectOpponentTier}
-          onRegenerate={() =>
-            generateTieredOpponent(opponentTier === "custom" ? "balanced-match" : opponentTier)
-          }
-          customBuilderNode={renderSquadEditor("opponent")}
-        />
-      </AiSquadDialog>
 
       {builder.open && (
         <PokemonBuilder
