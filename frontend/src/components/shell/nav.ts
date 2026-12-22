@@ -120,7 +120,7 @@ export const RAIL_GROUPS: RailGroup[] = [
   {
     id: "primary",
     labelKey: "",
-    items: ["landing", "journeys", "team", "pokedex", "forum", "myTeams"],
+    items: ["landing", "journeys", "pool", "team", "pokedex", "forum", "myTeams"],
   },
   {
     id: "competitive",
@@ -145,7 +145,7 @@ export const RAIL_GROUPS: RailGroup[] = [
   {
     id: "pokedata",
     labelKey: "shell.groupPokeData",
-    items: ["library", "types", "gyms", "pool"],
+    items: ["library", "types", "gyms"],
   },
 ];
 

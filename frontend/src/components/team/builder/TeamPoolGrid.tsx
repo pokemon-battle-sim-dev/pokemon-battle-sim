@@ -48,7 +48,7 @@ export function TeamPoolGrid({
   onOpenBuilder: (species: string) => void;
 }) {
   const { t, i18n } = useTranslation();
-  const isZh = i18n.language.startsWith("zh");
+  const isZh = i18n?.language?.startsWith("zh") ?? false;
   const [query, setQuery] = useState("");
   const [typeFilter, setTypeFilter] = useState("all");
   const [favoritesOnly, setFavoritesOnly] = useState(false);

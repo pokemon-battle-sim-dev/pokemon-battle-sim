@@ -29,11 +29,12 @@ describe("shell navigation manifest", () => {
       "games",
       "pokedata",
     ]);
-    expect(RAIL_GROUPS.map((group) => group.items.length)).toEqual([6, 3, 9, 4]);
+    expect(RAIL_GROUPS.map((group) => group.items.length)).toEqual([7, 3, 9, 3]);
     expect(RAIL_GROUPS[0].labelKey).toBe("");
     expect(RAIL_GROUPS[0].items).toEqual([
       "landing",
       "journeys",
+      "pool",
       "team",
       "pokedex",
       "forum",
@@ -43,7 +44,7 @@ describe("shell navigation manifest", () => {
     expect(RAIL_GROUPS[2].items).toContain("battle");
     expect(RAIL_GROUPS[2].items).toContain("tower");
     expect(RAIL_GROUPS[2].items).toContain("pvp");
-    expect(RAIL_GROUPS[3].items).toEqual(["library", "types", "gyms", "pool"]);
+    expect(RAIL_GROUPS[3].items).toEqual(["library", "types", "gyms"]);
   });
 
   it("groups the 22 rail entries and keeps the two legacy ids fresh", () => {

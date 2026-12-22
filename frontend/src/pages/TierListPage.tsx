@@ -293,7 +293,9 @@ export function TierListPage({ catalog, now = new Date() }: TierListPageProps) {
     for (const key of board.pool) keys.add(key);
     return keys;
   }, [rankedSet, board.pool]);
-  const selectedOnBoard = Boolean(selectedKey && boardSet.has(selectedKey));
+  const selectedOnBoard = Boolean(
+    selectedKey && (boardSet.has(selectedKey) || myPoolSpecies.includes(selectedKey))
+  );
   const rankedCount = countRanked(board.rows);
   const totalCount =
     mode === "daily" && activeTheme
@@ -1334,40 +1336,19 @@ export function TierListPage({ catalog, now = new Date() }: TierListPageProps) {
               </select>
             </div>
 
-            {myPoolSpecies.length === 0 ? (
+            {myPoolSpecies.filter((key) => !rankedSet.has(key)).length === 0 ? (
               <p className="mt-3 rounded-2xl border border-dashed border-border px-4 py-4 text-sm text-muted">
-                {isZh
-                  ? "该分组暂无宝可梦，请前往侧边栏「宝可梦池」添加。"
-                  : "No Pokémon in this group yet. Add species from the Pokémon Pool page."}
+                {myPoolSpecies.length > 0
+                  ? t("tierList.allRanked")
+                  : isZh
+                    ? "该分组暂无宝可梦，请前往侧边栏「宝可梦池」添加。"
+                    : "No Pokémon in this group yet. Add species from the Pokémon Pool page."}
               </p>
             ) : (
               <div className="mt-3 flex flex-wrap gap-2">
-                {myPoolSpecies.map((key) => {
-                  const onBoard = boardSet.has(key);
-                  return (
-                    <button
-                      key={key}
-                      type="button"
-                      onClick={() => {
-                        if (!onBoard) {
-                          setBoard((prev) => addToFreePool(prev, key));
-                        }
-                        setSelectedKey(key);
-                      }}
-                      className={`inline-flex items-center gap-1.5 rounded-xl border px-2.5 py-1.5 text-xs font-semibold transition-all ${
-                        onBoard
-                          ? "border-primary/40 bg-primary/10 text-fg"
-                          : "border-border bg-surface text-fg hover:border-primary/50 hover:bg-surface-hover"
-                      }`}
-                    >
-                      <SpeciesArtwork speciesKey={key} className="h-6 w-6" />
-                      <span>{formatSpeciesName(key)}</span>
-                      <span className="text-2xs text-primary-text">
-                        {onBoard ? "✓" : "+"}
-                      </span>
-                    </button>
-                  );
-                })}
+                {myPoolSpecies
+                  .filter((key) => !rankedSet.has(key))
+                  .map((key) => renderSpeciesCard(key, null))}
               </div>
             )}
           </div>
