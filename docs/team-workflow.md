@@ -2,6 +2,8 @@
 
 本文档固化本项目在「frontend-quality-polish」阶段实际使用的多成员协作方式：谁做什么、任务怎么分、PR/CI 怎么走、什么时候必须停、以及如何避免成员空转和成本浪费。它是对 [CONTRIBUTING.md](../CONTRIBUTING.md) 中 GitHub Flow 的团队内补充，不改变项目对外的贡献流程。
 
+> 最新调度、QA lane、PR/auto-merge 触发器、清理和度量规则见 [team-scheduling.md](team-scheduling.md)。两文冲突时以 team-scheduling.md 为准。
+
 ## 1. 角色分工
 
 | 角色 | 职责 | 典型产出 |
@@ -23,15 +25,15 @@
 - **轻任务用便宜模型**：只读调研、文档、QA/验证、简单且边界清晰的实现，交给运行在 DeepSeek Flash 上的成员，控制成本。
 - **复杂实现先给精确 spec**：captain 写明要改的文件/范围、要用的设计令牌或接口约定、禁区（例如不要动别人正在改的文件）、验收标准和验证命令；成员按 spec 执行，不自行扩大范围。
 - **卡住才升级**：成员遇到 spec 不明确、跨文件冲突、反复验证失败或超时，带着「已尝试什么、证据是什么、卡在哪」回报 captain，由 captain 接管或重拆任务；不要自行绕路改产品逻辑。
-- **预排后续任务**：当前任务接近完成时，captain 提前把下一批任务放进共享任务列表（例如 restyle 完成后紧跟 QA/文档），任务解锁后由调度自动派发，避免成员空等。
+- **Just-in-time 任务生成**：每个就绪 PR 最多只建 1 个当前 QA 任务；不要提前铺 QA 长链。PR 未 ready、有冲突、SHA 变化或 label 已移除时都不应创建 QA。修复后复用/新建一条绑定新 SHA 的 QA，不要 cancel 旧链再重建。
 - **共享 worktree 纪律**：只提交自己改的具体文件，`git add <file> ...`，严禁 `git add -A`（工作区里有 tester 等留下的无关未跟踪文件）。不碰不属于本次任务的文件；后端 `src/server/*.py` 由 backend 修改期间，docs 只把路由 docstring 缺口记入待办，不直接改。
 
 ## 3. PR 与 CI
 
 - **一功能一分支一 PR**：从 `origin/main` 切短生命周期分支，改动聚焦，PR 描述写清「改了什么、为什么、如何验证、是否还有待办」。
 - **小改动合并**：同一主题的零散小修/文档调整合并到少量 PR，减少重复触发 CI 的次数。
-- **全绿 auto-merge**：`auto-merge.yml` 监听 `pull_request` 的 CI 完成事件，`conclusion == success` 时按 `head_sha` 自动合并到 `main`；无需人工等绿灯。合并后的 `main` 触发 CI 与 Docker/CD 验证流程。
-- **分支卫生**：新分支一推送，`auto-pr.yml` 就自动开一个 draft PR（避免「有分支无 PR」）；成员完成后把它标记 **ready for review**，`ci.yml`/`docker.yml` 的 `ready_for_review` 触发器会让 CI 跑起来，`auto-merge.yml` 全绿后 squash 合并并 `--delete-branch` 删除分支。`branch-hygiene.yml` 每 6 小时兜底清理「PR 已合并/关闭但仍残留」的远程分支（保留 `main` 与 `archive/*`）；无 PR 的分支只上报、不自动删，避免误删成员正在推进的工作。
+- **全绿 auto-merge**：`auto-merge.yml` 在 `workflow_run`（Docker build & CD verify completed）或 `pull_request` 的 `labeled`/`unlabeled` 上触发；先等 5 分钟补齐必需检查，再按当前 head SHA 要求全部 required checks SUCCESS、mergeStateStatus MERGEABLE/CLEAN、无 opt-out label，然后 squash `--delete-branch`。`workflow_dispatch` 可带 `pr_number`/`dry_run` 手动重评。
+- **分支卫生**：新分支一推送，`auto-pr.yml` 自动开 draft PR；若同一 head SHA 已有 MERGED/CLOSED PR，则跳过并尝试删除残留远程分支，杜绝重复 PR。成员完成后标记 **ready for review**。`branch-hygiene.yml` 每 6 小时兜底清理「PR 已合并/关闭但仍残留」的远程分支（保留 `main` 与 `archive/*`）。所有 PR base 必须是 `main`，禁止堆叠 feature branch；合并后立即执行 `python scripts/cleanup_worktrees.py`（见 team-scheduling.md）。
 - **有问题继续改**：同一分支上补提交直到 CI 全绿，不另起重复 PR；合并后再动别的分支前先同步 `main`，减少冲突（多人同改 README 等文件时由后合并者 rebase 解决）。
 - **本地优先验证**：能本地跑的验证先跑（`npm run build`、`npm test`、定向 `pytest`），再交给 CI 兜底；CI 负责最终把关。
 
@@ -74,6 +76,10 @@
 - [ ] 文档描述与当前代码一致，未把未合并的能力写成既有事实
 - [ ] 改动文件已显式 `git add`，分支已推送，PR 已创建（base=`main`）
 - [ ] 任务输出包含 PR 链接、改动文件列表、待办事项
+- [ ] PR base 为 `main`，非堆叠；视觉改动在 PR 打开时即加 `needs-visual-qa`
+- [ ] PR body 带自检/浏览器证据（命令、结果、截图、已知限制）；未就绪不请求 QA
+- [ ] QA 任务绑定当前 head SHA，且仅在 MERGEABLE/CLEAN、8/8 checks 绿、ready 时创建
+- [ ] 合并后清理对应 worktree / 本地分支 / 远程引用（`scripts/cleanup_worktrees.py`）
 - [ ] 已向 captain 发送完成/失败报告后进入空闲
 
 ## 8. 文档待办
