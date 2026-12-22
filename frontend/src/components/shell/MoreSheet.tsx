@@ -14,7 +14,7 @@ import { RailGlyph } from "./AppRail";
 import { AccountIcon, CloseIcon } from "./ShellIcons";
 
 /** Legacy play destinations stay reachable from the phone sheet. */
-export const MORE_SHEET_PLAY_IDS = ["battle", "daily", "pvp"] as const satisfies readonly RailNavId[];
+export const MORE_SHEET_PLAY_IDS = ["battle", "daily"] as const satisfies readonly RailNavId[];
 
 const FOCUSABLE =
   'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';

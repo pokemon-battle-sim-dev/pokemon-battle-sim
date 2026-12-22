@@ -29,7 +29,7 @@ describe("shell navigation manifest", () => {
       "games",
       "pokedata",
     ]);
-    expect(RAIL_GROUPS.map((group) => group.items.length)).toEqual([6, 3, 7, 3]);
+    expect(RAIL_GROUPS.map((group) => group.items.length)).toEqual([6, 3, 8, 3]);
     expect(RAIL_GROUPS[0].labelKey).toBe("");
     expect(RAIL_GROUPS[0].items).toEqual([
       "landing",
@@ -41,30 +41,31 @@ describe("shell navigation manifest", () => {
     ]);
     expect(PRIMARY_RAIL_IDS).toEqual(RAIL_GROUPS[0].items);
     expect(RAIL_GROUPS[2].items).toContain("tower");
+    expect(RAIL_GROUPS[2].items).toContain("pvp");
     expect(RAIL_GROUPS[3].items).toEqual(["library", "types", "gyms"]);
   });
 
-  it("groups the 19 reference entries and keeps the four legacy ids fresh", () => {
+  it("groups the 20 rail entries and keeps the three legacy ids fresh", () => {
     expect(allIds).toHaveLength(23);
-    expect(railIds).toHaveLength(19);
+    expect(railIds).toHaveLength(20);
     expect(new Set(railIds).size).toBe(railIds.length);
-    expect([...railIds, "battle", "daily", "pvp", "account"].sort()).toEqual([...allIds].sort());
-    for (const legacyId of ["battle", "daily", "pvp", "account"] as const) {
+    expect([...railIds, "battle", "daily", "account"].sort()).toEqual([...allIds].sort());
+    for (const legacyId of ["battle", "daily", "account"] as const) {
       expect(railIds).not.toContain(legacyId);
       expect(RAIL_ROUTES[legacyId]).toBeDefined();
     }
   });
 
   it("keeps the four primary destinations plus More on the phone dock", () => {
-    const legacyPlay = ["battle", "daily", "pvp"];
+    const legacyPlay = ["battle", "daily"];
     expect(MOBILE_TAB_IDS).toEqual(["landing", "team", "pokedex", "battle"]);
     expect(MOBILE_TAB_IDS.every((id) => allIds.includes(id))).toBe(true);
     // The phone dock mirrors the reference primary block for now; its "More"
-    // sheet also carries the three legacy Play entries and Account.
+    // sheet also carries the remaining Play entries and Account.
     const railTail = railIds.filter((id) => !MOBILE_TAB_IDS.includes(id));
-    expect(railTail).toHaveLength(16);
+    expect(railTail).toHaveLength(17);
     expect(railTail).toEqual(
-      expect.arrayContaining(["journeys", "forum", "myTeams", "tower", "quiz", "types", "gyms"])
+      expect.arrayContaining(["journeys", "forum", "myTeams", "tower", "pvp", "quiz", "types", "gyms"])
     );
     expect([...railTail, ...legacyPlay, "account"].sort()).toEqual([
       ...allIds.filter((id) => !["landing", "team", "pokedex"].includes(id)),

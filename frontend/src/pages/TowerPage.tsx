@@ -11,6 +11,9 @@ import { TowerResultView } from "../tower/TowerResultView";
 import { towerErrorCode, towerErrorKey } from "../tower/towerErrors";
 import { buildTowerTeamOptions, towerBandForFloor, towerFloorResult } from "../tower/towerModel";
 import {
+  clearPendingTowerResult,
+  loadPendingTowerResult,
+  savePendingTowerResult,
   towerActiveView,
   towerNextFloorInfo,
   towerResultFromNext,
@@ -116,6 +119,14 @@ export function TowerPage({ onExit, onGoTeam, onProgressChange }: TowerPageProps
       if (!mountedRef.current) return;
       setConfig(nextConfig);
       setRecord(nextRecord);
+      const pendingResult = loadPendingTowerResult(accountKey, active);
+      if (pendingResult) {
+        setRun(pendingResult.run);
+        setBattle(null);
+        setResult(pendingResult);
+        setPhase("result");
+        return;
+      }
       const view = towerActiveView(active);
       setRun(view.run);
       setBattle(view.battle);
@@ -164,6 +175,7 @@ export function TowerPage({ onExit, onGoTeam, onProgressChange }: TowerPageProps
     if (!selected) return;
     setStarting(true);
     setSetupErrorKey(null);
+    if (accountKey) clearPendingTowerResult(accountKey);
     try {
       const started = await api.startTowerRun(selected.entries);
       if (!mountedRef.current) return;
@@ -213,11 +225,21 @@ export function TowerPage({ onExit, onGoTeam, onProgressChange }: TowerPageProps
           }
         }
         const nextInfo = towerNextFloorInfo(next, active);
+        const nextResult = towerResultFromNext(
+          next,
+          floorResult,
+          active && nextInfo.nextBattleId ? active : null
+        );
         setRun(next.run);
-        setResult(towerResultFromNext(next, floorResult, active && nextInfo.nextBattleId ? active : null));
-        setBattle(null);
+        setResult(nextResult);
+        if (accountKey && floorResult === "won" && !nextResult.finished) {
+          savePendingTowerResult(accountKey, nextResult);
+        } else if (accountKey) {
+          clearPendingTowerResult(accountKey);
+        }
         setSettleErrorKey(null);
-        setPhase("result");
+        // Keep TowerBattleStage mounted on the Battle Summary screen; the user
+        // advances to TowerResultView (floor settlement) via onAcknowledgeSummary.
         void refreshRecord();
       } catch (error) {
         if (!mountedRef.current) return;
@@ -271,8 +293,15 @@ export function TowerPage({ onExit, onGoTeam, onProgressChange }: TowerPageProps
     }
   }, []);
 
+  const acknowledgeSummary = useCallback(() => {
+    if (!result) return;
+    setBattle(null);
+    setPhase("result");
+  }, [result]);
+
   const continueNextFloor = () => {
     if (!result || result.finished) return;
+    if (accountKey) clearPendingTowerResult(accountKey);
     const nextFloor = result.nextFloor;
     if (!nextFloor) return;
     if (result.nextBattleId) {
@@ -290,6 +319,7 @@ export function TowerPage({ onExit, onGoTeam, onProgressChange }: TowerPageProps
   };
 
   const climbAgain = () => {
+    if (accountKey) clearPendingTowerResult(accountKey);
     setResult(null);
     setRun(null);
     setBattle(null);
@@ -320,6 +350,7 @@ export function TowerPage({ onExit, onGoTeam, onProgressChange }: TowerPageProps
     try {
       const retired = await api.retireTowerRun(run.run_id);
       if (!mountedRef.current) return;
+      if (accountKey) clearPendingTowerResult(accountKey);
       setRetireOpen(false);
       setRun(retired.run);
       setBattle(null);
@@ -398,7 +429,9 @@ export function TowerPage({ onExit, onGoTeam, onProgressChange }: TowerPageProps
         band={towerBandForFloor(config, battle.floor)}
         settling={settling}
         settleErrorKey={settleErrorKey}
+        resultReady={Boolean(result)}
         onFinished={handleFinished}
+        onAcknowledgeSummary={acknowledgeSummary}
         onExit={onExit}
         onRequestRetire={() => requestRetire("battle")}
         onRetrySettle={retrySettle}

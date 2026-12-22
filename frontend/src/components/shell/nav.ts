@@ -132,6 +132,7 @@ export const RAIL_GROUPS: RailGroup[] = [
       "pokepuzzle",
       "champion",
       "tower",
+      "pvp",
       "tierlist",
       "quiz",
       "battlesFriends",

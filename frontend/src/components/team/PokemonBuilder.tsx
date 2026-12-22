@@ -237,40 +237,17 @@ export function PokemonBuilder({
 
   useEffect(() => {
     if (!species) return;
-    let cancelled = false;
     const request = {
       name: species,
       nature,
       randomize_ivs: nature !== "custom" && randomizeIvs,
       custom_stats: nature === "custom" ? customStats : null,
       seed: nature !== "custom" ? seed : null,
+      level,
     };
-    if (level !== DEFAULT_BUILD_LEVEL) {
-      // The legacy backend preview has no level input; compute locally so the
-      // displayed stats and the built Pokémon always agree at any level.
-      setStatsPreview(offlineStatsPreview(catalog, { ...request, level }));
-      return;
-    }
-    api
-      .statsPreview({
-        ...request,
-      })
-      .then((res) => {
-        if (!cancelled) setStatsPreview(res);
-      })
-      .catch(() => {
-        if (!cancelled) {
-          setStatsPreview(
-            offlineStatsPreview(catalog, {
-              ...request,
-              level,
-            })
-          );
-        }
-      });
-    return () => {
-      cancelled = true;
-    };
+    // Always compute stats locally with the level-scaled formula so level 50
+    // stays strictly continuous with levels 1–49 and 51–100.
+    setStatsPreview(offlineStatsPreview(catalog, request));
   }, [species, nature, randomizeIvs, seed, customStats, catalog, level]);
 
   const refreshIndividual = () => {

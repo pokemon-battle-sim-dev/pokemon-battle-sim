@@ -863,12 +863,14 @@
   color: var(--color-fg-secondary);
 }
 
-/* Live telemetry card: balances the command deck height. */
+/* Live telemetry card: fixed ceiling so overflowing events scroll internally instead of resizing the window. */
 #battle.arena-shell:not(.arena-shell--summary) .arena-dock .arena-feed-box,
 #local-battle.arena-shell:not(.arena-shell--summary) .arena-dock .arena-feed-box {
   display: flex;
   flex-direction: column;
-  max-height: none;
+  height: 100%;
+  max-height: clamp(160px, 24dvh, 210px);
+  min-height: 0;
   overflow: hidden;
 }
 
@@ -999,12 +1001,51 @@
   color: var(--color-fg);
 }
 
-.arena-shell:not(.arena-shell--summary) .arena-feed-box .feed-line.ev-damage { border-left-color: var(--color-danger); }
-.arena-shell:not(.arena-shell--summary) .arena-feed-box .feed-line.ev-heal { border-left-color: var(--color-success); }
+.arena-shell:not(.arena-shell--summary) .arena-feed-box .feed-line.ev-damage { border-left-color: var(--color-danger); color: var(--color-danger); }
+.arena-shell:not(.arena-shell--summary) .arena-feed-box .feed-line.ev-heal { border-left-color: var(--color-success); color: var(--color-success); }
 .arena-shell:not(.arena-shell--summary) .arena-feed-box .feed-line.ev-stat,
-.arena-shell:not(.arena-shell--summary) .arena-feed-box .feed-line.ev-status { border-left-color: var(--color-warning); }
-.arena-shell:not(.arena-shell--summary) .arena-feed-box .feed-line.ev-field { border-left-color: var(--color-info); }
-.arena-shell:not(.arena-shell--summary) .arena-feed-box .feed-line.ev-switch { border-left-color: var(--color-primary-text); }
+.arena-shell:not(.arena-shell--summary) .arena-feed-box .feed-line.ev-status { border-left-color: var(--color-warning); color: var(--color-warning); }
+.arena-shell:not(.arena-shell--summary) .arena-feed-box .feed-line.ev-field { border-left-color: var(--color-info); color: var(--color-info); }
+.arena-shell:not(.arena-shell--summary) .arena-feed-box .feed-line.ev-switch { border-left-color: var(--color-primary-text); color: var(--color-primary-text); }
+
+/* Summary screen battle record log: match the live feed event color-coding */
+.arena-shell--summary .summary-log-list .log-line-item {
+  padding: var(--space-1_5) var(--space-2_5);
+  border-left: 3px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  font-size: var(--text-xs);
+  line-height: 1.45;
+  color: var(--color-fg-secondary);
+  background: color-mix(in srgb, var(--color-surface-raised) 55%, transparent);
+}
+.arena-shell--summary .summary-log-list .log-line.ev-damage {
+  border-left-color: var(--color-danger);
+  color: var(--color-danger);
+}
+.arena-shell--summary .summary-log-list .log-line.ev-heal {
+  border-left-color: var(--color-success);
+  color: var(--color-success);
+}
+.arena-shell--summary .summary-log-list .log-line.ev-stat {
+  border-left-color: var(--color-info);
+  color: var(--color-info);
+}
+.arena-shell--summary .summary-log-list .log-line.ev-status {
+  border-left-color: var(--color-warning);
+  color: var(--color-warning);
+}
+.arena-shell--summary .summary-log-list .log-line.ev-field {
+  border-left-color: color-mix(in srgb, var(--color-info) 60%, var(--color-success));
+  color: color-mix(in srgb, var(--color-info) 60%, var(--color-success));
+}
+.arena-shell--summary .summary-log-list .log-line.ev-switch {
+  border-left-color: var(--color-primary-text);
+  color: var(--color-primary-text);
+}
+.arena-shell--summary .summary-log-list .log-line.ev-dim {
+  border-left-color: var(--color-border);
+  color: var(--color-muted);
+}
 
 /* ----------------------------------------------------------------------------
    Mobile: keep the same single-screen console, leaving room for the dock

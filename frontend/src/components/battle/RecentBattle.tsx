@@ -1,3 +1,4 @@
+import { useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import type { BattleEvent } from "../../types";
 import { eventText } from "../../utils/format";
@@ -41,9 +42,15 @@ export function RecentBattle({
   playing: boolean;
 }) {
   const { t } = useTranslation();
+  const bodyRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const el = bodyRef.current;
+    if (el) el.scrollTop = el.scrollHeight;
+  }, [recent.length]);
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", height: "100%" }}>
+    <div style={{ display: "flex", flexDirection: "column", height: "100%", minHeight: 0 }}>
       <div className="feed-head">
         <div>
           <div className="feed-eyebrow">{t("battle.feedEyebrow")}</div>
@@ -52,7 +59,7 @@ export function RecentBattle({
         <span className="event-count">{t("battle.feedEvents", { count: recent.length })}</span>
       </div>
 
-      <div className="feed-body">
+      <div ref={bodyRef} className="feed-body">
         {!recent.length ? (
           <div className="feed-empty">
             <span className="feed-orb">

@@ -6,10 +6,14 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
-Design-system refresh, social/onboarding touches, real trainer accounts, and the full National Dex.
+## [1.0.2] - 2026-12-22
+
+Full National Dex (1,025 species), Neon Sticker UI, Battle Tower, PvP Lobby & Team Selector, Daily Challenge, Mini-Games, and Battle UX polish (`1,008` Vitest tests across 90 files).
 
 ### Added
 
+- **Battle Tower & PvP Frontend**: added endless Battle Tower progression with CP rewards, floor settlement persistence across reloads, and automatic Battle Summary + History recording; shipped PvP invite-code lobbies with a dedicated left-sidebar entry and quick team selector.
+- **Game Modes & Strategy Tools**: added Daily Challenge, Quiz Hub, PokéPuzzle, Champion, Gym Guide, Type Chart, Damage Calculator, Tier List, Library, Journeys, and Strategy Guides.
 - **Neon Sticker design system** (`#62`): Tailwind CSS mapped onto semantic CSS variables in `frontend/src/index.css` (colors, type scale, radii, elevation, motion) with `tailwind.config.js`; preflight is disabled so the legacy stylesheets keep working, and the legacy palette variables are remapped onto the new tokens (self-hosted Unbounded/Space Grotesk/JetBrains Mono font faces).
 - **Type Chart page** (`#63`): interactive 18×18 attacking × defending matrix (0 / ½ / ×2 / neutral) with row/column highlighting, reachable from the top navigation as the `Types` view; visiting it unlocks the "type master" journey badge.
 - **Ditto mascot & boot splash** (`#63`, `#64`): reusable inline-SVG Ditto with `idle`/`happy`/`think`/`celebrate` moods; a ~2-second boot splash shown once per device (click to skip, respects `prefers-reduced-motion`); Ditto also appears in onboarding.

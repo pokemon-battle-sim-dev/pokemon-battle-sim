@@ -5,6 +5,7 @@ import { BattleArenaShell } from "../components/battle/BattleArenaShell";
 import { LeaveBattleDialog } from "../components/battle/LeaveBattleDialog";
 import { useBattle } from "../hooks/useBattle";
 import { useBattleAnimations } from "../hooks/useBattleAnimations";
+import { useAccount } from "../store/account";
 import { mergeActive } from "../utils/presentation";
 import { TowerBackdrop, TowerRunBar, PRIMARY_BUTTON, SECONDARY_BUTTON, DANGER_BUTTON, TowerNotice } from "./TowerParts";
 import { towerFloorReward } from "./towerModel";
@@ -17,7 +18,9 @@ export interface TowerBattleStageProps {
   typeChart?: Record<string, Record<string, number>>;
   settling: boolean;
   settleErrorKey: string | null;
+  resultReady?: boolean;
   onFinished: (winner: string | null) => void;
+  onAcknowledgeSummary: () => void;
   onExit: () => void;
   onRequestRetire: () => void;
   onRetrySettle: () => void;
@@ -35,12 +38,16 @@ export function TowerBattleStage({
   typeChart,
   settling,
   settleErrorKey,
+  resultReady = false,
   onFinished,
+  onAcknowledgeSummary,
   onExit,
   onRequestRetire,
   onRetrySettle,
 }: TowerBattleStageProps) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const isZh = i18n.language.startsWith("zh");
+  const { recordBattle } = useAccount();
   const {
     state,
     presentation,
@@ -107,17 +114,42 @@ export function TowerBattleStage({
   );
 
   const notifiedRef = useRef<string | null>(null);
+  const recordedRef = useRef<string | null>(null);
   useEffect(() => {
     notifiedRef.current = null;
+    recordedRef.current = null;
   }, [battle.battle_id]);
 
   useEffect(() => {
-    if (!state || !finishedState || settling) return;
+    if (!state || !finishedState) return;
     const key = `${battle.battle_id}:${state.winner ?? "none"}`;
+    if (recordedRef.current !== key) {
+      recordedRef.current = key;
+      const winner =
+        state.winner === "player" || state.winner === "opponent" || state.winner === "draw"
+          ? state.winner
+          : "draw";
+      void recordBattle({
+        mode: "online",
+        endedAt: Date.now(),
+        winner,
+        turnCount: state.turn_count,
+        aiDifficulty: band?.aiLevel,
+        playerTeamNames: state.player_team.map((m) => m.name),
+        opponentTeamNames: state.opponent_team.map((m) => m.name),
+        summarySnapshot: {
+          events,
+          playerTeam: state.player_team,
+          opponentTeam: state.opponent_team,
+          aiBadge: t("tower.battle.badge", { floor: battle.floor }),
+        },
+      });
+    }
+    if (settling) return;
     if (notifiedRef.current === key) return;
     notifiedRef.current = key;
     onFinished(state.winner);
-  }, [state, finishedState, settling, battle.battle_id, onFinished]);
+  }, [state, finishedState, settling, battle.battle_id, battle.floor, band?.aiLevel, events, recordBattle, t, onFinished]);
 
   const handleModeChange = (nextMode: "fast" | "normal") => {
     setMode(nextMode);
@@ -201,7 +233,7 @@ export function TowerBattleStage({
     );
   }
 
-  if (settling || finishedState || settleErrorKey) {
+  if (settleErrorKey) {
     return (
       <div className="tower-battle-page relative min-h-screen overflow-hidden bg-bg text-fg">
         <TowerBackdrop />
@@ -209,39 +241,28 @@ export function TowerBattleStage({
         <div className="relative mx-auto w-full max-w-xl px-4 pb-16 pt-10 sm:px-6">
           <div className="tower-message-card rounded-3xl border border-border bg-surface-raised/90 p-7 text-center shadow-2xl backdrop-blur sm:p-9" role="status">
             <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl border border-primary/30 bg-primary/10 text-primary">
-              {settleErrorKey ? (
-                <AlertIcon size={26} aria-hidden="true" />
-              ) : (
-                <span className="tower-spinner" aria-hidden="true" />
-              )}
+              <AlertIcon size={26} aria-hidden="true" />
             </div>
             <h1 className="mt-5 font-heading text-2xl font-semibold text-fg">
-              {settleErrorKey ? t("tower.battle.settleErrorTitle") : t("tower.battle.settleTitle")}
+              {t("tower.battle.settleErrorTitle")}
             </h1>
-            <p className="mx-auto mt-3 max-w-md text-sm leading-relaxed text-fg-secondary">
-              {settleErrorKey ? null : t("tower.battle.settleBody")}
-            </p>
-            {settleErrorKey && (
-              <div className="mx-auto mt-5 max-w-md text-left">
-                <TowerNotice>{t(settleErrorKey)}</TowerNotice>
-              </div>
-            )}
-            {settleErrorKey && (
-              <div className="mt-6 flex flex-col justify-center gap-2 sm:flex-row">
-                <button type="button" onClick={onRetrySettle} className={PRIMARY_BUTTON}>
-                  <RefreshIcon size={16} aria-hidden="true" />
-                  {t("tower.battle.settleRetry")}
-                </button>
-                <button type="button" onClick={onRequestRetire} className={DANGER_BUTTON}>
-                  <LayersIcon size={16} aria-hidden="true" />
-                  {t("tower.battle.retire")}
-                </button>
-                <button type="button" onClick={onExit} className={SECONDARY_BUTTON}>
-                  <ArrowLeftIcon size={16} aria-hidden="true" />
-                  {t("tower.battle.back")}
-                </button>
-              </div>
-            )}
+            <div className="mx-auto mt-5 max-w-md text-left">
+              <TowerNotice>{t(settleErrorKey)}</TowerNotice>
+            </div>
+            <div className="mt-6 flex flex-col justify-center gap-2 sm:flex-row">
+              <button type="button" onClick={onRetrySettle} className={PRIMARY_BUTTON}>
+                <RefreshIcon size={16} aria-hidden="true" />
+                {t("tower.battle.settleRetry")}
+              </button>
+              <button type="button" onClick={onRequestRetire} className={DANGER_BUTTON}>
+                <LayersIcon size={16} aria-hidden="true" />
+                {t("tower.battle.retire")}
+              </button>
+              <button type="button" onClick={onExit} className={SECONDARY_BUTTON}>
+                <ArrowLeftIcon size={16} aria-hidden="true" />
+                {t("tower.battle.back")}
+              </button>
+            </div>
           </div>
         </div>
         {leaveDialog}
@@ -260,7 +281,7 @@ export function TowerBattleStage({
         isLocal={false}
         mode={mode}
         onModeChange={handleModeChange}
-        onExit={requestExit}
+        onExit={finishedState ? (resultReady ? onAcknowledgeSummary : () => undefined) : requestExit}
         state={state}
         playerMember={playerMember ?? state.player_active}
         opponentMember={opponentMember ?? state.opponent_active}
@@ -268,7 +289,7 @@ export function TowerBattleStage({
         recent={recent}
         playing={playing}
         busy={busy}
-        finished={false}
+        finished={finishedState}
         needsSwitch={needsSwitch}
         error={error}
         typeChart={typeChart}
@@ -280,7 +301,17 @@ export function TowerBattleStage({
         arenaRef={arenaRef}
         onMove={(index) => void doMove(index)}
         onSwitch={(index) => void doSwitch(index)}
-        returnLabel={t("tower.battle.back")}
+        returnLabel={
+          finishedState
+            ? resultReady
+              ? isZh
+                ? "返回楼层结算"
+                : "Floor Settlement"
+              : isZh
+                ? "正在结算楼层…"
+                : "Settling floor…"
+            : t("tower.battle.back")
+        }
         showRewards={false}
       />
       {leaveDialog}
