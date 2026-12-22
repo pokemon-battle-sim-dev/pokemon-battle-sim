@@ -160,7 +160,7 @@ test.describe("deterministic happy path", () => {
     await expect(page.getByRole("searchbox")).toBeVisible();
     await expect(page.getByText("1025 / 1025 species")).toBeVisible();
 
-    const battleArenaBtn = page.getByRole("button", { name: /Battle Arena/i });
+    const battleArenaBtn = page.locator("#app-content").getByRole("button", { name: "Battle Arena" });
     await expect(battleArenaBtn).toBeVisible();
     await battleArenaBtn.click();
 
