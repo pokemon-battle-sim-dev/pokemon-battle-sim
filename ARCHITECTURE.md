@@ -583,3 +583,25 @@ must be rebuilt when repository text changes; see
 | Change observability or health | `src/server/observability.py`, `src/server/app.py`, `src/server/schemas.py` |
 | Change the RAG tool | `tools/rag/rag.py`, `tools/rag/README.md`, `tools/rag/test_rag.py` |
 | Change CI/CD or release automation | `.github/workflows/{ci,docker,auto-merge,branch-hygiene,auto-pr,cd-deploy,publish-monolith}.yml` |
+
+<!-- BEGIN AUTO-GENERATED INVENTORY (scripts/refresh_generated_docs.py) -->
+> Generated `2026-12-22T15:37:38Z` by `scripts/refresh_generated_docs.py` for release `v1.0.2`. Hand-written sections of this document are unaffected.
+
+| Area | Files | Lines |
+|---|---:|---:|
+| `src` | 4312 | 379,757 |
+| `src/server` | 18 | 4,751 |
+| `src/session` | 7 | 1,852 |
+| `frontend/src` | 334 | 101,424 |
+| `frontend/src/battle` | 39 | 9,600 |
+| `frontend/src/pages` | 38 | 16,928 |
+| `frontend/src/store` | 5 | 876 |
+| `scripts` | 20 | 3,482 |
+| `.github/workflows` | 10 | 1,591 |
+| `deploy` | 26 | 88,411 |
+| `tools` | 4 | 2,233 |
+| `docs` | 45 | 32,680 |
+
+- **Total files**: **636** · **Total lines**: **168,787** · **Effective SLOC**: **146,377**
+- **Application code**: 96,840 SLOC / 353 files · **Test code**: 33,460 SLOC / 179 files · **Docs & config**: 16,077 lines / 104 files
+<!-- END AUTO-GENERATED INVENTORY -->
