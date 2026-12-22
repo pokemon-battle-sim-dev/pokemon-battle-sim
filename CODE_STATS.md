@@ -1,7 +1,7 @@
 # Code Metrics Report
 
 **Project:** Pokemon Battle Simulator
-**Latest Release Snapshot:** **v1.0.1** (2026-12-20) — automated via `scripts/code_metrics.py` (see [`docs/releases/metrics-v1.0.1.md`](./docs/releases/metrics-v1.0.1.md))
+**Latest Release Snapshot:** **v1.0.2** (2026-12-22) — automated via `scripts/code_metrics.py` (see [`docs/releases/metrics-v1.0.2.md`](./docs/releases/metrics-v1.0.2.md))
 **Previous Baseline:** **v1.0** (2026-12-02) — SCC v4.1.0
 
 ## Release Growth Comparison

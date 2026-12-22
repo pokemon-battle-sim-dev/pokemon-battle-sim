@@ -9,6 +9,7 @@
 
 > **Open-Core Showcase**: This public branch showcases the Python battle engine, FastAPI backend, cross-engine parity suite, K3s/Helm manifests, CI/CD workflows, and curated frontend slices (`BattleArenaShell`, `useBattlePlayback`, `battle/engine`, design tokens). Full product UI pages and MCTS tuning weights live in the private repository. See **[OPEN_CORE.md](./OPEN_CORE.md)** and the turnkey **[Release v1.0.2](https://github.com/pokemon-battle-sim-dev/pokemon-battle-sim/releases/tag/v1.0.2)**.
 
+
 The project **began as a two-week course project** and has been continuously engineered into an independent full-stack battle simulation platform — reproducing Generation 1–5+ turn-based mechanics (speed-based turn order, the Generation 5+ damage formula, an 18-type effectiveness chart, status conditions, stat-stage changes, Protect variants, entry hazards, Transform, and weather/terrain/field effects) rather than a simplified approximation. The rules ship twice: a Python engine behind FastAPI and a TypeScript engine that runs in the browser, tied together by shared parity vectors. It is built and maintained by **Yichen Wu**.
 
 | | |
@@ -334,21 +335,94 @@ docker compose stop   # stop (data volumes are kept)
 
 ### Option C — Local development (`python dev.py`)
 
-The one-command launcher starts the PokéAPI container, FastAPI and the React dev server together (the legacy Streamlit UI is skipped by default):
+The one-command launcher starts the PokéAPI container, FastAPI, and two React dev servers together — desktop (`:5173`) and mobile (`:5174`, LAN-bound) — while the legacy Streamlit UI is skipped by default:
 
 ```bash
 python dev.py                      # PokéAPI + FastAPI + React
 python dev.py --skip pokeapi       # PokéAPI already running
-python dev.py --skip pokeapi --skip fastapi   # React only
+python dev.py --skip pokeapi,fastapi          # React only
 python dev.py --with-streamlit     # also start the legacy Streamlit UI (:8501)
 python dev.py --reload             # FastAPI hot reload
 ```
 
-Service addresses: PokéAPI `http://localhost/api/v2`, FastAPI `http://127.0.0.1:8001`, React `http://localhost:5173`, Streamlit `http://localhost:8501` (only with `--with-streamlit`). Logs go to `logs/`; press `Ctrl+C` to stop everything.
+Service addresses: PokéAPI `http://localhost/api/v2`, FastAPI `http://127.0.0.1:8001`, React desktop `http://localhost:5173`, React mobile `http://localhost:5174` (also LAN-bound at `http://<PC-IP>:5174`), Streamlit `http://localhost:8501` (only with `--with-streamlit`). Logs go to `logs/`; press `Ctrl+C` to stop everything.
 
 **Prerequisites** — the `pokemon-battle` conda environment (or an equivalent venv with `requirements.txt` installed), Node.js for React, and Docker for PokéAPI. `dev.py` auto-locates the conda environment and starts PokéAPI from the sibling `../pokeapi` directory if it isn't running.
 
 > Full environment setup (conda vs. venv, dependency installation, PokéAPI seeding) is documented below under **Setup**.
+
+#### Preview desktop + mobile in a browser
+
+From a fresh checkout, `python dev.py` already serves the dev build at `http://localhost:5173`. The
+helper below starts the Vite dev server itself when nothing is listening on `:5173` (and stops it on
+exit), then uses the system Chrome/Edge (via `puppeteer-core`; set `CHROME_PATH` to override):
+
+```bash
+cd frontend
+npm run dev:preview                         # desktop 1440x900 + mobile 390x844 (touch), side by side
+npm run dev:preview -- --path "#/battle"    # open another page in both windows
+```
+
+The mobile window uses a phone user agent, touch input and a 390x844 viewport — handy for checking
+the dock/More sheet and narrow layouts without leaving the desktop. Vite HMR updates both windows.
+Close both windows (or press `Ctrl+C`) to stop a server the script started. Like `npm run preview`,
+pass `--url <url>` if the dev server runs on another port.
+
+To open the dev build on a **real phone**, `python dev.py` already binds the mobile server to the
+LAN interface (`0.0.0.0:5174`) — open `http://<this-PC's-LAN-IP>:5174/` on the phone (same Wi-Fi;
+allow Node.js through the Windows Firewall on private networks). The desktop build stays on
+`http://localhost:5173`. An API-dependent flow (accounts, PvP lobby) also needs FastAPI on `:8001`,
+which `python dev.py` starts by default.
+
+#### Refresh the README screenshots
+
+```bash
+cd frontend
+npm run dev:screenshots                     # writes the nine docs/assets/screenshot-*.png
+npm run dev:screenshots -- --out ../docs/assets   # explicit output directory
+```
+
+`dev:screenshots` runs **headlessly** against the dev build (seeded English/dark local storage so
+the onboarding and boot splash stay out of the way), captures landing, Team Builder (after Quick
+Starter Squad), Pokédex, Champion Challenge, Pokémon Pool, Tier List, Battle Arena desktop + mobile
+(MCTS opponent, Coach on, move menu open) and a finished local-battle summary. The starter squad,
+opponent and result are regenerated each run, so those details can differ between captures. It needs
+no backend (`python dev.py --skip pokeapi,fastapi` is fine).
+
+For a **full-page sweep of every route** (25 hash routes × English/中文 × desktop/mobile = 100
+screenshots plus a `manifest.json` and `report.md`), run:
+
+```bash
+cd frontend
+npm run screenshots:traverse                 # → frontend/screenshots/traversal/
+```
+
+`screenshots:traverse` is headless (Playwright Chromium) against a production `vite preview` bundle
+(it reuses an existing preview on `:4173` or starts/stops its own), stubs `/api/**` so it needs no
+backend, and records every capture (status, title, page/console errors) in the report rather than
+aborting on a single page. The same traversal runs in CI and uploads `screenshots-traversal` as an
+artifact.
+
+#### Ask a local AI about the codebase (AnythingLLM)
+
+On this workstation an [AnythingLLM](https://anythingllm.com/) container runs at
+<http://localhost:3001>. Open the **Pokemon Battle Simulator** workspace and ask questions about the
+project's architecture, battle engine, API, CI or design docs — answers cite the source documents.
+The curated docs/source set can be refreshed after edits with:
+
+```bash
+node scripts/sync_anythingllm.mjs
+```
+
+Deployment details, data location, model configuration and troubleshooting are in
+[docs/anythingllm-local.md](./docs/anythingllm-local.md). API keys stay in the local AnythingLLM
+data directory and are never committed to this repository.
+
+#### Keep the public showcase in sync
+
+README screenshots and public docs are mirrored to the open-core public repository through a
+whitelist-controlled script — see [docs/sync-public.md](./docs/sync-public.md) for the whitelist,
+the `node scripts/sync_public.mjs` dry-run/apply flow, and the automated CI sync.
 
 ---
 
@@ -466,6 +540,7 @@ Module-level explanations are in [ARCHITECTURE.md](./ARCHITECTURE.md). Code-volu
 | [API documentation](./docs/api/README.md) | HTTP contract, endpoint reference, battle event protocol, error handling |
 | [Local runtime](./docs/local-runtime.md) | Browser-first offline battle runtime (engine, data store, status) |
 | [RAG tool](./tools/rag/README.md) | Local semantic search for repository text: indexing, reranking and querying through the DKU gateway |
+| [Local research assistant](./docs/anythingllm-local.md) | AnythingLLM workspace for asking cited questions about the project; refresh with `scripts/sync_anythingllm.mjs` |
 | [Team workflow](./docs/team-workflow.md) | How the team splits roles, assigns tasks, ships PRs/CI, and manages deadlines and cost |
 | [DEPLOYMENT.md](./DEPLOYMENT.md) | Single-image, Docker Compose, and release deployment |
 | [CODE_STATS.md](./CODE_STATS.md) | Per-language / per-module line-of-code metrics |
@@ -488,7 +563,7 @@ Module-level explanations are in [ARCHITECTURE.md](./ARCHITECTURE.md). Code-volu
 - **Theming** — the Tailwind token layer is complete for `classic` (dark) and `light`; `ocean` and `meadow` remain selectable but legacy pages follow the new dark/light tokens. Some legacy screen regions are still on the pre-design-system stylesheets while pages are migrated.
 - **Legacy Streamlit UI** — maintained as an auxiliary client, not the primary interface.
 - **RAG tool** — requires a valid `DKU_API_Key` and network access to the DKU gateway; it is a developer convenience, not part of the deployed app or CI, and its local index must be rebuilt when repository text changes.
-- **Documentation previews** — the screenshots in this README predate the newest daily/level/PvP work and are being refreshed.
+- **Documentation previews** — the README screenshots are captured from the local dev build; refresh them with `cd frontend && npm run dev:screenshots` (see **Option C**).
 
 Roadmap focuses on the PvP frontend (invite lobby flow, match view, presence/reconnect and resign), condition-specific move coverage, battle bag/held-item completion, account-level daily progress, and keeping the API/OpenAPI descriptions current as PvP evolves.
 
