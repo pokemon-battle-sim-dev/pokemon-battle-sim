@@ -76,9 +76,12 @@ function lobbyErrorKey(error: unknown): string {
   return "pvp.errors.generic";
 }
 
-function TeamPreview() {
-  const { t } = useTranslation();
-  const { team } = useTeamBuilder();
+function TeamPreview({ onSelectTeam }: { onSelectTeam: () => void }) {
+  const { t, i18n } = useTranslation();
+  const isZh = i18n.language.startsWith("zh");
+  const { account } = useAccount();
+  const { team, replaceTeam, setLinkedTeam } = useTeamBuilder();
+  const savedTeams = account?.savedTeams ?? [];
 
   return (
     <div className="rounded-2xl border border-border bg-surface p-3.5 sm:p-4">
@@ -87,10 +90,51 @@ function TeamPreview() {
           <ShieldIcon size={15} />
           {t("pvp.teamTitle")}
         </h3>
-        <span className="rounded-full border border-border bg-surface-raised px-2.5 py-1 font-display text-2xs font-semibold uppercase tracking-wider text-fg-secondary">
-          {t("pvp.teamCount", { count: team.length })}
-        </span>
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="rounded-full border border-border bg-surface-raised px-2.5 py-1 font-display text-2xs font-semibold uppercase tracking-wider text-fg-secondary">
+            {t("pvp.teamCount", { count: team.length })}
+          </span>
+          <button
+            type="button"
+            onClick={onSelectTeam}
+            className="inline-flex items-center gap-1 rounded-xl border border-border bg-surface-raised px-2.5 py-1 text-xs font-semibold text-fg transition-colors hover:bg-surface-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+          >
+            <span>{isZh ? "选择 / 编辑队伍" : t("pvp.editTeam")}</span>
+            <ArrowRightIcon size={12} />
+          </button>
+        </div>
       </div>
+      {savedTeams.length > 0 && (
+        <div className="mb-3 flex flex-wrap items-center gap-2">
+          <label htmlFor="pvp-saved-team-select" className="text-xs font-medium text-fg-secondary">
+            {isZh ? "快速切换已存队伍" : "Saved team:"}
+          </label>
+          <select
+            id="pvp-saved-team-select"
+            defaultValue=""
+            onChange={(e) => {
+              const chosen = savedTeams.find((tm) => tm.id === e.target.value);
+              if (!chosen) return;
+              replaceTeam(
+                chosen.entries.slice(0, 6).map((entry) => ({
+                  id: crypto.randomUUID(),
+                  pokemon: structuredClone(entry.pokemon),
+                })),
+                "player"
+              );
+              setLinkedTeam(chosen.id, chosen.name, "player");
+            }}
+            className="rounded-xl border border-border bg-surface-raised px-2.5 py-1 text-xs text-fg"
+          >
+            <option value="">{isZh ? "选择已保存的队伍…" : "Choose saved team…"}</option>
+            {savedTeams.map((tm) => (
+              <option key={tm.id} value={tm.id}>
+                {tm.name} ({tm.entries.length})
+              </option>
+            ))}
+          </select>
+        </div>
+      )}
       {team.length === 0 ? (
         <p className="m-0 text-sm text-fg-secondary">{t("pvp.teamEmpty")}</p>
       ) : (
@@ -499,7 +543,7 @@ export function PvpPage({
             )}
 
             <div className="mt-6">
-              <TeamPreview />
+              <TeamPreview onSelectTeam={onGoTeam} />
             </div>
           </div>
         </div>
@@ -621,7 +665,7 @@ export function PvpPage({
               <div className="mt-5">{form}</div>
             </section>
             <div className="grid gap-5">
-              <TeamPreview />
+              <TeamPreview onSelectTeam={onGoTeam} />
               <HowItWorks />
             </div>
           </div>
@@ -648,7 +692,7 @@ export function PvpPage({
                   <ArrowRightIcon size={16} />
                 </button>
               </section>
-              <TeamPreview />
+              <TeamPreview onSelectTeam={onGoTeam} />
             </div>
 
             <section className="rounded-3xl border border-border bg-surface-raised p-5 shadow-lg sm:p-6">

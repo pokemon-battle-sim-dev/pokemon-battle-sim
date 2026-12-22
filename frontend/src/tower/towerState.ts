@@ -111,3 +111,61 @@ export function towerResultFromRetire(
     nextPreview: [],
   };
 }
+
+const PENDING_RESULT_PREFIX = "pokemon-battle:tower-pending-result:v1:";
+
+function pendingResultKey(accountKey: string): string {
+  return `${PENDING_RESULT_PREFIX}${accountKey}`;
+}
+
+export function savePendingTowerResult(
+  accountKey: string,
+  result: TowerResultState,
+  storage?: Pick<Storage, "setItem"> | null
+): void {
+  try {
+    const store = storage ?? (typeof window !== "undefined" ? window.sessionStorage : null);
+    store?.setItem(pendingResultKey(accountKey), JSON.stringify(result));
+  } catch {
+    // Ignore storage quota or private-mode restrictions.
+  }
+}
+
+export function loadPendingTowerResult(
+  accountKey: string,
+  active: TowerActiveResponse,
+  storage?: Pick<Storage, "getItem" | "removeItem"> | null
+): TowerResultState | null {
+  try {
+    const store = storage ?? (typeof window !== "undefined" ? window.sessionStorage : null);
+    const raw = store?.getItem(pendingResultKey(accountKey));
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as TowerResultState | null;
+    if (!parsed || !parsed.run) return null;
+    if (!active.active) {
+      store?.removeItem(pendingResultKey(accountKey));
+      return null;
+    }
+    if (
+      parsed.run.run_id !== active.run.run_id ||
+      (parsed.nextBattleId && parsed.nextBattleId !== active.battle_id)
+    ) {
+      return null;
+    }
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
+export function clearPendingTowerResult(
+  accountKey: string,
+  storage?: Pick<Storage, "removeItem"> | null
+): void {
+  try {
+    const store = storage ?? (typeof window !== "undefined" ? window.sessionStorage : null);
+    store?.removeItem(pendingResultKey(accountKey));
+  } catch {
+    // Ignore storage restrictions.
+  }
+}
