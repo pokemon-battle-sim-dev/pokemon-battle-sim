@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { MAX_TEAM_SIZE } from "../../../store/teamBuilder";
 import {
   ArrowRightIcon,
   BookIcon,
@@ -10,10 +10,11 @@ import {
 } from "../../Icons";
 
 /**
- * Pure Team Builder control bar (battle mode, AI difficulty & opponent setup
- * live inside the dedicated Battle Arena lobby).
+ * Clean, user-friendly Team Builder command bar (battle mode, AI difficulty,
+ * and opponent setup live inside the dedicated Battle Arena lobby).
  */
 export function BuilderHeaderBar({
+  teamCount = 0,
   teamEmpty,
   starterBusy,
   onOpenPokedex,
@@ -23,6 +24,7 @@ export function BuilderHeaderBar({
   onClearSquad,
   onOpenBattle,
 }: {
+  teamCount?: number;
   teamEmpty: boolean;
   starterBusy: boolean;
   onOpenPokedex: () => void;
@@ -34,34 +36,45 @@ export function BuilderHeaderBar({
 }) {
   const { t, i18n } = useTranslation();
   const isZh = i18n.language.startsWith("zh");
-  const [menuOpen, setMenuOpen] = useState(false);
-  const menuRef = useRef<HTMLDivElement | null>(null);
-
-  useEffect(() => {
-    if (!menuOpen) return;
-    const handlePointerDown = (event: PointerEvent) => {
-      const target = event.target as Node | null;
-      if (target && menuRef.current && !menuRef.current.contains(target)) setMenuOpen(false);
-    };
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setMenuOpen(false);
-    };
-    document.addEventListener("pointerdown", handlePointerDown);
-    document.addEventListener("keydown", handleKeyDown);
-    return () => {
-      document.removeEventListener("pointerdown", handlePointerDown);
-      document.removeEventListener("keydown", handleKeyDown);
-    };
-  }, [menuOpen]);
 
   const ghostButton = "tb-btn tb-btn--ghost";
 
   return (
     <header className="tb-header">
       <div className="tb-header__row">
+        <div className="flex min-w-0 flex-col gap-1">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-primary/30 bg-primary/10 px-2.5 py-0.5 font-display text-2xs font-bold uppercase tracking-wider text-primary-text">
+              <LayersIcon size={12} />
+              <span>{t("nav.team")}</span>
+            </span>
+            <span className="rounded-full border border-border bg-surface px-2.5 py-0.5 font-mono text-2xs font-bold text-fg-secondary">
+              {teamCount} / {MAX_TEAM_SIZE}
+            </span>
+          </div>
+          <p className="m-0 text-xs text-fg-secondary">
+            {isZh
+              ? "从右侧图鉴池点击添加宝可梦，支持拖拽调整首发顺序、保存至仓库及实时联防评分。"
+              : "Pick species from the pool to build your squad — drag to reorder, inspect coverage & save to Vault."}
+          </p>
+        </div>
+
         <div className="tb-header__actions">
-          <button type="button" onClick={onSaveSquad} className="tb-btn tb-btn--save">
+          <button
+            type="button"
+            disabled={starterBusy || !teamEmpty}
+            onClick={onQuickStarter}
+            className="tb-btn tb-btn--save"
+          >
             <SparklesIcon size={14} />
+            <span>{starterBusy ? t("team.buildingStarter") : t("team.quickStarter")}</span>
+          </button>
+          <button
+            type="button"
+            disabled={teamEmpty}
+            onClick={onSaveSquad}
+            className={ghostButton}
+          >
             <span>{t("builderUi.actions.save")}</span>
           </button>
           <button type="button" onClick={onOpenVault} className={ghostButton}>
@@ -70,62 +83,31 @@ export function BuilderHeaderBar({
           </button>
           <button
             type="button"
-            disabled={starterBusy || !teamEmpty}
-            onClick={onQuickStarter}
-            className={ghostButton}
+            disabled={teamEmpty}
+            onClick={onClearSquad}
+            aria-label={t("team.clearTeam")}
+            title={t("team.clearTeam")}
+            className="tb-btn tb-btn--ghost text-danger disabled:opacity-40"
           >
-            <SparklesIcon size={14} />
-            <span>{starterBusy ? t("team.buildingStarter") : t("team.quickStarter")}</span>
+            <TrashIcon size={14} />
+            <span className="hidden sm:inline">{t("team.clearTeam")}</span>
           </button>
-          <div ref={menuRef} className="relative">
+          <button type="button" onClick={onOpenPokedex} className={ghostButton}>
+            <BookIcon size={15} />
+            <span className="hidden sm:inline">{t("team.openPokedex")}</span>
+          </button>
+          {onOpenBattle && (
             <button
               type="button"
-              aria-label={t("builderUi.bar.more")}
-              title={t("builderUi.bar.more")}
-              aria-haspopup="menu"
-              aria-expanded={menuOpen}
-              onClick={() => setMenuOpen((value) => !value)}
-              className="tb-btn tb-btn--icon"
+              onClick={onOpenBattle}
+              className="tb-btn tb-btn--primary tb-header__start"
             >
-              <span aria-hidden="true" className="relative -top-1.5 leading-none">...</span>
+              <SwordsIcon size={16} />
+              <span>{isZh ? "前往对战竞技场" : "Battle Arena"}</span>
+              <ArrowRightIcon size={14} />
             </button>
-            {menuOpen && (
-              <div role="menu" aria-label={t("builderUi.bar.more")} className="tb-menu">
-                <button
-                  type="button"
-                  role="menuitem"
-                  disabled={teamEmpty}
-                  onClick={() => {
-                    setMenuOpen(false);
-                    onClearSquad();
-                  }}
-                  className="tb-menu__item tb-menu__item--danger"
-                >
-                  <TrashIcon size={14} />
-                  <span>{t("team.clearTeam")}</span>
-                </button>
-              </div>
-            )}
-          </div>
+          )}
         </div>
-      </div>
-
-      <div className="tb-header__run">
-        <button type="button" onClick={onOpenPokedex} className={`${ghostButton} tb-header__start`}>
-          <BookIcon size={15} />
-          <span>{t("team.openPokedex")}</span>
-        </button>
-        {onOpenBattle && (
-          <button
-            type="button"
-            onClick={onOpenBattle}
-            className="tb-btn tb-btn--primary tb-header__start"
-          >
-            <SwordsIcon size={17} />
-            <span>{isZh ? "前往对战竞技场" : "Battle Arena"}</span>
-            <ArrowRightIcon size={15} />
-          </button>
-        )}
       </div>
     </header>
   );

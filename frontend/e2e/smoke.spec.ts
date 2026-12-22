@@ -153,10 +153,17 @@ test.describe("deterministic happy path", () => {
       )
       .toBe(true);
 
-    // Team builder opens as a single-screen editor in Local PvE mode, not on a random battle.
+    // Team builder opens as a pure squad editor; battle mode & AI setup live in Battle Arena.
     await mainNav
       .getByRole("button", { name: "Team Builder", exact: true })
       .click();
+    await expect(page.getByRole("searchbox")).toBeVisible();
+    await expect(page.getByText("1025 / 1025 species")).toBeVisible();
+
+    const battleArenaBtn = page.getByRole("button", { name: /Battle Arena/i });
+    await expect(battleArenaBtn).toBeVisible();
+    await battleArenaBtn.click();
+
     const modeGroup = page.getByRole("group", { name: "Mode" });
     await expect(modeGroup).toBeVisible();
     await expect(modeGroup.getByRole("button", { name: "Local", exact: true })).toHaveAttribute(
@@ -164,7 +171,5 @@ test.describe("deterministic happy path", () => {
       "true",
     );
     await expect(page.getByRole("button", { name: "Start Local PvE", exact: true })).toBeVisible();
-    await expect(page.getByRole("searchbox")).toBeVisible();
-    await expect(page.getByText("1025 / 1025 species")).toBeVisible();
   });
 });

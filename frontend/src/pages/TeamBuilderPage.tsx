@@ -240,6 +240,7 @@ export function TeamBuilderPage({
   return (
     <div className="app team-builder-page tb-page flex flex-col gap-4 pb-24 lg:pb-0">
       <BuilderHeaderBar
+        teamCount={team.length}
         teamEmpty={team.length === 0}
         starterBusy={starterBusy}
         onOpenPokedex={onOpenPokedex}
@@ -255,6 +256,39 @@ export function TeamBuilderPage({
         onClearSquad={() => clearTeam("player")}
         onOpenBattle={onOpenBattle}
       />
+
+      {team.length === 0 && (
+        <div className="flex flex-col gap-3 rounded-2xl border border-primary/25 bg-primary/5 p-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="min-w-0">
+            <strong className="block text-sm font-semibold text-fg">
+              {t("team.emptyTeam")}
+            </strong>
+            <span className="mt-0.5 block text-xs text-fg-secondary">
+              {t("team.emptyTeamSub")}
+            </span>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              disabled={starterBusy}
+              onClick={() => void generateStarterSquad("player")}
+              className="tb-btn tb-btn--save"
+            >
+              <span>{starterBusy ? t("team.buildingStarter") : t("team.quickStarter")}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setVaultTab("teams");
+                setVaultOpen(true);
+              }}
+              className="tb-btn tb-btn--ghost"
+            >
+              <span>{t("builderUi.actions.vault")}</span>
+            </button>
+          </div>
+        </div>
+      )}
 
       {notice && (
         <div
