@@ -416,7 +416,7 @@ export function HomeDashboard({
             {t("landing.home.centerTitle")}
           </h3>
           <div className="home-center__list">
-            <a className="home-center__row" href="#/ref/pokepuzzle">
+            <a className="home-center__row" href="#/pokepuzzle">
               <span className="home-center__icon home-center__icon--puzzle" aria-hidden="true">
                 <GridIcon size={15} />
               </span>

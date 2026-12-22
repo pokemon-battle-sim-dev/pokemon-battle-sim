@@ -56,7 +56,7 @@ describe("GamesHubPage", () => {
       "#/local-battle",
       "#/quiz",
       "#/ref/tierlist",
-      "#/ref/pokepuzzle",
+      "#/pokepuzzle",
       "#/ref/battles-friends",
     ]);
     for (const card of cards) {
@@ -72,7 +72,7 @@ describe("GamesHubPage", () => {
   });
 
   it("shows Tower as open while keeping other unbuilt modes honest", () => {
-    for (const id of ["champion", "pokepuzzle"]) {
+    for (const id of ["champion"]) {
       const markup = cardMarkup(onlineHtml, id);
       expect(markup).toContain("gamesHub.status.soon");
       expect(markup).not.toContain("gamesHub.status.open");
@@ -81,6 +81,7 @@ describe("GamesHubPage", () => {
     expect(cardMarkup(onlineHtml, "daily")).toContain("gamesHub.status.open");
     expect(cardMarkup(onlineHtml, "local")).toContain("gamesHub.status.open");
     expect(cardMarkup(onlineHtml, "quiz")).toContain("gamesHub.status.open");
+    expect(cardMarkup(onlineHtml, "pokepuzzle")).toContain("gamesHub.status.open");
     expect(cardMarkup(onlineHtml, "tierlist")).toContain("gamesHub.status.preview");
   });
 

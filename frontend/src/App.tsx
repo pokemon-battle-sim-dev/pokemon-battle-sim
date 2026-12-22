@@ -21,6 +21,7 @@ import { GymsPage } from "./pages/GymsPage";
 import { TierListPage } from "./pages/TierListPage";
 import { GuidesPage } from "./pages/GuidesPage";
 import { QuizPage } from "./pages/QuizPage";
+import { PokePuzzlePage } from "./pages/PokePuzzlePage";
 import { ReferencePage } from "./components/reference/ReferencePage";
 import { parsePvpHash, pvpBattleHash, type PvpRoute } from "./api/pvpAdapter";
 import { useBootstrap } from "./hooks/useBootstrap";
@@ -71,7 +72,8 @@ export type Page =
   | "teams"
   | "champion"
   | "guides"
-  | "quiz";
+  | "quiz"
+  | "pokepuzzle";
 
 /** Pages whose hash paths are resolved directly from RAIL_ROUTES. */
 function isStaticRailPage(page: Page): boolean {
@@ -89,7 +91,8 @@ function isStaticRailPage(page: Page): boolean {
     page === "teams" ||
     page === "champion" ||
     page === "guides" ||
-    page === "quiz"
+    page === "quiz" ||
+    page === "pokepuzzle"
   );
 }
 
@@ -116,6 +119,7 @@ function toHeaderPage(page: Page, refPageId?: RailNavId | null): HeaderPage {
   if (page === "champion") return "daily";
   if (page === "tower") return "tower";
   if (page === "quiz") return "quiz";
+  if (page === "pokepuzzle") return "pokepuzzle";
   if (page === "pokedex") return "pokedex";
   if (page === "types") return "types";
   if (page === "gyms") return "gyms";
@@ -326,7 +330,8 @@ function AppInner() {
           page === "teams" ||
           page === "champion" ||
           page === "guides" ||
-          page === "quiz"
+          page === "quiz" ||
+          page === "pokepuzzle"
         ) {
           setPage("landing");
         }
@@ -653,6 +658,8 @@ function AppInner() {
     }
   } else if (page === "quiz") {
     content = <QuizPage catalog={catalog} />;
+  } else if (page === "pokepuzzle") {
+    content = <PokePuzzlePage catalog={catalog} />;
   } else if (page === "gyms") {
     // WP12: the Kanto gym leaders and the Pokémon League as cards, with a
     // device-local challenge application, beaten marks and badge case.

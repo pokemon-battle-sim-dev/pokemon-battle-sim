@@ -124,10 +124,10 @@ export function getGamesHubCards(online: boolean): GamesHubCard[] {
       descriptionKey: "gamesHub.games.pokepuzzle.desc",
       metaKey: "gamesHub.games.pokepuzzle.meta",
       ctaKey: "gamesHub.games.pokepuzzle.cta",
-      href: "#/ref/pokepuzzle",
+      href: "#/pokepuzzle",
       icon: GridIcon,
       tone: "var(--color-info)",
-      status: "soon",
+      status: "open",
       featured: false,
     },
     {

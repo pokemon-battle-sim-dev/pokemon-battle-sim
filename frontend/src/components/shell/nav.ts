@@ -97,7 +97,7 @@ export const RAIL_ROUTES: Record<RailNavId, RailRouteEntry> = {
   tools: { page: "ref", path: "#/ref/tools" },
   guides: { page: "guides", path: "#/guides" },
   games: { page: "games", path: "#/games" },
-  pokepuzzle: { page: "ref", path: "#/ref/pokepuzzle" },
+  pokepuzzle: { page: "pokepuzzle", path: "#/pokepuzzle" },
   champion: { page: "champion", path: "#/champion" },
   tower: { page: "tower", path: "#/tower" },
   tierlist: { page: "ref", path: "#/ref/tierlist" },
@@ -306,6 +306,10 @@ export function findRailRouteByHash(hash: string): ResolvedRailRoute | null {
   // Legacy prototype URL kept as an alias so old links land on the real quiz.
   if (normalized === "#/ref/quiz") {
     return { id: "quiz", ...RAIL_ROUTES.quiz };
+  }
+  // Same courtesy for the old puzzle status-page URL.
+  if (normalized === "#/ref/pokepuzzle") {
+    return { id: "pokepuzzle", ...RAIL_ROUTES.pokepuzzle };
   }
   const id = (Object.keys(RAIL_ROUTES) as RailNavId[]).find(
     (candidate) => RAIL_ROUTES[candidate].path === normalized

@@ -17,7 +17,6 @@ export type ReferencePageId =
   | "forum"
   | "meta"
   | "tools"
-  | "pokepuzzle"
   | "tierlist"
   | "battlesFriends"
   | "library";
@@ -191,41 +190,6 @@ export const REFERENCE_PAGES: ReferencePageSpec[] = [
     actions: [
       { label: "Open the Type Chart", to: "#/types", primary: true },
       { label: "Open Team Builder", to: "#/team" },
-    ],
-  },
-  {
-    id: "pokepuzzle",
-    kind: "deferred",
-    kicker: "Daily games",
-    title: "PokéPuzzle",
-    lead:
-      "The day's guessing game: one Pokémon for everyone, revealed clue by clue.",
-    statusNote:
-      "Not connected: a daily puzzle needs a shared calendar and seed server so every trainer gets the same answer at the same moment. No round can be played here.",
-    sections: [
-      {
-        id: "round",
-        title: "How a round works in the reference",
-        cards: [
-          {
-            title: "Three clues",
-            meta: "Types · Description · Silhouette",
-            body: "Each clue can be opened in turn; the silhouette hides the answer last.",
-          },
-          {
-            title: "Eight guesses",
-            body: "A guess reports a correct letter position, a misplaced letter and a miss.",
-          },
-          {
-            title: "Three hints",
-            body: "Hints reveal a letter, for a small daily cost.",
-          },
-        ],
-      },
-    ],
-    actions: [
-      { label: "Back to Today", to: "#/games", primary: true },
-      { label: "Open the Pokédex", to: "#/pokedex" },
     ],
   },
   {
