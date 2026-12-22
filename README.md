@@ -22,10 +22,10 @@ The project **began as a two-week course project** and has been continuously eng
 | Dimension | Highlights |
 |---|---|
 | **Core Engine** | Dual runtime: 7 decoupled acyclic Python rules modules (`battle_constants`, `battle_transform`, `battle_helpers`, `battle_switching`, `battle_status_moves`, `battle_end_of_turn`, `battle`) plus a TypeScript browser engine locked to Python by shared parity vectors; 1,025 species, 937 moves, 18-type chart |
-| **Browser-First Runtime** | Pure TS local battle engine with seeded PRNG, pre-baked National Dex catalog (~1.9 MB) + IndexedDB cache, 4,100 local visual assets (artwork, thumbnails, front/back sprites; throttled `4/4/4/3` concurrency), and Service Worker (`pbs-offline-v4`) |
-| **Modes, AI & Progression** | 5 AI tiers (`easy` / `normal` / `hard` / `expert` / `mcts`); tuned PUCT Move+Switch MCTS Coach; **Battle Tower** endless climb with CP progression, floor settlement persistence & battle history; **Daily Challenge** (6 boss tiers & streaks); **Quiz**, **PokéPuzzle**, **Gym Guide**, **Type Chart**, **Damage Calc**, **Tier List**, and **Guides**; continuous Lv.1–100 builder with learnset-gated moves and level-normalized ratings |
-| **Accounts & Multiplayer** | SQLite + PBKDF2 + JWT trainer accounts with saved Pokémon, editable/renameable teams, and full battle-summary history replay; **PvP** invite-code lobbies (`#/pvp`) with dedicated sidebar entry, quick team selector, two-human turns, and SQLite session persistence |
-| **Quality & Release Factory** | CI runs pytest, Vitest (`1,008` tests across 90 files) with coverage reports, ESLint, type-checked production builds, Playwright E2E, Docker image builds (`cd-verify` runtime smoke test); green-PR auto-merge, post-merge `main` CI dispatch, pre-release SLOC tracking, and React-default monolith (`v1.0.2`) |
+| **Browser-First Runtime** | Pure TS local battle engine with seeded PRNG, pre-baked National Dex catalog (`1,862.9 KB` → `249.8 KB` gzip, `-86.6%`) + IndexedDB-first skip-redownload bootstrap, 4,100 local visual assets (deferred idle warmup + throttled progress), and Service Worker (`pbs-offline-v4`) |
+| **Modes, AI & Progression** | 5 AI tiers (`easy` / `normal` / `hard` / `expert` / `mcts`); tuned PUCT Move+Switch MCTS Coach; **Battle Tower** endless climb (Floor-1 team lock, Home progress tracker, settlement persistence & battle history); **Champion Challenge** (5 League Champions); **Daily Challenge** & **Daily Mimic Puzzle**; **Pokémon Pool**, **Forum & Meta**, **Quiz**, **PokéPuzzle**, **Gym Guide**, **Type Chart**, **Damage Calc**, **Tier List**, and **Guides**; continuous Lv.1–100 builder |
+| **Accounts & Multiplayer** | SQLite + PBKDF2 + JWT trainer accounts with saved Pokémon, editable/renameable teams, and filterable/sortable battle-summary history replay; **PvP** invite-code lobbies (`#/pvp`) with dedicated sidebar entry, visual team picker, two-human turns, and SQLite persistence; **Online PvE** with automatic squad-size parity |
+| **Quality & Release Factory** | CI runs pytest, Vitest (`1,042` tests across 92 files) with coverage reports, ESLint, type-checked production builds, Playwright E2E, Docker image builds (`cd-verify` runtime smoke test); green-PR auto-merge, post-merge `main` CI dispatch, pre-release SLOC tracking, and React-default monolith (`v1.0.2`) |
 
 ### Origin & Evolution
 
@@ -39,13 +39,13 @@ The project **began as a two-week course project** and has been continuously eng
 | **Design System, Accounts & Full Dex** | Re-skinned the client onto the **Neon Sticker** Tailwind design-token layer, added the Type Chart page, Ditto mascot/boot splash, first-run onboarding and journey badges, moved trainer accounts to a real SQLite + JWT backend (cross-device sync), landed the full 1,025-species National Dex with local artwork/sprites, and added BuildKit layer caching to CI image builds |
 | **Game Depth & Multiplayer** | Tuned the MCTS AI tier; added Daily Challenge (six boss tiers, streak rewards, practice replays), a static Lv.1–100 level system with learnset-gated moves and level-normalized ratings, a post-battle recap strip, shareable daily results, corrected Showdown export (legal natures, no invented EV/IV), and the PvP Phase 1 backend (invite-code lobbies, two-human turns, SQLite persistence) |
 | **Reliability & Developer Experience** | Added request IDs, structured access logs and a deep `/health` check; expanded CI with coverage reporting, ESLint, Playwright E2E, CD compose/runtime verification, auto-merge and branch hygiene; added a local RAG semantic-search tool for the repository; refreshed this README and [ARCHITECTURE.md](./ARCHITECTURE.md) |
-| **v1.0.2 Platform Release** | Shipped **Battle Tower** (with battle-summary recording & floor settlement persistence), **PvP frontend** (dedicated sidebar entry & quick team selector), **Quiz / PokéPuzzle / Champion / Gyms / Damage Calc / Tier List / Guides**, scrollable live event feed, color-coded summary logs, and continuous Lv.1–100 stat scaling (`1,008` Vitest tests) |
+| **v1.0.2 Platform Release** | Shipped **Battle Tower** (Floor-1 team lock, Home progress badge, battle-summary recording & floor settlement persistence), **Champion Challenge** (5 League Champions), **Daily Mimic Puzzle**, **Pokémon Pool**, **Forum & Meta**, **PvP frontend**, **Online PvE** squad-size parity, nginx + FastAPI `gzip` compression (`-86.6%` on `catalog.json`) + IndexedDB skip-redownload bootstrap, classic Pokéball party indicators, single-scroll switch deck, and continuous Lv.1–100 stat scaling (`1,042` Vitest tests) |
 
 ---
 
 ## Product Preview
 
-The screenshots below are captured from the live React + TypeScript client rendered against the bundled catalog and local artwork. **Screenshots pending:** these images predate the latest daily-challenge, static-level and PvP-backend work; a refresh capture is planned.
+The screenshots below are captured from the live React + TypeScript client rendered against the bundled catalog and local artwork.
 
 ### Overview & Featured Matchup
 

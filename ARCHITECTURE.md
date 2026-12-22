@@ -15,7 +15,7 @@ has two rule implementations and three ways to run a battle:
 
 | Mode | Who resolves turns | State and persistence |
 |---|---|---|
-| **Local battle** (or AI battle in the browser) | TypeScript engine in `frontend/src/battle/engine/` | Browser-local battle state and `localStore`; no backend session |
+| **Local battle** (or Champion / Daily / Mimic in the browser) | TypeScript engine in `frontend/src/battle/engine/` | Browser-local battle state, IndexedDB (`useBootstrap` skips redundant `/api/v1/pokedex` downloads), and `localStorage`; no backend session |
 | **Online AI battle** | Authoritative Python engine behind FastAPI | In-memory `BattleSession` with a per-battle lock |
 | **PvP (Phase 1 backend)** | Authoritative Python engine behind FastAPI | Lobby + session snapshot in PvP SQLite, restored lazily |
 
@@ -43,7 +43,7 @@ flowchart LR
     subgraph Server["FastAPI backend · src/server"]
         Routes["REST routes + Pydantic schemas"]
         SessionMgr["BattleSessionManager<br/>per-battle lock · PvP lazy restore"]
-        Observability["Request IDs · access logs · /health"]
+        Observability["Request IDs · access logs · GZipMiddleware · /health"]
         class Routes,SessionMgr,Observability server;
     end
 
@@ -113,10 +113,10 @@ contract at `/openapi.json`.
 ### 2.2 Production Compose
 
 ```text
-browser ──▶ nginx / frontend container (:80)
+browser ──▶ nginx / frontend container (:80 · gzip level 6 · HTTP/1.1 keepalive)
               ├── /            React static files (SPA fallback)
-              ├── /api/        proxy to backend:8001
-              └── /pokemon*/   local artwork, thumbnails, sprites
+              ├── /api/        proxy to backend:8001 (FastAPI + GZipMiddleware)
+              └── /pokemon*/   local artwork, thumbnails, sprites (1-year immutable cache)
                                    │
                                    ▼
                           FastAPI backend (:8001)
