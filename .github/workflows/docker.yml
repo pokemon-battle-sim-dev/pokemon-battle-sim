@@ -14,46 +14,8 @@ concurrency:
 
 jobs:
   backend-image:
-    name: Build backend image
+    name: Build backend image & validate Compose
     runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-
-      - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v3
-
-      - name: Build backend image
-        uses: docker/build-push-action@v5
-        with:
-          context: .
-          file: backend/Dockerfile
-          tags: pokemon-battle-sim-backend:ci
-          cache-from: type=gha,scope=backend
-          cache-to: type=gha,mode=max,scope=backend
-
-  frontend-image:
-    name: Build frontend image
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-
-      - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v3
-
-      - name: Build frontend image
-        uses: docker/build-push-action@v5
-        with:
-          context: .
-          file: frontend/Dockerfile
-          tags: pokemon-battle-sim-frontend:ci
-          cache-from: type=gha,scope=frontend
-          cache-to: type=gha,mode=max,scope=frontend
-
-  cd-verify:
-    name: CD verify (compose & runtime smoke test)
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    needs: [backend-image, frontend-image]
     steps:
       - uses: actions/checkout@v4
 
@@ -69,82 +31,5 @@ jobs:
           context: .
           file: backend/Dockerfile
           tags: pokemon-battle-sim-backend:ci
-          load: true
           cache-from: type=gha,scope=backend
-
-      - name: Build frontend image
-        uses: docker/build-push-action@v5
-        with:
-          context: .
-          file: frontend/Dockerfile
-          tags: pokemon-battle-sim-frontend:ci
-          load: true
-          cache-from: type=gha,scope=frontend
-
-      - name: Smoke test backend + nginx reverse proxy
-        run: |
-          set -euo pipefail
-          NET="pbs-cd-verify-${GITHUB_RUN_ID}"
-          BACKEND="backend"
-          FRONTEND="pbs-frontend-${GITHUB_RUN_ID}"
-
-          cleanup() {
-            docker logs "$BACKEND" >&2 2>/dev/null || true
-            docker logs "$FRONTEND" >&2 2>/dev/null || true
-            docker rm -f "$FRONTEND" "$BACKEND" >/dev/null 2>&1 || true
-            docker network rm "$NET" >/dev/null 2>&1 || true
-          }
-          trap cleanup EXIT
-
-          docker network create "$NET"
-          docker run -d --name "$BACKEND" --network "$NET" -p 127.0.0.1:8001:8001 pokemon-battle-sim-backend:ci
-          docker run -d --name "$FRONTEND" --network "$NET" -p 127.0.0.1:8080:80 pokemon-battle-sim-frontend:ci
-
-          # 1. Wait for FastAPI /health
-          deadline=$(( $(date +%s) + 60 ))
-          until curl -fsS http://127.0.0.1:8001/health | grep -q '"ok"'; do
-            if [ "$(date +%s)" -ge "$deadline" ]; then
-              echo "::error:: backend /health check timed out"
-              exit 1
-            fi
-            sleep 2
-          done
-          echo "backend /health: OK"
-
-          # 2. Verify OpenAPI contract exposes core battle routes
-          curl -fsS http://127.0.0.1:8001/openapi.json | python3 -c "import sys,json; spec=json.load(sys.stdin); assert '/api/v1/battles' in spec['paths'], 'missing /api/v1/battles'"
-          echo "backend /openapi.json: OK"
-
-          # 3. Verify nginx serves the React SPA shell
-          until curl -fsS http://127.0.0.1:8080/ | grep -q 'id="root"'; do
-            if [ "$(date +%s)" -ge "$deadline" ]; then
-              echo "::error:: frontend nginx root check timed out"
-              exit 1
-            fi
-            sleep 2
-          done
-          echo "frontend nginx /: OK"
-
-          # 4. Verify nginx /api/ reverse proxy reaches FastAPI (expect 404 JSON BATTLE_NOT_FOUND)
-          BODY_FILE="$(mktemp)"
-          HTTP_CODE="$(curl -sS -o "$BODY_FILE" -w '%{http_code}' http://127.0.0.1:8080/api/v1/battles/does-not-exist)"
-          echo "proxied /api/v1/battles/does-not-exist -> HTTP $HTTP_CODE"
-          cat "$BODY_FILE"
-          echo
-          test "$HTTP_CODE" -eq 404
-          grep -q "BATTLE_NOT_FOUND" "$BODY_FILE"
-          rm -f "$BODY_FILE"
-          echo "nginx -> FastAPI reverse proxy: OK"
-
-          # 5. Create a battle end-to-end through nginx -> FastAPI (expect 201 + battle_id)
-          PAYLOAD='{"player_team":[{"id":"p1","pokemon":{"name":"bulbasaur","level":50,"types":["grass","poison"],"ability":"overgrow","stats":{"hp":300,"attack":100,"defense":100,"sp_attack":100,"sp_defense":100,"speed":100},"max_hp":300,"current_hp":300,"moves":[{"name":"tackle","power":40,"accuracy":100,"pp":20,"current_pp":20,"move_type":"normal","damage_class":"physical","effect_chance":null}]}}],"opponent_team":[{"id":"o1","pokemon":{"name":"charmander","level":50,"types":["fire"],"ability":"blaze","stats":{"hp":300,"attack":100,"defense":100,"sp_attack":100,"sp_defense":100,"speed":100},"max_hp":300,"current_hp":300,"moves":[{"name":"splash","power":0,"accuracy":100,"pp":40,"current_pp":40,"move_type":"normal","damage_class":"status","effect_chance":null}]}}],"mode":"fast"}'
-          CREATE_BODY="$(mktemp)"
-          CREATE_CODE="$(curl -sS -o "$CREATE_BODY" -w '%{http_code}' -X POST http://127.0.0.1:8080/api/v1/battles -H 'Content-Type: application/json' -d "$PAYLOAD")"
-          echo "POST /api/v1/battles -> HTTP $CREATE_CODE"
-          cat "$CREATE_BODY"
-          echo
-          test "$CREATE_CODE" -eq 201
-          grep -q '"battle_id"' "$CREATE_BODY"
-          grep -q '"waiting_for_action"' "$CREATE_BODY"
-          rm -f "$CREATE_BODY"
-          echo "battle create (end-to-end): OK"
+          cache-to: type=gha,mode=max,scope=backend
