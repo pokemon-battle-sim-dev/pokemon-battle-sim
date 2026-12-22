@@ -145,26 +145,26 @@
       <div class="arch-box">
         <div class="arch-layer">
           <span class="tag">CLIENT</span>
-          <strong>React 18 + TypeScript + Vite</strong>
-          <small>Team Builder · Opponent Builder · Pokédex · Event Playback · Local Engine (IndexedDB + SW)</small>
+          <strong>React 18 + TypeScript + Vite (Nginx gzip · -86.6% catalog)</strong>
+          <small>Team &amp; Pool Builders · Champion / Tower / Daily Mimic / Tier List · Local TS Engine (IndexedDB-first + SW <code>pbs-offline-v4</code>)</small>
         </div>
-        <div class="arch-arrow">↓ HTTP JSON (<code>/api/v1</code>) · Authoritative <code>BattleEvent</code> stream</div>
+        <div class="arch-arrow">↓ HTTP JSON (<code>/api/v1</code>) · FastAPI <code>GZipMiddleware</code> · Authoritative <code>BattleEvent</code> stream</div>
         <div class="arch-layer">
           <span class="tag">API</span>
           <strong>FastAPI + Pydantic v2</strong>
-          <small>Per-battle <code>asyncio.Lock</code> · OpenAPI Contract · DTO Isolation · 4-Tier AI</small>
+          <small>Per-battle <code>asyncio.Lock</code> · SQLite + PBKDF2/JWT Accounts · PvP &amp; Tower Persistence · Online PvE Squad Parity · OpenAPI Contract</small>
         </div>
         <div class="arch-arrow">↓ Strict DAG (<code>src/ → src/session/ → src/server/</code>)</div>
         <div class="arch-layer">
           <span class="tag">ENGINE</span>
-          <strong>Pure Python Rule Engine (7 modules)</strong>
-          <small>Gen 5+ Damage · 18-Type Chart · Protect Variants · Hazards · Transform · Scoped <code>RngProxy</code></small>
+          <strong>Pure Python Rule Engine (7 acyclic modules)</strong>
+          <small>Gen 5+ Damage · 18-Type Chart · Protect Variants · Hazards · Transform · Scoped <code>RngProxy</code> · Locked to TS via Parity Vectors</small>
         </div>
-        <div class="arch-arrow">↓ Local Data Boundary (<code>src/api.py</code>)</div>
+        <div class="arch-arrow">↓ Local Data &amp; Persistence Boundary (<code>src/api.py</code> + SQLite)</div>
         <div class="arch-layer">
           <span class="tag">DATA</span>
-          <strong>Self-Hosted PokéAPI (Django + PostgreSQL + Redis)</strong>
-          <small>Offline-capable via cached catalog &amp; pinned monolith SQL snapshot</small>
+          <strong>Self-Hosted PokéAPI + SQLite Account/PvP/Tower Stores</strong>
+          <small>1,025 National Dex + 937 Moves · Offline-capable via pre-baked catalog &amp; pinned monolith SQL snapshot</small>
         </div>
       </div>
 
@@ -172,8 +172,9 @@
         <strong>Key Engineering Decision (Single-Replica Constraint):</strong>
         <code>BattleSessionManager</code> intentionally keeps live battle state in single-process memory
         with per-battle <code>asyncio.Lock</code>. Both <code>backend/Dockerfile</code> and the K3s/Helm
-        manifests enforce <code>replicas: 1</code> until sessions are externalized to Redis — preventing
-        silent cross-pod 404 failures and avoiding premature distributed-state complexity.
+        manifests enforce <code>replicas: 1</code> (<code>strategy: Recreate</code>) until sessions are externalized to Redis — preventing
+        silent cross-pod 404 failures and avoiding premature distributed-state complexity. See the
+        <a href="https://github.com/pokemon-battle-sim-dev/pokemon-battle-sim/blob/main/docs/public-deployment-plan.md">Public Deployment &amp; Open-Core Plan</a>.
       </div>
     </section>
 
@@ -223,6 +224,7 @@
       Built by <strong>Yichen Wu</strong> ·
       <a href="https://github.com/pokemon-battle-sim-dev/pokemon-battle-sim">GitHub</a> ·
       <a href="https://github.com/pokemon-battle-sim-dev/pokemon-battle-sim/blob/main/ARCHITECTURE.md">ARCHITECTURE.md</a> ·
+      <a href="https://github.com/pokemon-battle-sim-dev/pokemon-battle-sim/blob/main/docs/public-deployment-plan.md">Public Deployment Plan</a> ·
       <a href="https://github.com/pokemon-battle-sim-dev/pokemon-battle-sim/blob/main/deploy/k8s/README.md">K3s / Helm Docs</a>
     </div>
   </footer>
