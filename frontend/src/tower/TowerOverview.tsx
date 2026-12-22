@@ -28,6 +28,11 @@ export interface TowerOverviewProps {
   teamOptions: TowerTeamOption[];
   selectedTeamId: string | null;
   onSelectTeam: (id: string) => void;
+  activeRunBanner?: {
+    floor: number;
+    maxFloors: number;
+    onResume: () => void;
+  };
   onStart: () => void;
   starting: boolean;
   setupErrorKey: string | null;
@@ -41,13 +46,15 @@ export function TowerOverview({
   teamOptions,
   selectedTeamId,
   onSelectTeam,
+  activeRunBanner,
   onStart,
   starting,
   setupErrorKey,
   onGoTeam,
   onExit,
 }: TowerOverviewProps) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const isZh = i18n?.language?.startsWith("zh") ?? false;
   const selected = teamOptions.find((option) => option.id === selectedTeamId) ?? teamOptions[0] ?? null;
   const bandCount = config.bands.length;
   const floorRewards = config.bands
@@ -95,6 +102,31 @@ export function TowerOverview({
           <ArrowLeftIcon size={14} aria-hidden="true" />
           {t("tower.backHome")}
         </button>
+
+        {activeRunBanner && (
+          <div className="mt-4 flex flex-col gap-3 rounded-2xl border border-primary/40 bg-primary/10 p-4 shadow-md sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <strong className="block font-heading text-base font-semibold text-fg">
+                {isZh
+                  ? `进行中的爬塔 · 第 ${activeRunBanner.floor} / ${activeRunBanner.maxFloors} 层`
+                  : `Active Climb in Progress · Floor ${activeRunBanner.floor} / ${activeRunBanner.maxFloors}`}
+              </strong>
+              <span className="mt-0.5 block text-xs text-fg-secondary">
+                {isZh
+                  ? "你可以随时继续当前楼层战斗，或查看下方梯队与历史战绩。"
+                  : "Resume your current floor battle whenever ready, or review your Tower stats below."}
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={activeRunBanner.onResume}
+              className={PRIMARY_BUTTON}
+            >
+              <ArrowRightIcon size={15} aria-hidden="true" />
+              <span>{isZh ? `继续第 ${activeRunBanner.floor} 层` : `Resume Floor ${activeRunBanner.floor}`}</span>
+            </button>
+          </div>
+        )}
 
         <header className="mt-6 grid gap-6 lg:grid-cols-[minmax(0,1.08fr)_minmax(0,0.92fr)] lg:items-stretch">
           <div className="tower-hero-copy flex flex-col justify-center py-1">
