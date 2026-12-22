@@ -28,6 +28,7 @@ export interface BootstrapError {
 }
 
 const STATIC_CATALOG_URL = "/data/catalog.json";
+const MIN_FULL_DEX_SPECIES = 1025;
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 function classifyError(e: unknown): BootstrapError {
@@ -140,19 +141,13 @@ export function useBootstrap() {
     setError(null);
 
     let hasCatalog = false;
-    // The bundled static snapshot is the source of truth for what this build
-    // ships (currently the full 1025-species National Dex). It is also cheap
-    // to read (same-origin, precached by the service worker).
-    const staticCat = await fetchStaticCatalog();
+    // Hydrate from IndexedDB first so repeat visits avoid fetching/parsing the
+    // ~1.86 MB bundled catalog again. Ignore stale/partial caches (e.g. a
+    // leftover 151-species cache from an older build).
+    let cached: PokedexCatalog | null = null;
     try {
-      const cached = await store.loadCatalog();
-      // Ignore an IndexedDB catalog that is older/smaller than the bundled
-      // snapshot (for example a leftover 151-species cache from a previous
-      // build): otherwise returning users would stay stuck on the old slice.
-      const cacheIsCurrent =
-        !!cached?.names?.length &&
-        (!staticCat || cached.names.length >= staticCat.names.length);
-      if (cacheIsCurrent) {
+      cached = await store.loadCatalog();
+      if (cached?.names?.length && cached.names.length >= MIN_FULL_DEX_SPECIES) {
         hasCatalog = true;
         setCatalog((prev) => prev ?? cached);
         setStatus({
@@ -178,7 +173,24 @@ export function useBootstrap() {
         progress: 40,
         message: "Loading offline Pokédex bundle…",
       }));
-      if (staticCat) {
+      const staticCat = await fetchStaticCatalog();
+      const cacheMatchesStatic =
+        !!cached?.names?.length &&
+        (!staticCat || cached.names.length >= staticCat.names.length);
+      if (cacheMatchesStatic && cached) {
+        hasCatalog = true;
+        setCatalog((prev) => prev ?? cached);
+        setStatus({
+          status: "READY",
+          step: 3,
+          total_steps: 3,
+          progress: 100,
+          message: "Loaded from local cache",
+          completed: true,
+          error: null,
+          error_code: null,
+        });
+      } else if (staticCat) {
         hasCatalog = true;
         setCatalog(staticCat);
         setStatus({
@@ -195,8 +207,10 @@ export function useBootstrap() {
       }
     }
 
-    // Background sync with FastAPI: updates backendOnline flag and refreshes
-    // the catalog silently when online. Never blocks offline-capable pages.
+    // Background connectivity probe with FastAPI: updates backendOnline flag
+    // without blocking offline-capable pages. When the full catalog is already
+    // hydrated locally, probe the lightweight cache-status endpoint instead of
+    // re-downloading the full ~1.86 MB /api/v1/pokedex payload on every visit.
     if (typeof navigator !== "undefined" && navigator.onLine === false) {
       setBackendOnline(false);
       running.current = false;
@@ -204,23 +218,31 @@ export function useBootstrap() {
     }
 
     try {
-      await api.initializeCache();
-      setBackendOnline(true);
-      for (;;) {
+      if (hasCatalog) {
         const st = await api.cacheStatus();
-        if (!hasCatalog) setStatus(st);
-        if (st.status === "READY") {
-          const cat = await api.getPokedex();
-          setCatalog(cat);
+        setBackendOnline(true);
+        if (st.status !== "READY" && st.status !== "INITIALIZING") {
+          void api.initializeCache().catch(() => undefined);
+        }
+      } else {
+        await api.initializeCache();
+        setBackendOnline(true);
+        for (;;) {
+          const st = await api.cacheStatus();
           setStatus(st);
-          void store.saveCatalog(cat).catch(() => undefined);
-          break;
+          if (st.status === "READY") {
+            const cat = await api.getPokedex();
+            setCatalog(cat);
+            setStatus(st);
+            void store.saveCatalog(cat).catch(() => undefined);
+            break;
+          }
+          if (st.status === "FAILED") {
+            setError(classifyCacheFailure(st));
+            break;
+          }
+          await sleep(500);
         }
-        if (st.status === "FAILED") {
-          if (!hasCatalog) setError(classifyCacheFailure(st));
-          break;
-        }
-        await sleep(500);
       }
     } catch (e) {
       setBackendOnline(false);

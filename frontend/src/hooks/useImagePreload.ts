@@ -74,6 +74,19 @@ async function loadBatch(
   );
 }
 
+function waitForIdleStart(): Promise<void> {
+  return new Promise((resolve) => {
+    if (typeof window !== "undefined" && "requestIdleCallback" in window) {
+      (window as Window & { requestIdleCallback: (cb: () => void, opts?: { timeout: number }) => number }).requestIdleCallback(
+        () => resolve(),
+        { timeout: 1500 }
+      );
+      return;
+    }
+    setTimeout(resolve, 1500);
+  });
+}
+
 export function useImagePreload(catalog: PokedexCatalog | null): ImagePreloadState {
   const [state, setState] = useState<ImagePreloadState>({ total: 0, loaded: 0, done: false });
   const started = useRef(false);
@@ -91,12 +104,18 @@ export function useImagePreload(catalog: PokedexCatalog | null): ImagePreloadSta
 
     setState({ total, loaded: 0, done: false });
     let loaded = 0;
+    let lastFlush = 0;
     const onProgress = () => {
       loaded += 1;
-      setState({ total, loaded, done: loaded >= total });
+      const now = typeof performance !== "undefined" ? performance.now() : Date.now();
+      if (loaded >= total || now - lastFlush >= 150) {
+        lastFlush = now;
+        setState({ total, loaded, done: loaded >= total });
+      }
     };
 
     void (async () => {
+      await waitForIdleStart();
       await waitForServiceWorkerReady();
       let cache: Cache | null = null;
       if (typeof caches !== "undefined") {
@@ -108,12 +127,12 @@ export function useImagePreload(catalog: PokedexCatalog | null): ImagePreloadSta
       }
       const swControlsPage =
         typeof navigator !== "undefined" && Boolean(navigator.serviceWorker?.controller);
-      // Keep concurrency at 4 so at least 2 browser HTTP/1.1 sockets remain
-      // free for immediately visible Pokédex / Battle Arena sprites.
-      await loadBatch(thumbs, 4, cache, swControlsPage, onProgress);
-      await loadBatch(frontSprites, 4, cache, swControlsPage, onProgress);
-      await loadBatch(backSprites, 4, cache, swControlsPage, onProgress);
-      await loadBatch(fulls, 3, cache, swControlsPage, onProgress);
+      // Keep background warmup polite so active UI sprites and API calls never
+      // compete for browser HTTP connections on initial load.
+      await loadBatch(thumbs, 3, cache, swControlsPage, onProgress);
+      await loadBatch(frontSprites, 3, cache, swControlsPage, onProgress);
+      await loadBatch(backSprites, 2, cache, swControlsPage, onProgress);
+      await loadBatch(fulls, 2, cache, swControlsPage, onProgress);
     })();
   }, [catalog]);
 
