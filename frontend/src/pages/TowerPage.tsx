@@ -53,6 +53,7 @@ export function TowerPage({ onExit, onGoTeam, onProgressChange }: TowerPageProps
   const [record, setRecord] = useState<TowerRecord | null>(null);
   const [run, setRun] = useState<TowerRun | null>(null);
   const [battle, setBattle] = useState<TowerBattleInfo | null>(null);
+  const [pendingActiveBattle, setPendingActiveBattle] = useState<TowerBattleInfo | null>(null);
   const [result, setResult] = useState<TowerResultState | null>(null);
 
   const [loadErrorKey, setLoadErrorKey] = useState<string | null>(null);
@@ -123,15 +124,17 @@ export function TowerPage({ onExit, onGoTeam, onProgressChange }: TowerPageProps
       if (pendingResult) {
         setRun(pendingResult.run);
         setBattle(null);
+        setPendingActiveBattle(null);
         setResult(pendingResult);
         setPhase("result");
         return;
       }
       const view = towerActiveView(active);
       setRun(view.run);
-      setBattle(view.battle);
+      setBattle(null);
+      setPendingActiveBattle(view.phase === "battle" ? view.battle : null);
       setResult(null);
-      setPhase(view.phase);
+      setPhase("setup");
     } catch (error) {
       if (!mountedRef.current) return;
       if (towerErrorCode(error) === "AUTH_REQUIRED") {
@@ -402,6 +405,19 @@ export function TowerPage({ onExit, onGoTeam, onProgressChange }: TowerPageProps
         teamOptions={teamOptions}
         selectedTeamId={selectedTeamId}
         onSelectTeam={setSelectedTeamId}
+        activeRunBanner={
+          pendingActiveBattle
+            ? {
+                floor: pendingActiveBattle.floor,
+                maxFloors: config.maxFloors,
+                onResume: () => {
+                  setBattle(pendingActiveBattle);
+                  setPendingActiveBattle(null);
+                  setPhase("battle");
+                },
+              }
+            : undefined
+        }
         onStart={() => void startClimb()}
         starting={starting}
         setupErrorKey={setupErrorKey}

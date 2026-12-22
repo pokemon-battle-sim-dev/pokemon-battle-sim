@@ -26,6 +26,7 @@ import { AiSquadDialog } from "../components/team/builder/AiSquadDialog";
 import { OpponentDifficultyStepPage } from "../components/team/wizard/OpponentDifficultyStepPage";
 import { SquadBuilderStepPage } from "../components/team/wizard/SquadBuilderStepPage";
 import { PokemonBuilder } from "../components/team/PokemonBuilder";
+import { SavedTeamPicker } from "../components/team/SavedTeamPicker";
 import { TypeIcon } from "../components/TypeIcon";
 import {
   AlertIcon,
@@ -205,6 +206,9 @@ export function BattleLobbyPage({
           );
           opp = res.entries;
         }
+        if (!backendOnline) {
+          await api.initializeCache().catch(() => undefined);
+        }
         const created = await api.createBattle({
           player_team: team,
           opponent_team: opp,
@@ -226,7 +230,7 @@ export function BattleLobbyPage({
     onLocalBattle();
   };
 
-  const startDisabled = playMode === "pve-online" && (!team.length || busy || !backendOnline);
+  const startDisabled = playMode === "pve-online" && (team.length === 0 || busy);
 
   return (
     <div className="app flex flex-col gap-5 pb-24 lg:pb-8">
@@ -324,21 +328,33 @@ export function BattleLobbyPage({
               <button
                 type="button"
                 aria-pressed={playMode === "pve-online"}
-                disabled={!backendOnline}
                 onClick={() => setPlayMode("pve-online")}
-                className={`flex flex-col items-start gap-1 rounded-2xl border p-3.5 text-left transition-all disabled:cursor-not-allowed disabled:opacity-50 ${
+                className={`flex flex-col items-start gap-1 rounded-2xl border p-3.5 text-left transition-all ${
                   playMode === "pve-online"
                     ? "border-primary bg-primary/10 text-fg shadow-sm"
                     : "border-border bg-surface text-fg-secondary hover:bg-surface-hover"
                 }`}
               >
-                <strong className="text-sm font-semibold text-fg">{t("builderUi.mode.online")}</strong>
+                <div className="flex w-full items-center justify-between gap-2">
+                  <strong className="text-sm font-semibold text-fg">{t("builderUi.mode.online")}</strong>
+                  <span
+                    className={`rounded-full px-2 py-0.5 text-2xs font-bold ${
+                      backendOnline
+                        ? "bg-success/15 text-success"
+                        : "bg-warning/15 text-warning"
+                    }`}
+                  >
+                    {backendOnline ? (isZh ? "在线就绪" : "Ready") : isZh ? "待连接" : "Offline"}
+                  </span>
+                </div>
                 <small className="text-xs text-fg-secondary">
                   {backendOnline
                     ? isZh
                       ? "连接 FastAPI 权威后端"
                       : "Server-authoritative FastAPI battle"
-                    : t("builderUi.bar.onlineUnavailable")}
+                    : isZh
+                      ? "点击开始时将自动尝试连接后端"
+                      : "Will connect to FastAPI on launch"}
                 </small>
               </button>
             </div>
@@ -454,37 +470,20 @@ export function BattleLobbyPage({
               </span>
             </div>
 
-            {savedTeams.length > 0 && (
-              <div className="mt-3 flex flex-col gap-1.5 sm:flex-row sm:items-center">
-                <label htmlFor="battle-lobby-saved-team" className="text-xs font-medium text-fg-secondary">
-                  {isZh ? "快速切换已存队伍：" : "Saved team:"}
-                </label>
-                <select
-                  id="battle-lobby-saved-team"
-                  value={linkedTeamId ?? ""}
-                  onChange={(e) => {
-                    const chosen = savedTeams.find((tm) => tm.id === e.target.value);
-                    if (!chosen) return;
-                    replaceTeam(
-                      chosen.entries.slice(0, MAX_TEAM_SIZE).map((entry) => ({
-                        id: crypto.randomUUID(),
-                        pokemon: structuredClone(entry.pokemon),
-                      })),
-                      "player"
-                    );
-                    setLinkedTeam(chosen.id, chosen.name, "player");
-                  }}
-                  className="w-full rounded-xl border border-border bg-surface px-2.5 py-1.5 text-xs text-fg sm:w-auto"
-                >
-                  <option value="">{isZh ? "选择已保存队伍…" : "Choose saved squad…"}</option>
-                  {savedTeams.map((tm) => (
-                    <option key={tm.id} value={tm.id}>
-                      {tm.name} ({tm.entries.length})
-                    </option>
-                  ))}
-                </select>
-              </div>
-            )}
+            <SavedTeamPicker
+              teams={savedTeams}
+              selectedId={linkedTeamId}
+              onSelect={(chosen) => {
+                replaceTeam(
+                  chosen.entries.slice(0, MAX_TEAM_SIZE).map((entry) => ({
+                    id: crypto.randomUUID(),
+                    pokemon: structuredClone(entry.pokemon),
+                  })),
+                  "player"
+                );
+                setLinkedTeam(chosen.id, chosen.name, "player");
+              }}
+            />
 
             {team.length === 0 ? (
               <div className="mt-3 rounded-2xl border border-dashed border-border p-4 text-xs text-fg-secondary">

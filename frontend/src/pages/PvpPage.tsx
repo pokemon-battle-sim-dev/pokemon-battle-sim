@@ -21,6 +21,7 @@ import {
 } from "../components/Icons";
 import { useAccount } from "../store/account";
 import { useTeamBuilder } from "../store/teamBuilder";
+import { SavedTeamPicker } from "../components/team/SavedTeamPicker";
 import { getPokemonImage } from "../utils/pokemonAssets";
 import { savePvpSession } from "../utils/pvpSession";
 import "../styles/pvp.css";
@@ -80,7 +81,7 @@ function TeamPreview({ onSelectTeam }: { onSelectTeam: () => void }) {
   const { t, i18n } = useTranslation();
   const isZh = i18n.language.startsWith("zh");
   const { account } = useAccount();
-  const { team, replaceTeam, setLinkedTeam } = useTeamBuilder();
+  const { team, linkedTeamId, replaceTeam, setLinkedTeam } = useTeamBuilder();
   const savedTeams = account?.savedTeams ?? [];
 
   return (
@@ -104,37 +105,20 @@ function TeamPreview({ onSelectTeam }: { onSelectTeam: () => void }) {
           </button>
         </div>
       </div>
-      {savedTeams.length > 0 && (
-        <div className="mb-3 flex flex-col gap-1.5 sm:flex-row sm:flex-wrap sm:items-center sm:gap-2">
-          <label htmlFor="pvp-saved-team-select" className="text-xs font-medium text-fg-secondary">
-            {isZh ? "快速切换已存队伍" : "Saved team:"}
-          </label>
-          <select
-            id="pvp-saved-team-select"
-            defaultValue=""
-            onChange={(e) => {
-              const chosen = savedTeams.find((tm) => tm.id === e.target.value);
-              if (!chosen) return;
-              replaceTeam(
-                chosen.entries.slice(0, 6).map((entry) => ({
-                  id: crypto.randomUUID(),
-                  pokemon: structuredClone(entry.pokemon),
-                })),
-                "player"
-              );
-              setLinkedTeam(chosen.id, chosen.name, "player");
-            }}
-            className="w-full rounded-xl border border-border bg-surface-raised px-2.5 py-1.5 text-xs text-fg sm:w-auto sm:py-1"
-          >
-            <option value="">{isZh ? "选择已保存的队伍…" : "Choose saved team…"}</option>
-            {savedTeams.map((tm) => (
-              <option key={tm.id} value={tm.id}>
-                {tm.name} ({tm.entries.length})
-              </option>
-            ))}
-          </select>
-        </div>
-      )}
+      <SavedTeamPicker
+        teams={savedTeams}
+        selectedId={linkedTeamId}
+        onSelect={(chosen) => {
+          replaceTeam(
+            chosen.entries.slice(0, 6).map((entry) => ({
+              id: crypto.randomUUID(),
+              pokemon: structuredClone(entry.pokemon),
+            })),
+            "player"
+          );
+          setLinkedTeam(chosen.id, chosen.name, "player");
+        }}
+      />
       {team.length === 0 ? (
         <p className="m-0 text-sm text-fg-secondary">{t("pvp.teamEmpty")}</p>
       ) : (

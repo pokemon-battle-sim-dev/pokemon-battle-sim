@@ -20,6 +20,8 @@ import { MyTeamsPage } from "./pages/MyTeamsPage";
 import { ChampionPage } from "./pages/ChampionPage";
 import { GymsPage } from "./pages/GymsPage";
 import { PokemonPoolPage } from "./pages/PokemonPoolPage";
+import { ForumPage } from "./pages/ForumPage";
+import { MetaPage } from "./pages/MetaPage";
 import { TierListPage } from "./pages/TierListPage";
 import { GuidesPage } from "./pages/GuidesPage";
 import { QuizPage } from "./pages/QuizPage";
@@ -663,9 +665,25 @@ function AppInner() {
   } else if (page === "ref" && refPageId === "tools") {
     content = <DamageCalcPage catalog={catalog} />;
   } else if (page === "ref") {
-    // Tier list maker is a native page; the remaining reference-rail
-    // destinations render their catalog-backed previews.
-    if (refPageId === "tierlist") {
+    // Tier list maker, Forum, and Meta & Tournaments are native pages;
+    // any remaining reference-rail destinations render their catalog previews.
+    if (refPageId === "forum") {
+      content = <ForumPage />;
+    } else if (refPageId === "meta") {
+      content = (
+        <MetaPage
+          catalog={catalog}
+          onOpenBuilder={() => {
+            setPage("team");
+            window.location.hash = "#/team";
+          }}
+          onOpenBattle={() => {
+            setPage("battle");
+            window.location.hash = "#/battle";
+          }}
+        />
+      );
+    } else if (refPageId === "tierlist") {
       content = catalog ? (
         <TierListPage catalog={catalog} />
       ) : (
