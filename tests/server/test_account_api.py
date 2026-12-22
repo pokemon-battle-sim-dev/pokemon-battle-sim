@@ -209,6 +209,40 @@ def test_record_battle_with_summary(monkeypatch, tmp_path):
     assert history[0]["summarySnapshot"]["events"][0]["text"] == "hit"
 
 
+def test_delete_local_battle_allowed_pvp_and_tower_forbidden(monkeypatch, tmp_path):
+    monkeypatch.setenv("ACCOUNT_DB_PATH", str(tmp_path / "accounts.db"))
+    client = make_client()
+    token = _register(client)["token"]
+
+    for category, mode in [("local", "local"), ("tower", "online"), ("pvp", "online")]:
+        res = client.post(
+            "/api/v1/account/battles",
+            json={
+                "endedAt": 1734567890123,
+                "winner": "player",
+                "turnCount": 4,
+                "mode": mode,
+                "category": category,
+                "playerTeamNames": ["charizard"],
+                "opponentTeamNames": ["blastoise"],
+            },
+            headers=_auth(token),
+        )
+        assert res.status_code == 201
+
+    history = client.get("/api/v1/account", headers=_auth(token)).json()["battleHistory"]
+    by_cat = {h["category"]: h["id"] for h in history}
+
+    del_local = client.delete(f"/api/v1/account/battles/{by_cat['local']}", headers=_auth(token))
+    assert del_local.status_code == 200
+    assert len(del_local.json()["battleHistory"]) == 2
+
+    for protected in ("tower", "pvp"):
+        resp = client.delete(f"/api/v1/account/battles/{by_cat[protected]}", headers=_auth(token))
+        assert resp.status_code == 400
+        assert resp.json()["detail"]["code"] == "BATTLE_DELETE_FORBIDDEN"
+
+
 # ---------------------------------------------------------------------------
 # Isolation & persistence
 # ---------------------------------------------------------------------------

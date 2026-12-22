@@ -378,6 +378,7 @@ export function LocalBattlePage({
         recordedBattleIds.current.add(snapshot.battle_id);
         void recordBattle({
           mode: "local",
+          category: "local",
           endedAt: Date.now(),
           winner: snapshot.winner,
           turnCount: snapshot.turn_count,

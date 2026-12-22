@@ -36,12 +36,15 @@ export interface BattleSummarySnapshot {
   aiBadge?: string | null;
 }
 
+export type BattleHistoryCategory = "local" | "online" | "tower" | "pvp";
+
 export interface BattleHistoryRecord {
   id: string;
   endedAt: number;
   winner: string;
   turnCount: number;
   mode: "local" | "online";
+  category?: BattleHistoryCategory;
   aiDifficulty?: string;
   playerTeamNames: string[];
   opponentTeamNames: string[];
@@ -138,6 +141,7 @@ export interface AccountStore {
   renameTeam(id: string, name: string): Promise<PublicAccountProfile>;
   deleteTeam(id: string): Promise<PublicAccountProfile>;
   recordBattle(entry: Omit<BattleHistoryRecord, "id">): Promise<PublicAccountProfile | null>;
+  deleteBattleHistory(id: string): Promise<PublicAccountProfile>;
 }
 
 export function createAccountStore(): AccountStore {
@@ -233,12 +237,18 @@ export function createAccountStore(): AccountStore {
       try {
         return await api.recordBattle({
           ...entry,
+          category: entry.category ?? entry.mode,
           summarySnapshot: compactSummarySnapshot(entry.summarySnapshot),
         });
       } catch (e) {
         if (e instanceof ApiError && e.status === 401) return null;
         throw e;
       }
+    },
+
+    async deleteBattleHistory(id) {
+      requireAuth();
+      return api.deleteBattleHistory(id);
     },
   };
 }

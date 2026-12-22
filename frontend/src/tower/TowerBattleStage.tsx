@@ -131,6 +131,7 @@ export function TowerBattleStage({
           : "draw";
       void recordBattle({
         mode: "online",
+        category: "tower",
         endedAt: Date.now(),
         winner,
         turnCount: state.turn_count,

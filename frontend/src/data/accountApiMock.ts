@@ -135,10 +135,27 @@ export function installMockAccountApi(): MockAccountApi {
 
     if (method === "POST" && path === "/account/battles") {
       user.profile.battleHistory = [
-        { id: id("hist"), ...body },
+        { id: id("hist"), category: body.category ?? body.mode, ...body },
         ...user.profile.battleHistory,
       ].slice(0, 50);
       return ok(201, getProfile(username));
+    }
+
+    const battleDel = path.match(/^\/account\/battles\/(.+)$/);
+    if (method === "DELETE" && battleDel) {
+      const target = user.profile.battleHistory.find((h) => h.id === battleDel[1]);
+      if (target) {
+        const cat = String(target.category ?? target.mode ?? "").toLowerCase();
+        if (cat === "pvp" || cat === "tower" || target.mode !== "local") {
+          return error(
+            403,
+            "BATTLE_DELETE_FORBIDDEN",
+            "Only local battle records can be deleted; PvP and Battle Tower records are permanent."
+          );
+        }
+        user.profile.battleHistory = user.profile.battleHistory.filter((h) => h.id !== battleDel[1]);
+      }
+      return ok(200, getProfile(username));
     }
 
     return error(404, "NOT_FOUND", "Not found.");

@@ -29,11 +29,12 @@ describe("shell navigation manifest", () => {
       "games",
       "pokedata",
     ]);
-    expect(RAIL_GROUPS.map((group) => group.items.length)).toEqual([6, 3, 9, 3]);
+    expect(RAIL_GROUPS.map((group) => group.items.length)).toEqual([7, 3, 9, 3]);
     expect(RAIL_GROUPS[0].labelKey).toBe("");
     expect(RAIL_GROUPS[0].items).toEqual([
       "landing",
       "journeys",
+      "pool",
       "team",
       "pokedex",
       "forum",
@@ -46,9 +47,9 @@ describe("shell navigation manifest", () => {
     expect(RAIL_GROUPS[3].items).toEqual(["library", "types", "gyms"]);
   });
 
-  it("groups the 21 rail entries and keeps the two legacy ids fresh", () => {
-    expect(allIds).toHaveLength(23);
-    expect(railIds).toHaveLength(21);
+  it("groups the 22 rail entries and keeps the two legacy ids fresh", () => {
+    expect(allIds).toHaveLength(24);
+    expect(railIds).toHaveLength(22);
     expect(new Set(railIds).size).toBe(railIds.length);
     expect([...railIds, "daily", "account"].sort()).toEqual([...allIds].sort());
     for (const legacyId of ["daily", "account"] as const) {
@@ -64,9 +65,9 @@ describe("shell navigation manifest", () => {
     // The phone dock mirrors the reference primary block for now; its "More"
     // sheet also carries the remaining Play entries and Account.
     const railTail = railIds.filter((id) => !MOBILE_TAB_IDS.includes(id));
-    expect(railTail).toHaveLength(17);
+    expect(railTail).toHaveLength(18);
     expect(railTail).toEqual(
-      expect.arrayContaining(["journeys", "forum", "myTeams", "tower", "pvp", "quiz", "types", "gyms"])
+      expect.arrayContaining(["journeys", "forum", "myTeams", "tower", "pvp", "quiz", "types", "gyms", "pool"])
     );
     expect([...railTail, ...legacyPlay, "account"].sort()).toEqual([
       ...allIds.filter((id) => !["landing", "team", "pokedex", "battle"].includes(id)),

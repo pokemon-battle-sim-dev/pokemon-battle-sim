@@ -40,6 +40,7 @@ const zh: Translation = {
     library: "资料库",
     types: "属性克制",
     gyms: "道馆",
+    pool: "宝可梦池",
     battle: "对战竞技场",
     pvp: "好友对战",
     daily: "每日挑战",

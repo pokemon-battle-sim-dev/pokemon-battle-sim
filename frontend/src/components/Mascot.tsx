@@ -4,10 +4,11 @@ export type MascotMood = "idle" | "happy" | "think" | "celebrate";
 
 const DITTO_BODY = "#F291BE";
 const DITTO_BODY_DARK = "#DA6B9F";
+const DITTO_OUTLINE = "#3B1E3D";
 const DITTO_FACE = "#2B1B2F";
 
 /**
- * The app's mascot — a Ditto. It sits in loaders, tips, and verdicts.
+ * The app's mascot — a sticker-styled Ditto. It sits in loaders, tips, and verdicts.
  *
  * `mood` changes only the face (a few cheap paths), never the body, so the
  * shape stays recognisable everywhere. All motion lives in `mascot.css`
@@ -32,22 +33,37 @@ export function Mascot({
       role="img"
       aria-label="Ditto mascot"
     >
-      {/* Body — a wide, soft pink blob with an uneven organic silhouette */}
+      {/* Soft ground shadow */}
+      <ellipse cx="50" cy="88" rx="30" ry="4.5" fill={DITTO_OUTLINE} opacity="0.18" />
+      {/* Body — wide gummy pink silhouette with crisp sticker outline */}
       <path
         d="M50 12 C39 12 27 18 22 30 C19 38 18 45 16 52 C12 65 20 78 33 81 C42 86 60 86 70 80 C83 76 89 66 84 55 C81 49 83 41 80 33 C75 19 62 12 50 12 Z"
         fill={DITTO_BODY}
+        stroke={DITTO_OUTLINE}
+        strokeWidth="2.4"
+        strokeLinejoin="round"
       />
-      {/* Soft inner shading + a small top highlight for a gummy, translucent feel */}
+      {/* Deep inner rim shading */}
       <path
         d="M25 38 C22 52 28 69 46 78 C35 69 30 55 33 41 C36 29 46 22 58 20 C43 19 28 25 25 38 Z"
         fill={DITTO_BODY_DARK}
-        opacity="0.45"
+        opacity="0.52"
       />
       <path
-        d="M35 24 C42 18 53 17 61 20 C52 18 43 21 36 29 Z"
-        fill="#FFFFFF"
-        opacity="0.28"
+        d="M62 79 C75 76 83 68 81 58 C78 68 69 75 56 79 Z"
+        fill={DITTO_BODY_DARK}
+        opacity="0.35"
       />
+      {/* Glossy gummy highlights */}
+      <path
+        d="M34 23 C42 17 53 16 62 19 C52 18 43 21 35 28 Z"
+        fill="#FFFFFF"
+        opacity="0.45"
+      />
+      <ellipse cx="67" cy="28" rx="4.2" ry="2.2" transform="rotate(28 67 28)" fill="#FFFFFF" opacity="0.35" />
+      {/* Rosy sticker cheeks */}
+      <ellipse cx="29" cy="54" rx="5.2" ry="3" fill="#FF5C93" opacity="0.36" />
+      <ellipse cx="71" cy="54" rx="5.2" ry="3" fill="#FF5C93" opacity="0.36" />
       <g className="mascot-eyes">
         {mood === "think" ? (
           <>

@@ -164,6 +164,8 @@ function PvpBattleStage({
   onExit: () => void;
 }) {
   const { t } = useTranslation();
+  const { recordBattle } = useAccount();
+  const recordedRef = useRef<string | null>(null);
   const {
     state,
     presentation,
@@ -189,6 +191,31 @@ function PvpBattleStage({
   const finished = Boolean(
     state && !playing && (state.status === "finished" || state.winner != null)
   );
+
+  useEffect(() => {
+    if (!state || !finished || !state.winner || wrongBattleType) return;
+    if (recordedRef.current === battleId) return;
+    recordedRef.current = battleId;
+    const winner =
+      state.winner === "player" || state.winner === "opponent" || state.winner === "draw"
+        ? state.winner
+        : "draw";
+    void recordBattle({
+      mode: "online",
+      category: "pvp",
+      endedAt: Date.now(),
+      winner,
+      turnCount: state.turn_count,
+      playerTeamNames: state.player_team.map((m) => m.name),
+      opponentTeamNames: state.opponent_team.map((m) => m.name),
+      summarySnapshot: {
+        events,
+        playerTeam: state.player_team,
+        opponentTeam: state.opponent_team,
+        aiBadge: "PvP",
+      },
+    });
+  }, [state, finished, wrongBattleType, battleId, events, recordBattle]);
 
   const [exitOpen, setExitOpen] = useState(false);
   const [forfeiting, setForfeiting] = useState(false);

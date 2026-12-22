@@ -295,6 +295,9 @@ export const api = {
       body: JSON.stringify(body),
     }),
 
+  deleteBattleHistory: (id: string) =>
+    request<PublicAccountProfile>(`/account/battles/${id}`, { method: "DELETE" }),
+
   // ---- Battle Tower (server-authoritative climb) ----
   getTowerConfig: () => request<TowerConfig>("/tower/config"),
 

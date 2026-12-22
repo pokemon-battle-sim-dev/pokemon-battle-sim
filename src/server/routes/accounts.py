@@ -128,3 +128,8 @@ def record_battle(
     body: RecordBattleRequest, user_id: str = Depends(get_current_user)
 ) -> Dict[str, Any]:
     return account_db.add_battle(user_id, body.model_dump(exclude_none=True))
+
+
+@router.delete("/account/battles/{battle_id}", tags=["account"])
+def delete_battle(battle_id: str, user_id: str = Depends(get_current_user)) -> Dict[str, Any]:
+    return account_db.delete_battle(user_id, battle_id)

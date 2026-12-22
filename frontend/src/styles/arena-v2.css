@@ -555,13 +555,21 @@
   flex: 0 0 auto;
   display: grid;
   grid-template-columns: minmax(0, 1.55fr) minmax(260px, 0.45fr);
+  grid-template-rows: minmax(0, 1fr);
   align-items: stretch;
   gap: var(--space-2);
+  height: clamp(192px, 26dvh, 224px);
   min-height: 0;
   padding: 0;
   border: 0;
   background: transparent;
   box-shadow: none;
+}
+
+#battle.arena-shell:not(.arena-shell--summary) .arena-dock .arena-command-box,
+#local-battle.arena-shell:not(.arena-shell--summary) .arena-dock .arena-command-box {
+  height: 100%;
+  overflow-y: auto;
 }
 
 #battle.arena-shell:not(.arena-shell--summary) .arena-dock .arena-command-box,
@@ -863,13 +871,13 @@
   color: var(--color-fg-secondary);
 }
 
-/* Live telemetry card: fixed ceiling so overflowing events scroll internally instead of resizing the window. */
+/* Live telemetry card: locked to the dock height so overflowing events scroll internally without jittering the arena. */
 #battle.arena-shell:not(.arena-shell--summary) .arena-dock .arena-feed-box,
 #local-battle.arena-shell:not(.arena-shell--summary) .arena-dock .arena-feed-box {
   display: flex;
   flex-direction: column;
   height: 100%;
-  max-height: clamp(160px, 24dvh, 210px);
+  max-height: 100%;
   min-height: 0;
   overflow: hidden;
 }
@@ -1166,7 +1174,23 @@
   #local-battle.arena-shell:not(.arena-shell--summary) > .arena-dock {
     display: flex;
     flex-direction: column;
+    height: auto;
     gap: var(--space-1_5);
+  }
+
+  #battle.arena-shell:not(.arena-shell--summary) .mobile-ticker,
+  #local-battle.arena-shell:not(.arena-shell--summary) .mobile-ticker {
+    height: 40px;
+    min-height: 40px;
+    max-height: 40px;
+    overflow: hidden;
+  }
+
+  #battle.arena-shell:not(.arena-shell--summary) .mobile-ticker-text,
+  #local-battle.arena-shell:not(.arena-shell--summary) .mobile-ticker-text {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
 
   #battle.arena-shell:not(.arena-shell--summary) .arena-dock .arena-command-box,

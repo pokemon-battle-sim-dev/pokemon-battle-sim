@@ -8,6 +8,7 @@ import {
 } from "react";
 import { useTranslation } from "react-i18next";
 import type { PokedexCatalog } from "../types";
+import { allPoolSpecies, loadPoolGroups } from "../data/pokemonPool";
 import { typeName } from "../utils/format";
 import { typeColor } from "../utils/typeColors";
 import { getPokemonImage } from "../utils/pokemonAssets";
@@ -234,9 +235,21 @@ function ActionButton({
 }
 
 export function TierListPage({ catalog, now = new Date() }: TierListPageProps) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const isZh = i18n?.language?.startsWith("zh") ?? false;
   const dateKey = getDailyDateKey(now);
   const dailyTheme = useMemo(() => getDailyTheme(now), [now]);
+
+  const [poolTab, setPoolTab] = useState<"recommended" | "myPool">("recommended");
+  const [poolGroups] = useState(() => loadPoolGroups());
+  const [poolGroupId, setPoolGroupId] = useState<string>("all");
+  const myPoolSpecies = useMemo(() => {
+    const raw =
+      poolGroupId === "all"
+        ? allPoolSpecies(poolGroups)
+        : poolGroups.find((g) => g.id === poolGroupId)?.species ?? [];
+    return raw.filter((sp) => Boolean(catalog.pokemon[sp]));
+  }, [poolGroups, poolGroupId, catalog.pokemon]);
 
   const [mode, setMode] = useState<TierMode>("daily");
   const [themeOverrideId, setThemeOverrideId] = useState<string | null>(null);
@@ -280,7 +293,9 @@ export function TierListPage({ catalog, now = new Date() }: TierListPageProps) {
     for (const key of board.pool) keys.add(key);
     return keys;
   }, [rankedSet, board.pool]);
-  const selectedOnBoard = Boolean(selectedKey && boardSet.has(selectedKey));
+  const selectedOnBoard = Boolean(
+    selectedKey && (boardSet.has(selectedKey) || myPoolSpecies.includes(selectedKey))
+  );
   const rankedCount = countRanked(board.rows);
   const totalCount =
     mode === "daily" && activeTheme
@@ -1228,39 +1243,114 @@ export function TierListPage({ catalog, now = new Date() }: TierListPageProps) {
             : "border-border bg-surface-raised"
         }`}
       >
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="min-w-0">
-            <p className="font-display text-2xs font-semibold uppercase tracking-[0.16em] text-accent">
-              {mode === "daily" ? t("tierList.pool") : t("tierList.sectionPoolFree")}
-            </p>
-            <h3 className="mt-0.5 truncate font-heading text-lg font-semibold text-fg">
-              {mode === "daily" && activeTheme
-                ? themeName
-                : t("tierList.unranked")}
-            </h3>
-          </div>
-          <span
-            data-testid="tier-pool-unranked-count"
-            className="inline-flex items-center rounded-full border border-border bg-surface px-2.5 py-1 text-2xs font-semibold text-fg-secondary"
+        {/* Browser-tab-style Pool Switcher: one tab active at a time */}
+        <div
+          role="tablist"
+          aria-label={isZh ? "宝可梦池标签页" : "Pool source tabs"}
+          className="mb-3 flex items-end gap-1 border-b border-border"
+        >
+          <button
+            type="button"
+            role="tab"
+            aria-selected={poolTab === "recommended"}
+            onClick={() => setPoolTab("recommended")}
+            className={`rounded-t-xl border border-b-0 px-3.5 py-2 text-xs font-semibold transition-colors ${
+              poolTab === "recommended"
+                ? "border-border bg-surface text-fg shadow-sm"
+                : "border-transparent bg-transparent text-fg-secondary hover:text-fg"
+            }`}
           >
-            {t("tierList.unranked")} · {board.pool.length}
-          </span>
+            {isZh ? "推荐池" : "Recommended Pool"} ({board.pool.length})
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={poolTab === "myPool"}
+            onClick={() => setPoolTab("myPool")}
+            className={`rounded-t-xl border border-b-0 px-3.5 py-2 text-xs font-semibold transition-colors ${
+              poolTab === "myPool"
+                ? "border-border bg-surface text-fg shadow-sm"
+                : "border-transparent bg-transparent text-fg-secondary hover:text-fg"
+            }`}
+          >
+            {isZh ? "我的宝可梦池" : "My Pokémon Pool"} ({myPoolSpecies.length})
+          </button>
         </div>
 
-        {board.pool.length === 0 ? (
-          <p className="mt-3 rounded-2xl border border-dashed border-border px-4 py-4 text-sm text-muted">
-            {rankedCount > 0
-              ? t("tierList.allRanked")
-              : mode === "free"
-                ? t("tierList.freePoolEmpty")
-                : t("tierList.emptyRow")}
-          </p>
+        {poolTab === "recommended" ? (
+          <>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="min-w-0">
+                <p className="font-display text-2xs font-semibold uppercase tracking-[0.16em] text-accent">
+                  {mode === "daily" ? t("tierList.pool") : t("tierList.sectionPoolFree")}
+                </p>
+                <h3 className="mt-0.5 truncate font-heading text-lg font-semibold text-fg">
+                  {mode === "daily" && activeTheme
+                    ? themeName
+                    : t("tierList.unranked")}
+                </h3>
+              </div>
+              <span
+                data-testid="tier-pool-unranked-count"
+                className="inline-flex items-center rounded-full border border-border bg-surface px-2.5 py-1 text-2xs font-semibold text-fg-secondary"
+              >
+                {t("tierList.unranked")} · {board.pool.length}
+              </span>
+            </div>
+
+            {board.pool.length === 0 ? (
+              <p className="mt-3 rounded-2xl border border-dashed border-border px-4 py-4 text-sm text-muted">
+                {rankedCount > 0
+                  ? t("tierList.allRanked")
+                  : mode === "free"
+                    ? t("tierList.freePoolEmpty")
+                    : t("tierList.emptyRow")}
+              </p>
+            ) : (
+              <div
+                data-testid="tier-pool-cards"
+                className="mt-3 flex flex-wrap gap-2"
+              >
+                {board.pool.map((key) => renderSpeciesCard(key, null))}
+              </div>
+            )}
+          </>
         ) : (
-          <div
-            data-testid="tier-pool-cards"
-            className="mt-3 flex flex-wrap gap-2"
-          >
-            {board.pool.map((key) => renderSpeciesCard(key, null))}
+          <div>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h3 className="m-0 font-heading text-base font-semibold text-fg">
+                {isZh ? "我的宝可梦池" : "My Pokémon Pool"}
+              </h3>
+              <select
+                aria-label={isZh ? "筛选宝可梦池分组" : "Filter pool group"}
+                value={poolGroupId}
+                onChange={(e) => setPoolGroupId(e.target.value)}
+                className="rounded-xl border border-border bg-surface px-2.5 py-1 text-xs text-fg"
+              >
+                <option value="all">{isZh ? "全部分组" : "All Groups"}</option>
+                {poolGroups.map((g) => (
+                  <option key={g.id} value={g.id}>
+                    {g.name} ({g.species.length})
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            {myPoolSpecies.filter((key) => !rankedSet.has(key)).length === 0 ? (
+              <p className="mt-3 rounded-2xl border border-dashed border-border px-4 py-4 text-sm text-muted">
+                {myPoolSpecies.length > 0
+                  ? t("tierList.allRanked")
+                  : isZh
+                    ? "该分组暂无宝可梦，请前往侧边栏「宝可梦池」添加。"
+                    : "No Pokémon in this group yet. Add species from the Pokémon Pool page."}
+              </p>
+            ) : (
+              <div className="mt-3 flex flex-wrap gap-2">
+                {myPoolSpecies
+                  .filter((key) => !rankedSet.has(key))
+                  .map((key) => renderSpeciesCard(key, null))}
+              </div>
+            )}
           </div>
         )}
       </section>

@@ -349,6 +349,7 @@ class RecordBattleRequest(BaseModel):
     winner: str
     turnCount: int
     mode: str
+    category: Optional[str] = None
     aiDifficulty: Optional[str] = None
     playerTeamNames: List[str] = []
     opponentTeamNames: List[str] = []

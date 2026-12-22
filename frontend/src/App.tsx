@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { BattlePage } from "./pages/BattlePage";
+import { BattleLobbyPage } from "./pages/BattleLobbyPage";
 import { LandingPage } from "./pages/LandingPage";
 import { JourneysPage } from "./pages/JourneysPage";
 import { LocalBattlePage } from "./pages/LocalBattlePage";
@@ -18,6 +19,7 @@ import { GamesHubPage } from "./pages/GamesHubPage";
 import { MyTeamsPage } from "./pages/MyTeamsPage";
 import { ChampionPage } from "./pages/ChampionPage";
 import { GymsPage } from "./pages/GymsPage";
+import { PokemonPoolPage } from "./pages/PokemonPoolPage";
 import { TierListPage } from "./pages/TierListPage";
 import { GuidesPage } from "./pages/GuidesPage";
 import { QuizPage } from "./pages/QuizPage";
@@ -30,6 +32,7 @@ import { useDeviceMode } from "./hooks/useDeviceMode";
 import { TeamBuilderProvider, useTeamBuilder } from "./store/teamBuilder";
 import { AccountProvider } from "./store/account";
 import { AccountModal } from "./components/AccountModal";
+import { SettingsModal } from "./components/SettingsModal";
 import { LeaveBattleDialog } from "./components/battle/LeaveBattleDialog";
 import type { AccountHubTab } from "./components/account/AccountDropdown";
 import { AppHeader, type HeaderPage } from "./components/AppHeader";
@@ -67,6 +70,7 @@ export type Page =
   | "pvp"
   | "ref"
   | "gyms"
+  | "pool"
   | "tower"
   | "games"
   | "teams"
@@ -86,6 +90,7 @@ function isStaticRailPage(page: Page): boolean {
     page === "library" ||
     page === "ref" ||
     page === "gyms" ||
+    page === "pool" ||
     page === "tower" ||
     page === "games" ||
     page === "teams" ||
@@ -123,6 +128,7 @@ function toHeaderPage(page: Page, refPageId?: RailNavId | null): HeaderPage {
   if (page === "pokedex") return "pokedex";
   if (page === "types") return "types";
   if (page === "gyms") return "gyms";
+  if (page === "pool") return "pool";
   if (page === "library") return "library";
   if (page === "landing") return "landing";
   if (page === "journeys") return "journeys";
@@ -160,6 +166,7 @@ function pageFromLocation(): Page {
   const hash = window.location.hash;
   if (parsePvpHash(hash)) return "pvp";
   if (battleIdFromHash()) return "battle";
+  if (hash === "#/battle") return "battle";
   if (isLocalBattleHash()) return "local";
   if (isDailyChallengeHash()) return "daily";
   if (accountRouteFromHash()) return "account";
@@ -200,6 +207,7 @@ function AppInner() {
     parsePvpHash(window.location.hash)
   );
   const [showOnboarding, setShowOnboarding] = useState(shouldShowOnboarding);
+  const [settingsOpen, setSettingsOpen] = useState(false);
 
   const battleInProgressRef = useRef(false);
   const battleHashRef = useRef("");
@@ -292,6 +300,12 @@ function AppInner() {
           setPage("battle");
           return;
         }
+        if (window.location.hash === "#/battle") {
+          setPvpRoute(null);
+          setBattleId(null);
+          setPage("battle");
+          return;
+        }
         const guide = parseGuideHash(window.location.hash);
         if (guide !== null) {
           setGuideSlug(guide || null);
@@ -323,6 +337,7 @@ function AppInner() {
         } else if (
           page === "ref" ||
           page === "gyms" ||
+          page === "pool" ||
           page === "journeys" ||
           page === "library" ||
           page === "tower" ||
@@ -415,8 +430,8 @@ function AppInner() {
 
   const exitBattle = () => {
     setBattleId(null);
-    setPage(catalog ? "team" : "landing");
-    window.location.hash = "";
+    setPage(catalog ? "battle" : "landing");
+    window.location.hash = catalog ? "#/battle" : "";
   };
 
   const guardedExitBattle = () => guardLeave(exitBattle);
@@ -486,7 +501,11 @@ function AppInner() {
           window.location.hash = `#/battle/${battleId}`;
         });
       } else {
-        guardLeave(launchLocalBattle);
+        guardLeave(() => {
+          setPvpRoute(null);
+          setPage("battle");
+          window.location.hash = "#/battle";
+        });
       }
       return;
     }
@@ -546,6 +565,20 @@ function AppInner() {
         typeChart={catalog?.type_chart}
         onExit={guardedExitBattle}
         onProgressChange={handleBattleProgress}
+      />
+    );
+  } else if (page === "battle") {
+    content = (
+      <BattleLobbyPage
+        catalog={catalog}
+        backendOnline={backendOnline}
+        onRetryCatalog={retry}
+        onGoTeam={() => {
+          setPage("team");
+          window.location.hash = "#/team";
+        }}
+        onStartBattle={startBattle}
+        onLocalBattle={launchLocalBattle}
       />
     );
   } else if (page === "landing") {
@@ -660,6 +693,16 @@ function AppInner() {
     content = <QuizPage catalog={catalog} />;
   } else if (page === "pokepuzzle") {
     content = <PokePuzzlePage catalog={catalog} />;
+  } else if (page === "pool") {
+    content = (
+      <PokemonPoolPage
+        catalog={catalog}
+        onBuildSpecies={(species) => {
+          buildFromPokedex(species);
+          window.location.hash = "#/team";
+        }}
+      />
+    );
   } else if (page === "gyms") {
     // WP12: the Kanto gym leaders and the Pokémon League as cards, with a
     // device-local challenge application, beaten marks and badge case.
@@ -688,9 +731,11 @@ function AppInner() {
         catalogError={error ? `${error.banner} ${error.detail}` : null}
         onRetryCatalog={retry}
         onOpenPokedex={() => setPage("pokedex")}
-        onStartBattle={startBattle}
+        onOpenBattle={() => {
+          setPage("battle");
+          window.location.hash = "#/battle";
+        }}
         onLocalBattle={launchLocalBattle}
-        onOpenPvp={openPvpLobby}
       />
     );
   }
@@ -705,6 +750,7 @@ function AppInner() {
           onToggle={toggleRail}
           onSelect={handleRailSelect}
           onAccount={() => openAccountHub("overview")}
+          onSettings={() => setSettingsOpen(true)}
         />
         <div className="app-shell__main">
           <AppHeader
@@ -720,6 +766,7 @@ function AppInner() {
             active={railActive}
             onSelect={handleRailSelect}
             onAccount={() => openAccountHub("overview")}
+            onSettings={() => setSettingsOpen(true)}
           />
           <div className="app-shell__content" id="app-content">
             <main className="app-shell__body">
@@ -729,6 +776,11 @@ function AppInner() {
         </div>
       </div>
       <AccountModal />
+      <SettingsModal
+        open={settingsOpen}
+        onClose={() => setSettingsOpen(false)}
+        onOpenAccount={() => openAccountHub("overview")}
+      />
       <LeaveBattleDialog
         open={pendingLeave !== null}
         onStay={stayInBattle}
