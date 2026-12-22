@@ -97,7 +97,7 @@ function TeamPreview({ onSelectTeam }: { onSelectTeam: () => void }) {
           <button
             type="button"
             onClick={onSelectTeam}
-            className="inline-flex items-center gap-1 rounded-xl border border-border bg-surface-raised px-2.5 py-1 text-xs font-semibold text-fg transition-colors hover:bg-surface-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+            className="inline-flex w-full items-center justify-center gap-1 rounded-xl border border-border bg-surface-raised px-2.5 py-1.5 text-xs font-semibold text-fg transition-colors hover:bg-surface-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary sm:w-auto sm:py-1"
           >
             <span>{isZh ? "选择 / 编辑队伍" : t("pvp.editTeam")}</span>
             <ArrowRightIcon size={12} />
@@ -105,7 +105,7 @@ function TeamPreview({ onSelectTeam }: { onSelectTeam: () => void }) {
         </div>
       </div>
       {savedTeams.length > 0 && (
-        <div className="mb-3 flex flex-wrap items-center gap-2">
+        <div className="mb-3 flex flex-col gap-1.5 sm:flex-row sm:flex-wrap sm:items-center sm:gap-2">
           <label htmlFor="pvp-saved-team-select" className="text-xs font-medium text-fg-secondary">
             {isZh ? "快速切换已存队伍" : "Saved team:"}
           </label>
@@ -124,7 +124,7 @@ function TeamPreview({ onSelectTeam }: { onSelectTeam: () => void }) {
               );
               setLinkedTeam(chosen.id, chosen.name, "player");
             }}
-            className="rounded-xl border border-border bg-surface-raised px-2.5 py-1 text-xs text-fg"
+            className="w-full rounded-xl border border-border bg-surface-raised px-2.5 py-1.5 text-xs text-fg sm:w-auto sm:py-1"
           >
             <option value="">{isZh ? "选择已保存的队伍…" : "Choose saved team…"}</option>
             {savedTeams.map((tm) => (
