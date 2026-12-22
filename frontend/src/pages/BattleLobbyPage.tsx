@@ -18,7 +18,7 @@ import {
 } from "../utils/teamRating";
 import { titleCase } from "../utils/format";
 import { getPokemonImage } from "../utils/pokemonAssets";
-import type { BuiltPokemon, PokedexCatalog } from "../types";
+import type { BuiltPokemon, PokedexCatalog, TeamEntryInput } from "../types";
 import { useAccount } from "../store/account";
 import { MAX_TEAM_SIZE, useTeamBuilder, type TeamSide } from "../store/teamBuilder";
 import type { PlayMode } from "../components/team/ModeEntryPanel";

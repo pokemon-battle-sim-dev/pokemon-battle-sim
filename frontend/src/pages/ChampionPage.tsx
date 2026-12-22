@@ -1,9 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { createBattleEngine, type AiDifficulty } from "../battle/engine/battleEngine";
-import type { BattleSnapshot, TeamMemberSnapshot } from "../battle/runtime/contracts";
+import { createBattleEngine } from "../battle/engine/battleEngine";
+import type { BattleSnapshot } from "../battle/runtime/contracts";
 import { BattleArenaShell } from "../components/battle/BattleArenaShell";
-import { BattleSummaryPanel } from "../components/battle/BattleSummaryPanel";
 import {
   ArrowLeftIcon,
   ArrowRightIcon,
@@ -17,14 +16,13 @@ import { SavedTeamPicker } from "../components/team/SavedTeamPicker";
 import { useBattleAnimations } from "../hooks/useBattleAnimations";
 import { useBattlePlayback } from "../hooks/useBattlePlayback";
 import { useAccount } from "../store/account";
-import { useTeamBuilder } from "../store/teamBuilder";
+import { useTeamBuilder, type AiDifficulty } from "../store/teamBuilder";
 import type {
-  BattleEvent,
-  BattleStateResponse,
+  BuiltPokemon,
   PokedexCatalog,
-  PokemonBattleData,
   TeamEntryInput,
 } from "../types";
+import { buildDailyStateResponse, cloneTeamEntries } from "../utils/dailyBattle";
 import { titleCase } from "../utils/format";
 import { clampLevel, DEFAULT_BUILD_LEVEL } from "../utils/levelData";
 import { offlineBuildStandardPokemon } from "../utils/offlineBuilder";
@@ -129,18 +127,6 @@ function saveClearedChampions(ids: string[]): void {
   }
 }
 
-function toMember(entry: TeamEntryInput): TeamMemberSnapshot {
-  return {
-    id: entry.id,
-    pokemon: entry.pokemon,
-    current_hp: entry.pokemon.stats.hp,
-    max_hp: entry.pokemon.stats.hp,
-    status: "healthy",
-    fainted: false,
-    moves: entry.pokemon.moves.map((m) => ({ ...m })),
-  };
-}
-
 function buildChampionSquad(
   champion: ChampionProfile,
   playerTeam: TeamEntryInput[],
@@ -156,7 +142,7 @@ function buildChampionSquad(
       )
     : DEFAULT_BUILD_LEVEL;
   return champion.species.slice(0, size).map((sp, i) => {
-    const built: PokemonBattleData = offlineBuildStandardPokemon(catalog, sp, avgLevel);
+    const built: BuiltPokemon = offlineBuildStandardPokemon(catalog, sp, avgLevel);
     return {
       id: `champ-${champion.id}-${i}`,
       pokemon: built,
@@ -164,50 +150,25 @@ function buildChampionSquad(
   });
 }
 
-function toBattleStateResponse(
-  snap: BattleSnapshot,
+function createChampionSnapshot(
+  champion: ChampionProfile,
+  playerTeam: TeamEntryInput[],
+  catalog: PokedexCatalog,
   mode: "fast" | "normal"
-): BattleStateResponse {
-  const toView = (m: TeamMemberSnapshot) => ({
-    id: m.id,
-    name: m.pokemon.name,
-    nickname: m.pokemon.nickname ?? m.pokemon.name,
-    level: m.pokemon.level,
-    types: m.pokemon.types,
-    ability: m.pokemon.ability,
-    nature: m.pokemon.nature,
-    stats: m.pokemon.stats,
-    current_hp: m.current_hp,
-    max_hp: m.max_hp,
-    status: m.status,
-    fainted: m.fainted,
-    moves: m.moves.map((mv, i) => ({
-      index: i,
-      name: mv.name,
-      move_type: mv.move_type,
-      category: mv.category,
-      power: mv.power,
-      accuracy: mv.accuracy,
-      pp: mv.pp,
-      max_pp: mv.max_pp,
-      priority: mv.priority,
-    })),
-  });
-  const player_team = snap.player_team.map(toView);
-  const opponent_team = snap.opponent_team.map(toView);
+): BattleSnapshot {
   return {
-    battle_id: snap.battle_id,
+    battle_id: `champ-${champion.id}-${Date.now()}`,
+    status: "waiting_for_action",
     mode,
-    status: snap.winner ? "finished" : "active",
-    turn_count: snap.turn_count,
-    winner: snap.winner,
-    awaiting_switch: snap.awaiting_switch,
-    player_active_index: snap.player_idx,
-    opponent_active_index: snap.opponent_idx,
-    player_active: player_team[snap.player_idx] ?? player_team[0],
-    opponent_active: opponent_team[snap.opponent_idx] ?? opponent_team[0],
-    player_team,
-    opponent_team,
+    turn_count: 0,
+    winner: null,
+    player_idx: 0,
+    opponent_idx: 0,
+    player_team: cloneTeamEntries(playerTeam),
+    opponent_team: buildChampionSquad(champion, playerTeam, catalog),
+    events: [],
+    last_sequence: -1,
+    environment: {},
   };
 }
 
@@ -230,7 +191,7 @@ function ChampionBattleView({
 
   const [attempt, setAttempt] = useState(0);
   const engine = useMemo(
-    () => createBattleEngine(Date.now() ^ (attempt + 1), champion.ai),
+    () => createBattleEngine((Date.now() ^ (attempt + 1)) >>> 0, champion.ai),
     [champion.ai, attempt]
   );
   const [mode, setMode] = useState<"fast" | "normal">("normal");
@@ -238,20 +199,7 @@ function ChampionBattleView({
   const settledRef = useRef(false);
 
   const [snapshot, setSnapshot] = useState<BattleSnapshot>(() => {
-    const oppEntries = buildChampionSquad(champion, playerTeam, catalog);
-    const snap: BattleSnapshot = {
-      battle_id: `champ-${champion.id}-${Date.now()}`,
-      mode: "normal",
-      turn_count: 0,
-      winner: null,
-      awaiting_switch: false,
-      player_idx: 0,
-      opponent_idx: 0,
-      player_team: playerTeam.map(toMember),
-      opponent_team: oppEntries.map(toMember),
-      events: [],
-      next_sequence: 0,
-    };
+    const snap = createChampionSnapshot(champion, playerTeam, catalog, "normal");
     engine.load(snap);
     return snap;
   });
@@ -269,7 +217,9 @@ function ChampionBattleView({
 
   const enemySpriteRef = useRef<HTMLDivElement>(null);
   const playerSpriteRef = useRef<HTMLDivElement>(null);
-  const state = useMemo(() => toBattleStateResponse(snapshot, mode), [snapshot, mode]);
+  const arenaRef = useRef<HTMLElement>(null);
+
+  const state = useMemo(() => buildDailyStateResponse(snapshot, mode), [snapshot, mode]);
 
   useEffect(() => {
     syncPresentation(initialPresentation(state));
@@ -340,27 +290,18 @@ function ChampionBattleView({
   const handleRetry = () => {
     settledRef.current = false;
     resetPlayback();
-    const oppEntries = buildChampionSquad(champion, playerTeam, catalog);
-    const snap: BattleSnapshot = {
-      battle_id: `champ-${champion.id}-${Date.now()}`,
-      mode,
-      turn_count: 0,
-      winner: null,
-      awaiting_switch: false,
-      player_idx: 0,
-      opponent_idx: 0,
-      player_team: playerTeam.map(toMember),
-      opponent_team: oppEntries.map(toMember),
-      events: [],
-      next_sequence: 0,
-    };
+    const snap = createChampionSnapshot(champion, playerTeam, catalog, mode);
     engine.load(snap);
     setSnapshot(snap);
     setAttempt((n) => n + 1);
   };
 
+  const championBadge = isZh
+    ? `${champion.regionZh}冠军 · ${champion.nameZh}`
+    : `${champion.regionEn} Champion · ${champion.nameEn}`;
+
   return (
-    <div className="app flex flex-col gap-4 pb-20 lg:pb-8">
+    <div className="app flex flex-col gap-3 pb-20 lg:pb-8">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <button
           type="button"
@@ -372,50 +313,41 @@ function ChampionBattleView({
         </button>
         <span className="inline-flex items-center gap-1.5 rounded-full border border-accent/40 bg-accent/10 px-3 py-1 text-xs font-semibold text-accent">
           <TrophyIcon size={13} />
-          <span>
-            {isZh
-              ? `${champion.regionZh}冠军 · ${champion.nameZh}`
-              : `${champion.regionEn} Champion · ${champion.nameEn}`}
-          </span>
+          <span>{championBadge}</span>
         </span>
       </div>
 
-      {finished ? (
-        <BattleSummaryPanel
-          winner={snapshot.winner === "player" ? "player" : "opponent"}
-          turnCount={snapshot.turn_count}
-          events={snapshot.events as BattleEvent[]}
-          playerTeam={state.player_team}
-          opponentTeam={state.opponent_team}
-          aiBadge={isZh ? `冠军 · ${champion.nameZh}` : `Champion · ${champion.nameEn}`}
-          isLocal
-          onPlayAgain={handleRetry}
-          onReturn={onExit}
-          returnLabel={isZh ? "返回冠军殿堂" : "Back to Champions"}
-        />
-      ) : (
-        <BattleArenaShell
-          state={state}
-          playerMember={playerMember}
-          opponentMember={opponentMember}
-          events={recent}
-          playing={playing}
-          activeEvent={activeEvent}
-          mode={mode}
-          busy={busy}
-          aiLabel={isZh ? `冠军 ${champion.nameZh}` : `Champion ${champion.nameEn}`}
-          enemySpriteRef={enemySpriteRef}
-          playerSpriteRef={playerSpriteRef}
-          onMove={handleMove}
-          onSwitch={handleSwitch}
-          onToggleMode={() => {
-            const next = mode === "normal" ? "fast" : "normal";
-            setMode(next);
-            if (next === "fast") flush();
-          }}
-          onForfeit={onExit}
-        />
-      )}
+      <BattleArenaShell
+        id="local-battle"
+        isLocal
+        mode={mode}
+        onModeChange={(next) => {
+          setMode(next);
+          if (next === "fast") flush();
+        }}
+        onExit={onExit}
+        onReset={handleRetry}
+        state={state}
+        playerMember={playerMember}
+        opponentMember={opponentMember}
+        events={snapshot.events}
+        recent={recent}
+        playing={playing}
+        busy={busy}
+        finished={finished}
+        needsSwitch={state.needs_switch}
+        typeChart={catalog.type_chart}
+        aiBadge={championBadge}
+        opponentTag={isZh ? champion.nameZh : champion.nameEn}
+        activeEvent={activeEvent}
+        enemySpriteRef={enemySpriteRef}
+        playerSpriteRef={playerSpriteRef}
+        arenaRef={arenaRef}
+        onMove={handleMove}
+        onSwitch={handleSwitch}
+        onPlayAgain={handleRetry}
+        returnLabel={isZh ? "返回冠军殿堂" : "Back to Champions"}
+      />
     </div>
   );
 }
@@ -497,7 +429,6 @@ export function ChampionPage({
         </div>
       </header>
 
-      {/* Player Squad Selection */}
       <section className="rounded-3xl border border-border bg-surface-raised p-5 shadow-md">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
@@ -538,15 +469,14 @@ export function ChampionPage({
         {account?.savedTeams?.length ? (
           <div className="mt-4">
             <SavedTeamPicker
-              savedTeams={account.savedTeams}
-              activeTeamId={linkedTeamId}
-              onSelect={(saved) => replaceTeam(saved.entries, "player", saved.name, saved.id)}
+              teams={account.savedTeams}
+              selectedId={linkedTeamId}
+              onSelect={(saved) => replaceTeam(saved.entries, "player")}
             />
           </div>
         ) : null}
       </section>
 
-      {/* Champion Cards Grid */}
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
         {LEAGUE_CHAMPIONS.map((champ) => {
           const isCleared = cleared.includes(champ.id);

@@ -101,8 +101,8 @@ export function HomeDashboard({
       api.getTowerRecord().catch(() => null),
     ]).then(([active, record]) => {
       if (cancelled) return;
-      const activeFloor = active?.run && !active.run.finished ? active.run.floor : null;
-      const maxFloors = active?.config?.maxFloors ?? 10;
+      const activeFloor = active && active.active && !active.run.finished ? active.run.floor : null;
+      const maxFloors = active && active.active ? active.config.maxFloors : 10;
       const bestFloor = record?.bestFloor ?? 0;
       if (activeFloor !== null || bestFloor > 0) {
         setTowerStatus({ activeFloor, maxFloors, bestFloor });
@@ -426,7 +426,7 @@ export function HomeDashboard({
 
         <article className="home-rail-card home-mime" aria-labelledby="home-mime-title">
           <div className="home-mime__art" aria-hidden="true">
-            <Mascot size={40} mood={mimicState.solved ? "proud" : "think"} />
+            <Mascot size={40} mood={mimicState.solved ? "celebrate" : "think"} />
           </div>
           <div className="home-mime__body">
             <p className="home-mime__eyebrow">

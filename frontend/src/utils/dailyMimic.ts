@@ -29,15 +29,15 @@ export function pickDailyMimicSpecies(catalog: PokedexCatalog, dayKey: string): 
 export function buildMimicClues(profile: PokemonProfile, species: string): MimicClue[] {
   const typesEn = profile.types.map((t) => titleCase(t)).join(" / ");
   const typesZh = profile.types.map((t) => typeName(t)).join(" / ");
-  const bst = Object.values(profile.base_stats).reduce((sum, v) => sum + v, 0);
+  const bst = Object.values(profile.stats).reduce((sum, v) => sum + v, 0);
 
-  const statEntries = Object.entries(profile.base_stats);
+  const statEntries = Object.entries(profile.stats);
   const sortedStats = [...statEntries].sort((a, b) => b[1] - a[1]);
   const top = sortedStats[0] ?? ["hp", 0];
   const low = sortedStats[sortedStats.length - 1] ?? ["hp", 0];
 
   const abilities = profile.abilities.map((a) => titleCase(a)).join(" / ") || "—";
-  const sampleMoves = profile.moves.slice(0, 4).map((m) => titleCase(m)).join(", ") || "—";
+  const sampleMoves = profile.move_names.slice(0, 4).map((m) => titleCase(m)).join(", ") || "—";
 
   const clean = species.trim();
   const initial = clean.charAt(0).toUpperCase();

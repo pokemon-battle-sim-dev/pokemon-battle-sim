@@ -6,9 +6,13 @@ const MOCK_CATALOG: PokedexCatalog = {
   names: ["garchomp", "gengar", "pikachu"],
   pokemon: {
     garchomp: {
+      id: 445,
       name: "garchomp",
+      weight: 950,
+      height: 19,
+      base_experience: 270,
       types: ["dragon", "ground"],
-      base_stats: {
+      stats: {
         hp: 108,
         attack: 130,
         defense: 95,
@@ -17,7 +21,9 @@ const MOCK_CATALOG: PokedexCatalog = {
         speed: 102,
       },
       abilities: ["sand-veil", "rough-skin"],
-      moves: ["earthquake", "dragon-claw", "swords-dance", "stone-edge"],
+      hidden_abilities: ["rough-skin"],
+      move_names: ["earthquake", "dragon-claw", "swords-dance", "stone-edge"],
+      level_up_moves: ["earthquake", "dragon-claw"],
     },
   },
   moves: {},

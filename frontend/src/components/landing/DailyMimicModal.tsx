@@ -88,7 +88,7 @@ export function DailyMimicModal({
       <div className="relative max-h-[90vh] w-full max-w-xl overflow-y-auto rounded-3xl border border-border bg-surface-raised p-5 shadow-2xl sm:p-6">
         <div className="flex items-start justify-between gap-3">
           <div className="flex items-center gap-3">
-            <Mascot size={42} mood={state.solved ? "proud" : "think"} />
+            <Mascot size={42} mood={state.solved ? "celebrate" : "think"} />
             <div>
               <span className="inline-flex items-center gap-1 rounded-full bg-primary/15 px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wider text-primary-text">
                 <SparklesIcon size={11} />
