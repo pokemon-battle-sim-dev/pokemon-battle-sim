@@ -5,7 +5,7 @@
 [![CI](https://github.com/pokemon-battle-sim-dev/pokemon-battle-sim/actions/workflows/ci.yml/badge.svg)](https://github.com/pokemon-battle-sim-dev/pokemon-battle-sim/actions/workflows/ci.yml)
 [![Docker & CD Verify](https://github.com/pokemon-battle-sim-dev/pokemon-battle-sim/actions/workflows/docker.yml/badge.svg)](https://github.com/pokemon-battle-sim-dev/pokemon-battle-sim/actions/workflows/docker.yml)
 [![GitHub Pages](https://github.com/pokemon-battle-sim-dev/pokemon-battle-sim/actions/workflows/pages.yml/badge.svg)](https://pokemon-battle-sim-dev.github.io/pokemon-battle-sim/)
-[![License](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](./LICENSE)
+[![License](https://img.shields.io/badge/License-PolyForm_Noncommercial_1.0.0-blue.svg)](./LICENSE)
 
 The project **began as a two-week course project** and has been continuously engineered into an independent full-stack battle simulation platform — reproducing Generation 1–5+ turn-based mechanics (speed-based turn order, the Generation 5+ damage formula, an 18-type effectiveness chart, status conditions, stat-stage changes, Protect variants, entry hazards, Transform, and weather/terrain/field effects) rather than a simplified approximation. The rules ship twice: a Python engine behind FastAPI and a TypeScript engine that runs in the browser, tied together by shared parity vectors. It is built and maintained by **Yichen Wu**.
 
@@ -13,7 +13,7 @@ The project **began as a two-week course project** and has been continuously eng
 |---|---|
 | **Portfolio Site** | [GitHub Pages Showcase](https://pokemon-battle-sim-dev.github.io/pokemon-battle-sim/) |
 | **Architecture** | [ARCHITECTURE.md](./ARCHITECTURE.md) |
-| **Deployment** | [DEPLOYMENT.md](./DEPLOYMENT.md) · [K3s / Helm Demo](./deploy/k8s/README.md) |
+| **Deployment** | [DEPLOYMENT.md](./DEPLOYMENT.md) · [Public Deployment Plan](./docs/public-deployment-plan.md) · [K3s / Helm Demo](./deploy/k8s/README.md) |
 | **Testing** | [Simulation Correctness](#simulation-correctness--test-strategy) |
 | **Releases** | [Releases page](https://github.com/pokemon-battle-sim-dev/pokemon-battle-sim/releases) |
 
@@ -487,6 +487,6 @@ The battle system is developed with reference to the mechanics of the following 
 - **[Pokémon Showdown](https://github.com/smogon/pokemon-showdown)** — turn resolution, move execution, abilities, status, stat changes.
 - **[Pokémon Damage Calculator](https://github.com/smogon/damage-calc)** — damage formulas and generation-specific mechanics.
 
-This project is licensed under the [Apache License 2.0](./LICENSE).
+This project adopts an **Open-Core** portfolio model: releases up to and including `v1.0.2` were published under the Apache License 2.0 (which remains irrevocable for those historical releases); commits and releases after `v1.0.2` are licensed under the [PolyForm Noncommercial License 1.0.0](./LICENSE) (`Required Notice: Copyright (c) 2026 Yichen Wu`). See the [Public Deployment & Open-Core Plan](./docs/public-deployment-plan.md).
 
 Pokémon and all related names, sprites, and trademarks are the property of Nintendo, Game Freak, and The Pokémon Company. This is a non-commercial fan project and is **not affiliated with, endorsed by, or sponsored by** any of those companies or by Smogon. Third-party software, data, and references are listed in [THIRD_PARTY_NOTICES.md](./THIRD_PARTY_NOTICES.md).

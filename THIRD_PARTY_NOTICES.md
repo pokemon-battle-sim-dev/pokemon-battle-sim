@@ -1,8 +1,9 @@
 # Third-Party Notices
 
 This file lists third-party software, data, and reference material used by the
-Pokémon Battle Simulator. The project itself is licensed under the
-[Apache License 2.0](./LICENSE).
+Pokémon Battle Simulator. Releases up to and including `v1.0.2` were licensed
+under Apache License 2.0; subsequent commits and releases are licensed under the
+[PolyForm Noncommercial License 1.0.0](./LICENSE) (`Required Notice: Copyright (c) 2026 Yichen Wu`).
 
 ## Game data
 
@@ -25,7 +26,7 @@ same sprites used by community tools such as
 Pokémon sprites, artwork, and all related names and trademarks are the property
 of **Nintendo, Game Freak, and The Pokémon Company**. They are used here solely
 for the non-commercial, fan-made purpose of illustrating battle gameplay and are
-**not** licensed under this project's Apache 2.0 license.
+**not** licensed under this project's software license.
 
 ## Reference material (not distributed as code)
 
