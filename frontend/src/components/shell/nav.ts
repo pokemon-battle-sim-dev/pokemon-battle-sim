@@ -29,6 +29,7 @@ export type RailNavId =
   | "library"
   | "types"
   | "gyms"
+  | "pool"
   | "battle"
   | "daily"
   | "pvp"
@@ -54,6 +55,7 @@ export type RailIconName =
   | "library"
   | "types"
   | "gyms"
+  | "pool"
   | "battle"
   | "daily"
   | "pvp"
@@ -106,6 +108,7 @@ export const RAIL_ROUTES: Record<RailNavId, RailRouteEntry> = {
   library: { page: "library", path: "#/ref/library" },
   types: { page: "types", path: "#/types" },
   gyms: { page: "gyms", path: "#/gyms" },
+  pool: { page: "pool", path: "#/pool" },
   battle: { page: "battle", path: "#/battle" },
   daily: { page: "daily", path: "#/daily-challenge" },
   pvp: { page: "pvp", path: "#/pvp" },
@@ -142,7 +145,7 @@ export const RAIL_GROUPS: RailGroup[] = [
   {
     id: "pokedata",
     labelKey: "shell.groupPokeData",
-    items: ["library", "types", "gyms"],
+    items: ["library", "types", "gyms", "pool"],
   },
 ];
 
@@ -267,6 +270,12 @@ export const RAIL_ITEMS: Record<RailNavId, RailItem> = {
     labelKey: "nav.gyms",
     icon: "gyms",
     tone: "var(--color-warning)",
+  },
+  pool: {
+    id: "pool",
+    labelKey: "nav.pool",
+    icon: "pool",
+    tone: "var(--color-success)",
   },
   battle: {
     id: "battle",

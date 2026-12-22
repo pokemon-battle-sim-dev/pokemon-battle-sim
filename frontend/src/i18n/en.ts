@@ -38,6 +38,7 @@ const en = {
     library: "Library",
     types: "Type Chart",
     gyms: "Gyms",
+    pool: "Pokémon Pool",
     battle: "Battle Arena",
     pvp: "PvP",
     daily: "Daily Challenge",

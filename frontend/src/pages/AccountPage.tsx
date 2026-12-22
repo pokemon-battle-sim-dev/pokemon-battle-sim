@@ -88,6 +88,26 @@ export function AccountPage({
   >("newest");
   const [toast, setToast] = useState<string | null>(null);
 
+  const filteredHistory = useMemo(() => {
+    const raw = account?.battleHistory ?? [];
+    const list = raw.filter((h) => {
+      const cat = (h.category ?? h.mode ?? "").toLowerCase();
+      if (historyFilter === "win") return h.winner === "player";
+      if (historyFilter === "lose") return h.winner === "opponent";
+      if (historyFilter === "local") return cat === "local";
+      if (historyFilter === "tower") return cat === "tower";
+      if (historyFilter === "pvp") return cat === "pvp";
+      if (historyFilter === "online") return cat === "online";
+      return true;
+    });
+    return [...list].sort((a, b) => {
+      if (historySort === "oldest") return a.endedAt - b.endedAt;
+      if (historySort === "turns_desc") return b.turnCount - a.turnCount || b.endedAt - a.endedAt;
+      if (historySort === "turns_asc") return a.turnCount - b.turnCount || b.endedAt - a.endedAt;
+      return b.endedAt - a.endedAt;
+    });
+  }, [account?.battleHistory, historyFilter, historySort]);
+
   const typeChart = catalog?.type_chart ?? {};
   const speciesList = useMemo(
     () => (catalog?.names?.length ? catalog.names : ["pikachu", "charizard", "blastoise", "venusaur", "gengar", "dragonite"]),
@@ -205,25 +225,6 @@ export function AccountPage({
     }
     return true;
   });
-
-  const filteredHistory = useMemo(() => {
-    const list = account.battleHistory.filter((h) => {
-      const cat = (h.category ?? h.mode ?? "").toLowerCase();
-      if (historyFilter === "win") return h.winner === "player";
-      if (historyFilter === "lose") return h.winner === "opponent";
-      if (historyFilter === "local") return cat === "local";
-      if (historyFilter === "tower") return cat === "tower";
-      if (historyFilter === "pvp") return cat === "pvp";
-      if (historyFilter === "online") return cat === "online";
-      return true;
-    });
-    return [...list].sort((a, b) => {
-      if (historySort === "oldest") return a.endedAt - b.endedAt;
-      if (historySort === "turns_desc") return b.turnCount - a.turnCount || b.endedAt - a.endedAt;
-      if (historySort === "turns_asc") return a.turnCount - b.turnCount || b.endedAt - a.endedAt;
-      return b.endedAt - a.endedAt;
-    });
-  }, [account.battleHistory, historyFilter, historySort]);
 
   const openHistorySummary = (id: string) => {
     setSelectedHistoryId(id);

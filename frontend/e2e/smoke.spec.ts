@@ -166,7 +166,7 @@ test.describe("deterministic happy path", () => {
 
     const modeGroup = page.getByRole("group", { name: "Mode" });
     await expect(modeGroup).toBeVisible();
-    await expect(modeGroup.getByRole("button", { name: "Local", exact: true })).toHaveAttribute(
+    await expect(modeGroup.getByRole("button", { name: /^Local\b/i })).toHaveAttribute(
       "aria-pressed",
       "true",
     );

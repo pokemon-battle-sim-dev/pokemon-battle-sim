@@ -39,8 +39,6 @@ function Backdrop() {
 
 function AuthGate({ onExit }: { onExit: () => void }) {
   const { t } = useTranslation();
-  const { recordBattle } = useAccount();
-  const recordedRef = useRef<string | null>(null);
   const { openModal } = useAccount();
   return (
     <div className="relative min-h-screen overflow-hidden bg-bg text-fg">
@@ -93,8 +91,6 @@ function MessageCard({
   onRetry?: () => void;
 }) {
   const { t } = useTranslation();
-  const { recordBattle } = useAccount();
-  const recordedRef = useRef<string | null>(null);
   return (
     <div className="relative min-h-screen overflow-hidden bg-bg text-fg">
       <Backdrop />
@@ -447,8 +443,6 @@ function PvpBattleStage({
 
 export function PvpBattlePage({ battleId, typeChart, onExit }: PvpBattlePageProps) {
   const { t } = useTranslation();
-  const { recordBattle } = useAccount();
-  const recordedRef = useRef<string | null>(null);
   const { account } = useAccount();
   const [session] = useState(() => loadPvpSession());
   const leaveUnavailable = () => {

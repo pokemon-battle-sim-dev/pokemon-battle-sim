@@ -19,6 +19,7 @@ import { GamesHubPage } from "./pages/GamesHubPage";
 import { MyTeamsPage } from "./pages/MyTeamsPage";
 import { ChampionPage } from "./pages/ChampionPage";
 import { GymsPage } from "./pages/GymsPage";
+import { PokemonPoolPage } from "./pages/PokemonPoolPage";
 import { TierListPage } from "./pages/TierListPage";
 import { GuidesPage } from "./pages/GuidesPage";
 import { QuizPage } from "./pages/QuizPage";
@@ -69,6 +70,7 @@ export type Page =
   | "pvp"
   | "ref"
   | "gyms"
+  | "pool"
   | "tower"
   | "games"
   | "teams"
@@ -88,6 +90,7 @@ function isStaticRailPage(page: Page): boolean {
     page === "library" ||
     page === "ref" ||
     page === "gyms" ||
+    page === "pool" ||
     page === "tower" ||
     page === "games" ||
     page === "teams" ||
@@ -125,6 +128,7 @@ function toHeaderPage(page: Page, refPageId?: RailNavId | null): HeaderPage {
   if (page === "pokedex") return "pokedex";
   if (page === "types") return "types";
   if (page === "gyms") return "gyms";
+  if (page === "pool") return "pool";
   if (page === "library") return "library";
   if (page === "landing") return "landing";
   if (page === "journeys") return "journeys";
@@ -333,6 +337,7 @@ function AppInner() {
         } else if (
           page === "ref" ||
           page === "gyms" ||
+          page === "pool" ||
           page === "journeys" ||
           page === "library" ||
           page === "tower" ||
@@ -688,6 +693,16 @@ function AppInner() {
     content = <QuizPage catalog={catalog} />;
   } else if (page === "pokepuzzle") {
     content = <PokePuzzlePage catalog={catalog} />;
+  } else if (page === "pool") {
+    content = (
+      <PokemonPoolPage
+        catalog={catalog}
+        onBuildSpecies={(species) => {
+          buildFromPokedex(species);
+          window.location.hash = "#/team";
+        }}
+      />
+    );
   } else if (page === "gyms") {
     // WP12: the Kanto gym leaders and the Pokémon League as cards, with a
     // device-local challenge application, beaten marks and badge case.

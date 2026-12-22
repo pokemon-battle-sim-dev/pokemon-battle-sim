@@ -155,7 +155,7 @@ describe("full More sheet", () => {
     ]);
     expect(new Set(ids).size).toBe(allIds.length);
     expect([...ids].sort()).toEqual([...allIds].sort());
-    expect(ids).toHaveLength(23);
+    expect(ids).toHaveLength(24);
   });
 
   it("renders the four RAIL_GROUPS in order with their headings and group labels", () => {

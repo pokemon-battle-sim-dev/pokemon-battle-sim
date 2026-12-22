@@ -57,6 +57,7 @@ const GLYPHS: Record<RailIconName, ComponentType<{ size?: number }>> = {
   library: BookIcon,
   types: TypeIcon,
   gyms: TrophyIcon,
+  pool: LayersIcon,
   battle: SwordsIcon,
   daily: SparklesIcon,
   pvp: ShieldIcon,

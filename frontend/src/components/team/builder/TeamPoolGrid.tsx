@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { PokedexCatalog } from "../../../types";
+import { loadPoolGroups } from "../../../data/pokemonPool";
 import { MAX_TEAM_SIZE } from "../../../store/teamBuilder";
 import { filterAndSortSpecies, titleCase, typeName } from "../../../utils/format";
 import { ALL_TYPES } from "../../../utils/format";
@@ -46,10 +47,13 @@ export function TeamPoolGrid({
   onAddRecommended: (species: string) => void;
   onOpenBuilder: (species: string) => void;
 }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const isZh = i18n.language.startsWith("zh");
   const [query, setQuery] = useState("");
   const [typeFilter, setTypeFilter] = useState("all");
   const [favoritesOnly, setFavoritesOnly] = useState(false);
+  const [poolSource, setPoolSource] = useState<"all" | string>("all");
+  const [poolGroups] = useState(() => loadPoolGroups());
   const [favorites, setFavorites] = useState<string[]>(() => loadPokedexFavorites());
   const favoriteSet = useMemo(() => new Set(favorites), [favorites]);
   const atCapacity = teamLength >= MAX_TEAM_SIZE;
@@ -58,6 +62,15 @@ export function TeamPoolGrid({
     savePokedexFavorites(favorites);
   }, [favorites]);
 
+  const activePoolSet = useMemo(() => {
+    if (poolSource === "all") return null;
+    if (poolSource === "my-all") {
+      return new Set(poolGroups.flatMap((g) => g.species));
+    }
+    const found = poolGroups.find((g) => g.id === poolSource);
+    return found ? new Set(found.species) : null;
+  }, [poolSource, poolGroups]);
+
   const shown = useMemo(() => {
     const base = filterAndSortSpecies(
       catalog,
@@ -65,18 +78,21 @@ export function TeamPoolGrid({
       typeFilter === "all" ? null : typeFilter,
       "asc",
     );
-    return filterPokedexSpecies(base, catalog.pokemon, {
+    const afterDex = filterPokedexSpecies(base, catalog.pokemon, {
       generation: null,
       favoritesOnly,
       favorites: favoriteSet,
     });
-  }, [catalog, query, typeFilter, favoritesOnly, favoriteSet]);
+    return activePoolSet ? afterDex.filter((sp) => activePoolSet.has(sp)) : afterDex;
+  }, [catalog, query, typeFilter, favoritesOnly, favoriteSet, activePoolSet]);
 
-  const hasActiveFilter = query.trim().length > 0 || typeFilter !== "all" || favoritesOnly;
+  const hasActiveFilter =
+    query.trim().length > 0 || typeFilter !== "all" || favoritesOnly || poolSource !== "all";
   const clearFilters = () => {
     setQuery("");
     setTypeFilter("all");
     setFavoritesOnly(false);
+    setPoolSource("all");
   };
 
   return (
@@ -114,6 +130,21 @@ export function TeamPoolGrid({
       </div>
 
       <div className="tb-pool-filters">
+        <select
+          aria-label={isZh ? "宝可梦池来源" : "Pool source"}
+          value={poolSource}
+          onChange={(e) => setPoolSource(e.target.value)}
+          className="tb-select"
+          style={{ maxWidth: 180 }}
+        >
+          <option value="all">{isZh ? "全部图鉴 (1025)" : "All Dex (1025)"}</option>
+          <option value="my-all">{isZh ? "我的宝可梦池（全部）" : "My Pool (All)"}</option>
+          {poolGroups.map((g) => (
+            <option key={g.id} value={g.id}>
+              {isZh ? `池: ${g.name}` : `Pool: ${g.name}`} ({g.species.length})
+            </option>
+          ))}
+        </select>
         <button
           type="button"
           aria-pressed={favoritesOnly}
