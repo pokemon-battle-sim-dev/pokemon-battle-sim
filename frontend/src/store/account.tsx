@@ -37,6 +37,7 @@ interface AccountContextValue {
   renameTeam: (id: string, name: string) => Promise<void>;
   deleteTeam: (id: string) => Promise<void>;
   recordBattle: (entry: Omit<BattleHistoryRecord, "id">) => Promise<void>;
+  deleteBattleHistory: (id: string) => Promise<void>;
 }
 
 const AccountContext = createContext<AccountContextValue | null>(null);
@@ -117,6 +118,13 @@ export function AccountProvider({ children }: { children: ReactNode }) {
     [store]
   );
 
+  const deleteBattleHistory = useCallback(
+    async (id: string) => {
+      setAccount(await store.deleteBattleHistory(id));
+    },
+    [store]
+  );
+
   const updateProfile = useCallback(
     async (patch: AccountCustomization) => {
       setAccount(await store.updateProfile(patch));
@@ -159,8 +167,9 @@ export function AccountProvider({ children }: { children: ReactNode }) {
       renameTeam,
       deleteTeam,
       recordBattle,
+      deleteBattleHistory,
     }),
-    [account, trainerStats, modalOpen, register, login, logout, updateProfile, savePokemon, deletePokemon, saveTeam, updateTeam, duplicateTeam, renameTeam, deleteTeam, recordBattle]
+    [account, trainerStats, modalOpen, register, login, logout, updateProfile, savePokemon, deletePokemon, saveTeam, updateTeam, duplicateTeam, renameTeam, deleteTeam, recordBattle, deleteBattleHistory]
   );
 
   return <AccountContext.Provider value={value}>{children}</AccountContext.Provider>;

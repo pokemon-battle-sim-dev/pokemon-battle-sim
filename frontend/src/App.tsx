@@ -31,6 +31,7 @@ import { useDeviceMode } from "./hooks/useDeviceMode";
 import { TeamBuilderProvider, useTeamBuilder } from "./store/teamBuilder";
 import { AccountProvider } from "./store/account";
 import { AccountModal } from "./components/AccountModal";
+import { SettingsModal } from "./components/SettingsModal";
 import { LeaveBattleDialog } from "./components/battle/LeaveBattleDialog";
 import type { AccountHubTab } from "./components/account/AccountDropdown";
 import { AppHeader, type HeaderPage } from "./components/AppHeader";
@@ -161,6 +162,7 @@ function pageFromLocation(): Page {
   const hash = window.location.hash;
   if (parsePvpHash(hash)) return "pvp";
   if (battleIdFromHash()) return "battle";
+  if (hash === "#/battle") return "battle";
   if (isLocalBattleHash()) return "local";
   if (isDailyChallengeHash()) return "daily";
   if (accountRouteFromHash()) return "account";
@@ -201,6 +203,7 @@ function AppInner() {
     parsePvpHash(window.location.hash)
   );
   const [showOnboarding, setShowOnboarding] = useState(shouldShowOnboarding);
+  const [settingsOpen, setSettingsOpen] = useState(false);
 
   const battleInProgressRef = useRef(false);
   const battleHashRef = useRef("");
@@ -290,6 +293,12 @@ function AppInner() {
         const id = battleIdFromHash();
         if (id) {
           setBattleId(id);
+          setPage("battle");
+          return;
+        }
+        if (window.location.hash === "#/battle") {
+          setPvpRoute(null);
+          setBattleId(null);
           setPage("battle");
           return;
         }
@@ -726,6 +735,7 @@ function AppInner() {
           onToggle={toggleRail}
           onSelect={handleRailSelect}
           onAccount={() => openAccountHub("overview")}
+          onSettings={() => setSettingsOpen(true)}
         />
         <div className="app-shell__main">
           <AppHeader
@@ -741,6 +751,7 @@ function AppInner() {
             active={railActive}
             onSelect={handleRailSelect}
             onAccount={() => openAccountHub("overview")}
+            onSettings={() => setSettingsOpen(true)}
           />
           <div className="app-shell__content" id="app-content">
             <main className="app-shell__body">
@@ -750,6 +761,11 @@ function AppInner() {
         </div>
       </div>
       <AccountModal />
+      <SettingsModal
+        open={settingsOpen}
+        onClose={() => setSettingsOpen(false)}
+        onOpenAccount={() => openAccountHub("overview")}
+      />
       <LeaveBattleDialog
         open={pendingLeave !== null}
         onStay={stayInBattle}

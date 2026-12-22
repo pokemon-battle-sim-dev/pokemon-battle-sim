@@ -87,6 +87,33 @@ describe("accountStore", () => {
     const m2 = await store.deleteTeam(afterTeam.savedTeams[0].id);
     expect(m1.savedPokemon).toHaveLength(0);
     expect(m2.savedTeams).toHaveLength(0);
+
+    // Local battle records can be deleted; PvP and Tower records are protected.
+    const localRecId = afterHist!.battleHistory[0].id;
+    const afterDelLocal = await store.deleteBattleHistory(localRecId);
+    expect(afterDelLocal.battleHistory).toHaveLength(0);
+
+    const afterTower = await store.recordBattle({
+      endedAt: Date.now(),
+      winner: "player",
+      turnCount: 5,
+      mode: "online",
+      category: "tower",
+      playerTeamNames: ["charizard"],
+      opponentTeamNames: ["gengar"],
+    });
+    await expect(store.deleteBattleHistory(afterTower!.battleHistory[0].id)).rejects.toThrow(/permanent|only local/i);
+
+    const afterPvp = await store.recordBattle({
+      endedAt: Date.now(),
+      winner: "opponent",
+      turnCount: 8,
+      mode: "online",
+      category: "pvp",
+      playerTeamNames: ["charizard"],
+      opponentTeamNames: ["pikachu"],
+    });
+    await expect(store.deleteBattleHistory(afterPvp!.battleHistory[0].id)).rejects.toThrow(/permanent|only local/i);
   });
 
   it("renames/updates saved teams and persists compact battle summary snapshots", async () => {

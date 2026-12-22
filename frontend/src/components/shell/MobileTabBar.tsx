@@ -9,6 +9,7 @@ interface MobileTabBarProps {
   active: RailNavId;
   onSelect: (id: RailNavId) => void;
   onAccount: () => void;
+  onSettings?: () => void;
 }
 
 /** Primary destinations on the phone dock, in visual order. More is appended as the fifth tab. */
@@ -33,7 +34,7 @@ export function isMoreTabActive(active: RailNavId, sheetOpen: boolean): boolean 
  * Phone navigation: a floating pill dock (four primary destinations + More)
  * and a bottom-sheet menu exposing the complete rail. Hidden from 1024px up.
  */
-export function MobileTabBar({ active, onSelect, onAccount }: MobileTabBarProps) {
+export function MobileTabBar({ active, onSelect, onAccount, onSettings }: MobileTabBarProps) {
   const { t } = useTranslation();
   const [sheetOpen, setSheetOpen] = useState(false);
   const closeSheet = useCallback(() => setSheetOpen(false), []);
@@ -109,6 +110,7 @@ export function MobileTabBar({ active, onSelect, onAccount }: MobileTabBarProps)
         active={active}
         onSelect={selectFromSheet}
         onAccount={selectAccountFromSheet}
+        onSettings={onSettings}
         onClose={closeSheet}
         portal={false}
       />

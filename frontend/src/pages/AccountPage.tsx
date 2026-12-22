@@ -51,6 +51,7 @@ export function AccountPage({
     renameTeam,
     deleteTeam,
     deletePokemon,
+    deleteBattleHistory,
   } = useAccount();
   const {
     replaceTeam,
@@ -79,7 +80,12 @@ export function AccountPage({
   );
   const [teamFilter, setTeamFilter] = useState<"all" | "player" | "opponent">("all");
   const [teamSearch, setTeamSearch] = useState("");
-  const [historyFilter, setHistoryFilter] = useState<"all" | "win" | "lose" | "local" | "online">("all");
+  const [historyFilter, setHistoryFilter] = useState<
+    "all" | "win" | "lose" | "local" | "tower" | "pvp" | "online"
+  >("all");
+  const [historySort, setHistorySort] = useState<
+    "newest" | "oldest" | "turns_desc" | "turns_asc"
+  >("newest");
   const [toast, setToast] = useState<string | null>(null);
 
   const typeChart = catalog?.type_chart ?? {};
@@ -200,13 +206,24 @@ export function AccountPage({
     return true;
   });
 
-  const filteredHistory = account.battleHistory.filter((h) => {
-    if (historyFilter === "win") return h.winner === "player";
-    if (historyFilter === "lose") return h.winner === "opponent";
-    if (historyFilter === "local") return h.mode === "local";
-    if (historyFilter === "online") return h.mode === "online";
-    return true;
-  });
+  const filteredHistory = useMemo(() => {
+    const list = account.battleHistory.filter((h) => {
+      const cat = (h.category ?? h.mode ?? "").toLowerCase();
+      if (historyFilter === "win") return h.winner === "player";
+      if (historyFilter === "lose") return h.winner === "opponent";
+      if (historyFilter === "local") return cat === "local";
+      if (historyFilter === "tower") return cat === "tower";
+      if (historyFilter === "pvp") return cat === "pvp";
+      if (historyFilter === "online") return cat === "online";
+      return true;
+    });
+    return [...list].sort((a, b) => {
+      if (historySort === "oldest") return a.endedAt - b.endedAt;
+      if (historySort === "turns_desc") return b.turnCount - a.turnCount || b.endedAt - a.endedAt;
+      if (historySort === "turns_asc") return a.turnCount - b.turnCount || b.endedAt - a.endedAt;
+      return b.endedAt - a.endedAt;
+    });
+  }, [account.battleHistory, historyFilter, historySort]);
 
   const openHistorySummary = (id: string) => {
     setSelectedHistoryId(id);
@@ -684,25 +701,47 @@ export function AccountPage({
 
           {tab === "history" && (
             <>
-              <div className="acct-filter-pills">
-                {(
-                  [
-                    ["all", isZh ? "全部" : "All"],
-                    ["win", isZh ? "胜场" : "Wins"],
-                    ["lose", isZh ? "败场" : "Losses"],
-                    ["local", isZh ? "本地" : "Local"],
-                    ["online", isZh ? "在线" : "Online"],
-                  ] as const
-                ).map(([k, lbl]) => (
-                  <button
-                    key={k}
-                    type="button"
-                    className={`acct-filter-pill${historyFilter === k ? " active" : ""}`}
-                    onClick={() => setHistoryFilter(k)}
-                  >
-                    {lbl}
-                  </button>
-                ))}
+              <div className="acct-filter-bar">
+                <div className="acct-filter-pills">
+                  {(
+                    [
+                      ["all", isZh ? "全部" : "All"],
+                      ["win", isZh ? "胜场" : "Wins"],
+                      ["lose", isZh ? "败场" : "Losses"],
+                      ["local", isZh ? "本地" : "Local"],
+                      ["tower", isZh ? "爬塔" : "Tower"],
+                      ["pvp", "PvP"],
+                      ["online", isZh ? "在线" : "Online"],
+                    ] as const
+                  ).map(([k, lbl]) => (
+                    <button
+                      key={k}
+                      type="button"
+                      className={`acct-filter-pill${historyFilter === k ? " active" : ""}`}
+                      onClick={() => setHistoryFilter(k)}
+                    >
+                      {lbl}
+                    </button>
+                  ))}
+                </div>
+                <select
+                  aria-label={isZh ? "排序方式" : "Sort battle history"}
+                  value={historySort}
+                  onChange={(e) => setHistorySort(e.target.value as typeof historySort)}
+                  style={{
+                    padding: "6px 10px",
+                    borderRadius: 10,
+                    border: "1px solid var(--border-strong)",
+                    background: "var(--surface-2)",
+                    color: "var(--text)",
+                    fontSize: "0.78rem",
+                  }}
+                >
+                  <option value="newest">{isZh ? "最新优先" : "Newest first"}</option>
+                  <option value="oldest">{isZh ? "最早优先" : "Oldest first"}</option>
+                  <option value="turns_desc">{isZh ? "回合最多" : "Most turns"}</option>
+                  <option value="turns_asc">{isZh ? "回合最少" : "Fewest turns"}</option>
+                </select>
               </div>
 
               {!filteredHistory.length ? (
@@ -711,6 +750,8 @@ export function AccountPage({
                 <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
                   {filteredHistory.map((h) => {
                     const cls = h.winner === "player" ? "win" : h.winner === "opponent" ? "lose" : "draw";
+                    const cat = (h.category ?? h.mode ?? "").toLowerCase();
+                    const canDelete = cat === "local" && h.mode === "local";
                     return (
                       <div
                         key={h.id}
@@ -735,7 +776,7 @@ export function AccountPage({
                               {h.opponentTeamNames.map(titleCase).slice(0, 2).join(", ")}
                             </strong>
                             <small className="muted">
-                              {h.mode.toUpperCase()}
+                              {cat.toUpperCase()}
                               {h.aiDifficulty ? ` · AI ${h.aiDifficulty.toUpperCase()}` : ""} ·{" "}
                               {h.turnCount} turns · {new Date(h.endedAt).toLocaleString()}
                             </small>
@@ -763,6 +804,32 @@ export function AccountPage({
                                 ? "历史旧记录无快照"
                                 : "Legacy record"}
                           </button>
+                          {canDelete ? (
+                            <button
+                              type="button"
+                              className="nav-btn nav-btn-secondary"
+                              style={{ padding: "5px 9px" }}
+                              aria-label={isZh ? "删除本地战绩" : "Delete local battle record"}
+                              title={isZh ? "删除本地战绩" : "Delete local record"}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                void deleteBattleHistory(h.id);
+                                flash(isZh ? "已删除该条本地战绩" : "Deleted local battle record");
+                              }}
+                            >
+                              <TrashIcon size={13} />
+                            </button>
+                          ) : (
+                            (cat === "pvp" || cat === "tower") && (
+                              <span
+                                className="muted"
+                                style={{ fontSize: "0.68rem", whiteSpace: "nowrap" }}
+                                title={isZh ? "PvP 与爬塔战绩永久保留" : "PvP & Tower records are permanent"}
+                              >
+                                {isZh ? "永久" : "Locked"}
+                              </span>
+                            )
+                          )}
                         </div>
                       </div>
                     );

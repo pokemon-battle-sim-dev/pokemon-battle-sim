@@ -39,6 +39,8 @@ function Backdrop() {
 
 function AuthGate({ onExit }: { onExit: () => void }) {
   const { t } = useTranslation();
+  const { recordBattle } = useAccount();
+  const recordedRef = useRef<string | null>(null);
   const { openModal } = useAccount();
   return (
     <div className="relative min-h-screen overflow-hidden bg-bg text-fg">
@@ -91,6 +93,8 @@ function MessageCard({
   onRetry?: () => void;
 }) {
   const { t } = useTranslation();
+  const { recordBattle } = useAccount();
+  const recordedRef = useRef<string | null>(null);
   return (
     <div className="relative min-h-screen overflow-hidden bg-bg text-fg">
       <Backdrop />
@@ -164,6 +168,8 @@ function PvpBattleStage({
   onExit: () => void;
 }) {
   const { t } = useTranslation();
+  const { recordBattle } = useAccount();
+  const recordedRef = useRef<string | null>(null);
   const {
     state,
     presentation,
@@ -189,6 +195,31 @@ function PvpBattleStage({
   const finished = Boolean(
     state && !playing && (state.status === "finished" || state.winner != null)
   );
+
+  useEffect(() => {
+    if (!state || !finished || !state.winner || wrongBattleType) return;
+    if (recordedRef.current === battleId) return;
+    recordedRef.current = battleId;
+    const winner =
+      state.winner === "player" || state.winner === "opponent" || state.winner === "draw"
+        ? state.winner
+        : "draw";
+    void recordBattle({
+      mode: "online",
+      category: "pvp",
+      endedAt: Date.now(),
+      winner,
+      turnCount: state.turn_count,
+      playerTeamNames: state.player_team.map((m) => m.name),
+      opponentTeamNames: state.opponent_team.map((m) => m.name),
+      summarySnapshot: {
+        events,
+        playerTeam: state.player_team,
+        opponentTeam: state.opponent_team,
+        aiBadge: "PvP",
+      },
+    });
+  }, [state, finished, wrongBattleType, battleId, events, recordBattle]);
 
   const [exitOpen, setExitOpen] = useState(false);
   const [forfeiting, setForfeiting] = useState(false);
@@ -416,6 +447,8 @@ function PvpBattleStage({
 
 export function PvpBattlePage({ battleId, typeChart, onExit }: PvpBattlePageProps) {
   const { t } = useTranslation();
+  const { recordBattle } = useAccount();
+  const recordedRef = useRef<string | null>(null);
   const { account } = useAccount();
   const [session] = useState(() => loadPvpSession());
   const leaveUnavailable = () => {

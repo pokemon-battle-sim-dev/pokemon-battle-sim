@@ -77,6 +77,7 @@ CREATE TABLE IF NOT EXISTS battle_history (
     winner TEXT NOT NULL,
     turn_count INTEGER NOT NULL,
     mode TEXT NOT NULL,
+    category TEXT,
     ai_difficulty TEXT,
     player_team_names TEXT NOT NULL,
     opponent_team_names TEXT NOT NULL,
@@ -119,6 +120,12 @@ def init_db() -> None:
         conn = _connect()
         try:
             conn.executescript(_SCHEMA)
+            cols = {
+                r["name"]
+                for r in conn.execute("PRAGMA table_info(battle_history)").fetchall()
+            }
+            if "category" not in cols:
+                conn.execute("ALTER TABLE battle_history ADD COLUMN category TEXT")
             conn.commit()
         finally:
             conn.close()
@@ -159,7 +166,7 @@ def _profile_dict(user_id: str, conn: sqlite3.Connection) -> Dict[str, Any]:
         (user_id,),
     ).fetchall()
     history_rows = conn.execute(
-        "SELECT id, ended_at, winner, turn_count, mode, ai_difficulty, "
+        "SELECT id, ended_at, winner, turn_count, mode, category, ai_difficulty, "
         "player_team_names, opponent_team_names, summary_snapshot "
         "FROM battle_history WHERE user_id = ? ORDER BY ended_at DESC, rowid DESC",
         (user_id,),
@@ -173,6 +180,7 @@ def _profile_dict(user_id: str, conn: sqlite3.Connection) -> Dict[str, Any]:
             "winner": r["winner"],
             "turnCount": r["turn_count"],
             "mode": r["mode"],
+            "category": r["category"] or r["mode"],
             "aiDifficulty": r["ai_difficulty"],
             "playerTeamNames": json.loads(r["player_team_names"]),
             "opponentTeamNames": json.loads(r["opponent_team_names"]),
@@ -468,10 +476,11 @@ def add_battle(user_id: str, entry: Dict[str, Any]) -> Dict[str, Any]:
             _ensure_user(conn, user_id)
             record_id = str(uuid.uuid4())
             snapshot = entry.get("summarySnapshot")
+            category = entry.get("category") or entry["mode"]
             conn.execute(
-                "INSERT INTO battle_history (id, user_id, ended_at, winner, turn_count, mode, "
+                "INSERT INTO battle_history (id, user_id, ended_at, winner, turn_count, mode, category, "
                 "ai_difficulty, player_team_names, opponent_team_names, summary_snapshot) "
-                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                 (
                     record_id,
                     user_id,
@@ -479,6 +488,7 @@ def add_battle(user_id: str, entry: Dict[str, Any]) -> Dict[str, Any]:
                     entry["winner"],
                     int(entry["turnCount"]),
                     entry["mode"],
+                    category,
                     entry.get("aiDifficulty"),
                     json.dumps(entry.get("playerTeamNames", [])),
                     json.dumps(entry.get("opponentTeamNames", [])),
@@ -486,6 +496,34 @@ def add_battle(user_id: str, entry: Dict[str, Any]) -> Dict[str, Any]:
                 ),
             )
             return _cap_and_return(user_id, conn, "battle_history", _MAX_BATTLE_HISTORY, order_col="ended_at")
+        finally:
+            conn.close()
+
+
+def delete_battle(user_id: str, battle_id: str) -> Dict[str, Any]:
+    """Delete a local battle record. PvP and Battle Tower records cannot be deleted."""
+    with _lock:
+        conn = _connect()
+        try:
+            _ensure_user(conn, user_id)
+            row = conn.execute(
+                "SELECT mode, category FROM battle_history WHERE id = ? AND user_id = ?",
+                (battle_id, user_id),
+            ).fetchone()
+            if row is None:
+                return _profile_dict(user_id, conn)
+            category = (row["category"] or row["mode"] or "").lower()
+            if category in ("pvp", "tower") or row["mode"] != "local":
+                raise AccountError(
+                    "BATTLE_DELETE_FORBIDDEN",
+                    "Only local battle records can be deleted; PvP and Battle Tower records are permanent.",
+                )
+            conn.execute(
+                "DELETE FROM battle_history WHERE id = ? AND user_id = ?",
+                (battle_id, user_id),
+            )
+            conn.commit()
+            return _profile_dict(user_id, conn)
         finally:
             conn.close()
 

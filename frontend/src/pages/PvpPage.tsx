@@ -609,17 +609,25 @@ export function PvpPage({
           {t("pvp.back")}
         </button>
 
-        <header className="mt-4 max-w-3xl">
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-accent/30 bg-accent/10 px-3 py-1.5 font-display text-2xs font-semibold uppercase tracking-[0.16em] text-accent">
-            <ShieldIcon size={13} />
-            {t("pvp.kicker")}
-          </span>
-          <h1 className="m-0 mt-3 font-heading text-3xl font-semibold leading-[1.08] tracking-tight text-fg sm:text-4xl">
-            {isJoinView ? t("pvp.joinTitle") : t("pvp.title")}
-          </h1>
-          <p className="m-0 mt-3 text-sm leading-relaxed text-fg-secondary sm:text-base">
-            {isJoinView ? t("pvp.joinDesc") : t("pvp.subtitle")}
-          </p>
+        <header className="mt-4 rounded-3xl border border-border bg-surface-raised/90 p-5 shadow-lg backdrop-blur sm:p-6">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="max-w-2xl">
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-accent/30 bg-accent/10 px-3 py-1 font-display text-2xs font-semibold uppercase tracking-[0.16em] text-accent">
+                <ShieldIcon size={13} />
+                {t("pvp.kicker")}
+              </span>
+              <h1 className="m-0 mt-3 font-heading text-2xl font-semibold leading-[1.1] tracking-tight text-fg sm:text-4xl">
+                {isJoinView ? t("pvp.joinTitle") : t("pvp.title")}
+              </h1>
+              <p className="m-0 mt-2 text-sm leading-relaxed text-fg-secondary sm:text-base">
+                {isJoinView ? t("pvp.joinDesc") : t("pvp.subtitle")}
+              </p>
+            </div>
+            <div className="flex shrink-0 items-center gap-2 self-start rounded-2xl border border-border bg-surface px-3.5 py-2 text-xs font-semibold text-fg-secondary sm:self-center">
+              <span className="h-2 w-2 rounded-full bg-success" aria-hidden="true" />
+              <span>{hasTeam ? `${team.length}/6 Ready` : t("pvp.teamEmpty")}</span>
+            </div>
+          </div>
         </header>
 
         {!hasTeam && (

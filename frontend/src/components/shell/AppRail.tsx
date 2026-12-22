@@ -34,6 +34,7 @@ interface AppRailProps {
   onToggle: () => void;
   onSelect: (id: RailNavId) => void;
   onAccount: () => void;
+  onSettings: () => void;
 }
 
 const GLYPHS: Record<RailIconName, ComponentType<{ size?: number }>> = {
@@ -72,7 +73,7 @@ interface TipState {
   top: number;
 }
 
-export function AppRail({ active, collapsed, onToggle, onSelect, onAccount }: AppRailProps) {
+export function AppRail({ active, collapsed, onToggle, onSelect, onAccount, onSettings }: AppRailProps) {
   const { t } = useTranslation();
   const { account } = useAccount();
   const [tip, setTip] = useState<TipState | null>(null);
@@ -222,13 +223,13 @@ export function AppRail({ active, collapsed, onToggle, onSelect, onAccount }: Ap
           {!collapsed && (
             <button
               type="button"
-              className={`app-rail__settings${active === "account" ? " is-active" : ""}`}
+              className="app-rail__settings"
               aria-label={settingsLabel}
               title={settingsLabel}
               data-nav-id="settings"
               onClick={() => {
                 setTip(null);
-                onAccount();
+                onSettings();
               }}
             >
               <SettingsIcon size={18} />

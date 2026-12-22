@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#191632" />
+      <stop offset="100%" stop-color="#0f1222" />
+    </linearGradient>
+    <linearGradient id="ditto" x1="0.2" y1="0" x2="0.8" y2="1">
+      <stop offset="0%" stop-color="#f9b4d8" />
+      <stop offset="55%" stop-color="#f291be" />
+      <stop offset="100%" stop-color="#d8649b" />
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="16" fill="url(#bg)" />
+  <rect x="1.5" y="1.5" width="61" height="61" rx="14.5" fill="none" stroke="#f291be" stroke-opacity="0.35" stroke-width="2" />
+  <path
+    d="M32 10 C25 10 17 14 14 21 C12 26 12 31 10 35 C8 43 13 51 21 53 C27 56 38 56 44 52 C53 50 56 43 53 36 C51 32 52 27 50 22 C47 14 39 10 32 10 Z"
+    fill="url(#ditto)"
+    stroke="#381d3d"
+    stroke-width="2.2"
+    stroke-linejoin="round"
+  />
+  <path d="M22 18 C27 14 35 13 40 16 C34 15 28 17 23 22 Z" fill="#ffffff" opacity="0.45" />
+  <ellipse cx="20" cy="34" rx="3.4" ry="2" fill="#ff6699" opacity="0.4" />
+  <ellipse cx="44" cy="34" rx="3.4" ry="2" fill="#ff6699" opacity="0.4" />
+  <circle cx="23.5" cy="30" r="2.2" fill="#2b1b2f" />
+  <circle cx="40.5" cy="30" r="2.2" fill="#2b1b2f" />
+  <path d="M25.5 39 q6.5 4.5 13 0" stroke="#2b1b2f" stroke-width="2.2" fill="none" stroke-linecap="round" />
+  <path d="M51 9 l1.2 3.2 3.2 1.2 -3.2 1.2 -1.2 3.2 -1.2 -3.2 -3.2 -1.2 3.2 -1.2z" fill="#fde047" />
+</svg>

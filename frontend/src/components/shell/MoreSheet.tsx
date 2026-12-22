@@ -11,7 +11,7 @@ import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 import { RAIL_GROUPS, RAIL_ITEMS, type RailNavId } from "./nav";
 import { RailGlyph } from "./AppRail";
-import { AccountIcon, CloseIcon } from "./ShellIcons";
+import { AccountIcon, CloseIcon, SettingsIcon } from "./ShellIcons";
 
 /** Legacy play destinations stay reachable from the phone sheet. */
 export const MORE_SHEET_PLAY_IDS = ["daily"] as const satisfies readonly RailNavId[];
@@ -24,6 +24,7 @@ interface MoreSheetProps {
   active: RailNavId;
   onSelect: (id: RailNavId) => void;
   onAccount: () => void;
+  onSettings?: () => void;
   onClose: () => void;
   /** Disable only when rendering the sheet inline (for example in unit tests). */
   portal?: boolean;
@@ -39,6 +40,7 @@ export function MoreSheet({
   active,
   onSelect,
   onAccount,
+  onSettings,
   onClose,
   portal = true,
 }: MoreSheetProps) {
@@ -184,6 +186,23 @@ export function MoreSheet({
             </span>
             <span className="app-sheet__card-label">{t("nav.account")}</span>
           </button>
+          {onSettings && (
+            <button
+              type="button"
+              className="app-sheet__card"
+              style={{ "--rail-tone": "var(--color-info)" } as CSSProperties}
+              data-nav-id="settings"
+              onClick={() => {
+                onClose();
+                onSettings();
+              }}
+            >
+              <span className="app-sheet__icon" aria-hidden="true">
+                <SettingsIcon size={18} />
+              </span>
+              <span className="app-sheet__card-label">{t("shell.settings")}</span>
+            </button>
+          )}
         </div>
       </div>
     </div>

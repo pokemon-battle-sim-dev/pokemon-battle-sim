@@ -67,6 +67,7 @@ export function BattlePage({
         : "draw";
     void recordBattle({
       mode: "online",
+      category: "online",
       endedAt: Date.now(),
       winner,
       turnCount: state.turn_count,
