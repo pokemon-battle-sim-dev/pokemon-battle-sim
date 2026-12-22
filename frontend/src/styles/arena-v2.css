@@ -1008,8 +1008,9 @@
 .arena-shell:not(.arena-shell--summary) .arena-feed-box .feed-line.ev-field { border-left-color: var(--color-info); color: var(--color-info); }
 .arena-shell:not(.arena-shell--summary) .arena-feed-box .feed-line.ev-switch { border-left-color: var(--color-primary-text); color: var(--color-primary-text); }
 
-/* Summary screen battle record log: match the live feed event color-coding */
-.arena-shell--summary .summary-log-list .log-line-item {
+/* Summary screen & mobile battle log drawer: match the live feed event color-coding */
+.arena-shell--summary .summary-log-list .log-line-item,
+.arena-log-dialog .log-line-item {
   padding: var(--space-1_5) var(--space-2_5);
   border-left: 3px solid var(--color-border);
   border-radius: var(--radius-sm);
@@ -1018,31 +1019,38 @@
   color: var(--color-fg-secondary);
   background: color-mix(in srgb, var(--color-surface-raised) 55%, transparent);
 }
-.arena-shell--summary .summary-log-list .log-line.ev-damage {
+.arena-shell--summary .summary-log-list .log-line.ev-damage,
+.arena-log-dialog .log-line.ev-damage {
   border-left-color: var(--color-danger);
   color: var(--color-danger);
 }
-.arena-shell--summary .summary-log-list .log-line.ev-heal {
+.arena-shell--summary .summary-log-list .log-line.ev-heal,
+.arena-log-dialog .log-line.ev-heal {
   border-left-color: var(--color-success);
   color: var(--color-success);
 }
-.arena-shell--summary .summary-log-list .log-line.ev-stat {
+.arena-shell--summary .summary-log-list .log-line.ev-stat,
+.arena-log-dialog .log-line.ev-stat {
   border-left-color: var(--color-info);
   color: var(--color-info);
 }
-.arena-shell--summary .summary-log-list .log-line.ev-status {
+.arena-shell--summary .summary-log-list .log-line.ev-status,
+.arena-log-dialog .log-line.ev-status {
   border-left-color: var(--color-warning);
   color: var(--color-warning);
 }
-.arena-shell--summary .summary-log-list .log-line.ev-field {
+.arena-shell--summary .summary-log-list .log-line.ev-field,
+.arena-log-dialog .log-line.ev-field {
   border-left-color: color-mix(in srgb, var(--color-info) 60%, var(--color-success));
   color: color-mix(in srgb, var(--color-info) 60%, var(--color-success));
 }
-.arena-shell--summary .summary-log-list .log-line.ev-switch {
+.arena-shell--summary .summary-log-list .log-line.ev-switch,
+.arena-log-dialog .log-line.ev-switch {
   border-left-color: var(--color-primary-text);
   color: var(--color-primary-text);
 }
-.arena-shell--summary .summary-log-list .log-line.ev-dim {
+.arena-shell--summary .summary-log-list .log-line.ev-dim,
+.arena-log-dialog .log-line.ev-dim {
   border-left-color: var(--color-border);
   color: var(--color-muted);
 }

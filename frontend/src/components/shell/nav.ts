@@ -129,6 +129,7 @@ export const RAIL_GROUPS: RailGroup[] = [
     labelKey: "shell.groupGames",
     items: [
       "games",
+      "battle",
       "pokepuzzle",
       "champion",
       "tower",
