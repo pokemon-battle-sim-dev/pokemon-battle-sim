@@ -196,4 +196,19 @@ describe("TowerOverview", () => {
     expect(hidden).not.toContain("tower-run-bar__cp");
     expect(hidden).toContain("tower.battle.floorChip");
   });
+
+  it("hides the Choose the team section when an active climb is already in progress", () => {
+    const initialHtml = renderOverview();
+    expect(initialHtml).toContain('id="tower-setup"');
+
+    const activeHtml = renderOverview({
+      activeRunBanner: {
+        floor: 3,
+        maxFloors: 10,
+        onResume: () => undefined,
+      },
+    });
+    expect(activeHtml).not.toContain('id="tower-setup"');
+    expect(activeHtml).toContain("Resume Floor 3");
+  });
 });

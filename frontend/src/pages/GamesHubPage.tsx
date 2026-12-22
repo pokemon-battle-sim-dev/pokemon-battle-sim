@@ -55,7 +55,7 @@ export function getGamesHubCards(online: boolean): GamesHubCard[] {
       href: "#/champion",
       icon: TrophyIcon,
       tone: "var(--color-accent)",
-      status: "soon",
+      status: "open",
       featured: true,
     },
     {

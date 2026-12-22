@@ -730,7 +730,7 @@ function AppInner() {
   } else if (page === "teams") {
     content = <MyTeamsPage onOpenBuilder={() => handleRailSelect("team")} />;
   } else if (page === "champion") {
-    content = <ChampionPage />;
+    content = <ChampionPage catalog={catalog} onGoTeam={() => handleRailSelect("team")} />;
   } else if (page === "guides") {
     content = <GuidesPage slug={guideSlug} />;
   } else if (page === "tower") {
