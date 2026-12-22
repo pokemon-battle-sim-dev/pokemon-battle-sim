@@ -13,7 +13,7 @@ on:
       - '!archive/**'
 
 permissions:
-  contents: read
+  contents: write
   pull-requests: write
 
 concurrency:
@@ -36,6 +36,27 @@ jobs:
             echo "PR #$existing already open for '$BRANCH'; skipping."
             exit 0
           fi
+
+          # A merged PR's branch can be pushed again by a race with the local
+          # cleanup (e.g. a re-push just after merge). Do not open a duplicate PR
+          # for a commit that already has a merged/closed PR; delete the stale
+          # merged branch best-effort instead. A newer commit on the branch is
+          # still allowed to get a fresh PR.
+          prior=$(gh pr list --repo "$REPO" --head "$BRANCH" --state all --limit 30 \
+            --json number,state,headRefOid \
+            -q "[.[] | select(.headRefOid == \"$GITHUB_SHA\") | select(.state == \"MERGED\" or .state == \"CLOSED\") | \"\\(.number):\\(.state)\"] | first // \"\"")
+          if [ -n "$prior" ]; then
+            pr_num="${prior%%:*}"
+            pr_state="${prior##*:}"
+            echo "Branch '$BRANCH' at $GITHUB_SHA already has $pr_state PR #$pr_num; not opening another PR."
+            if [ "$pr_state" = "MERGED" ]; then
+              gh api -X DELETE "repos/$REPO/git/refs/heads/$BRANCH" >/dev/null 2>&1 \
+                && echo "Deleted stale merged remote branch '$BRANCH'." \
+                || echo "Could not delete stale merged branch '$BRANCH' (ignored)."
+            fi
+            exit 0
+          fi
+
           title=$(echo "$BRANCH" | sed 's/-/ /g; s#/#: #g')
           if gh pr create --repo "$REPO" --base main --head "$BRANCH" --draft \
             --title "WIP: $title" \

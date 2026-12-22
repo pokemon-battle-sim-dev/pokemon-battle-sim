@@ -7,20 +7,21 @@ name: Auto-Merge Green PRs
 # automatically; UI changes stay open until a QA member verifies in a real
 # browser and removes the label.
 #
-# Triggers:
-#   - workflow_run: CI / Docker completion re-evaluates checks (checks finish
-#     in a non-deterministic order, so the first workflow to finish must not
-#     permanently consume the only evaluation).
-#   - pull_request: label changes (notably removing `needs-visual-qa`) and new
-#     commits re-evaluate immediately; a stale event never merges.
+# Triggers (consolidated to keep Actions noise low):
+#   - workflow_run: Docker/CD completion is the single automatic CI-completion
+#     trigger. When it finishes before CI, the script polls the required checks
+#     for a bounded window; CI/Docker reruns still produce a fresh event.
+#   - pull_request: only label changes (notably adding/removing
+#     `needs-visual-qa`) re-evaluate immediately. Opened/synchronize/reopened/
+#     ready_for_review are covered by CI + Docker workflow_run events.
 #   - workflow_dispatch: optional `pr_number` and `dry_run` inputs for explicit
 #     re-evaluation or a safe dry run.
 on:
   workflow_run:
-    workflows: ["CI", "Docker build & CD verify"]
+    workflows: ["Docker build & CD verify"]
     types: [completed]
   pull_request:
-    types: [opened, synchronize, reopened, ready_for_review, labeled, unlabeled]
+    types: [labeled, unlabeled]
   workflow_dispatch:
     inputs:
       pr_number:
@@ -122,6 +123,28 @@ jobs:
                       break
                   page += 1
               return runs
+
+          def check_state(sha):
+              runs = get_check_runs(sha)
+              runs_by_name = {}
+              for r in runs:
+                  r_sha = r.get("head_sha")
+                  name = r.get("name", "")
+                  if r_sha != sha:
+                      print(f"Ignoring check run {name!r} id={r.get('id')} for other head {r_sha}")
+                      continue
+                  if name in SELF_CHECK_NAMES:
+                      continue
+                  prev = runs_by_name.get(name)
+                  if prev is None or int(r.get("id", 0)) > int(prev.get("id", 0)):
+                      runs_by_name[name] = r
+              missing = sorted(REQUIRED - set(runs_by_name))
+              not_green = [
+                  f"{name}={r.get('status')}/{r.get('conclusion')}"
+                  for name, r in sorted(runs_by_name.items())
+                  if r.get("status") != "completed" or r.get("conclusion") != "success"
+              ]
+              return runs_by_name, missing, not_green
 
           dry_run = False
           only_pr = None
@@ -231,30 +254,33 @@ jobs:
 
               sha = pr["headRefOid"]
               print(f"Evaluating checks for PR #{num} head {sha} (mergeStateStatus={mss}, mergeable={mergeable})")
-              runs = get_check_runs(sha)
+              # Docker can finish before CI. Poll the required checks for a bounded
+              # window on automatic workflow_run triggers instead of firing a second
+              # auto-merge workflow run for every PR from the CI workflow_run event.
+              wait_attempts = 30 if event_name == "workflow_run" else 1
               runs_by_name = {}
-              for r in runs:
-                  r_sha = r.get("head_sha")
-                  name = r.get("name", "")
-                  if r_sha != sha:
-                      print(f"Ignoring check run {name!r} id={r.get('id')} for other head {r_sha}")
-                      continue
-                  if name in SELF_CHECK_NAMES:
-                      continue
-                  prev = runs_by_name.get(name)
-                  if prev is None or int(r.get("id", 0)) > int(prev.get("id", 0)):
-                      runs_by_name[name] = r
+              missing = []
+              not_green = []
+              for attempt in range(wait_attempts):
+                  runs_by_name, missing, not_green = check_state(sha)
+                  if not missing and not not_green:
+                      break
+                  hard_failure = any(
+                      r.get("status") == "completed" and r.get("conclusion") != "success"
+                      for r in runs_by_name.values()
+                  )
+                  if event_name != "workflow_run" or hard_failure or attempt + 1 >= wait_attempts:
+                      break
+                  print(
+                      f"Waiting for remaining required checks on head {sha} "
+                      f"(missing={missing}, not_green={not_green}); attempt {attempt + 1}/{wait_attempts}"
+                  )
+                  time.sleep(10)
 
-              missing = sorted(REQUIRED - set(runs_by_name))
               if missing:
                   print(f"Waiting for required checks on head {sha}: {missing}")
                   continue
 
-              not_green = [
-                  f"{name}={r.get('status')}/{r.get('conclusion')}"
-                  for name, r in sorted(runs_by_name.items())
-                  if r.get("status") != "completed" or r.get("conclusion") != "success"
-              ]
               if not_green:
                   print(f"Not all checks succeeded yet on head {sha}: {not_green}")
                   continue
