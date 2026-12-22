@@ -75,10 +75,8 @@ jobs:
 
           REQUIRED = {
               "Backend (Python 3.12 + pytest)",
-              "Frontend (Node 20 + build)",
-              "Build backend image",
-              "Build frontend image",
-              "CD verify (compose & runtime smoke test)",
+              "Frontend Engine & Parity (Vitest)",
+              "Build backend image & validate Compose",
           }
           OPT_OUT_LABELS = {"no-automerge", "hold", "wip", "needs-visual-qa"}
           SELF_CHECK_NAMES = {"Auto-merge when all checks pass"}
