@@ -82,6 +82,18 @@ The scrollable settlement screen aggregates total damage dealt, damage taken, hi
   <img src="docs/assets/screenshot-battle-summary.png" alt="Post-battle summary screen showing per-Pokémon damage stats, MVP badge, and filterable battle log" width="100%">
 </p>
 
+### Champion Challenge, Pokémon Pool & Tier List Lab
+
+`v1.0.2+` expands the platform beyond standard battles into full progression and roster management: **Champion Challenge** (5 iconic League Champions scaled to your lineup), **Pokémon Pool** (grouped custom favorites ready to build or rank), and **Tier List Lab** (drag-and-drop S–D ranking with Daily Theme & My Pool tabs).
+
+<p align="center">
+  <img src="docs/assets/screenshot-champion.png" alt="Champion Challenge gauntlet featuring Cynthia, Lance, Steven Stone, Red, and Leon" width="100%">
+</p>
+
+| Grouped Pokémon Pool | Interactive Tier List Lab |
+|---|---|
+| <img src="docs/assets/screenshot-pool.png" alt="Grouped Pokémon Pool management page with Core Favorites and quick build actions" width="100%"> | <img src="docs/assets/screenshot-tierlist.png" alt="Tier List Lab with Daily Challenge and My Pokémon Pool ranking" width="100%"> |
+
 ---
 
 ## Engineering Highlights

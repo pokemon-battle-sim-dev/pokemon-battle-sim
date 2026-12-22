@@ -104,7 +104,7 @@ export const LEAGUE_CHAMPIONS: ChampionProfile[] = [
     titleEn: "Undefeated Monarch",
     titleZh: "不败王者",
     ai: "mcts",
-    species: ["charizard", "dragapult", "aegislash", "rillaboom", "cinderace", "haxorus"],
+    species: ["charizard", "dragapult", "corviknight", "rillaboom", "cinderace", "haxorus"],
     accent: "var(--color-success)",
   },
 ];
