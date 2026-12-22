@@ -101,9 +101,12 @@ export function HomeDashboard({
       api.getTowerRecord().catch(() => null),
     ]).then(([active, record]) => {
       if (cancelled) return;
-      const activeFloor = active && active.active && !active.run.finished ? active.run.floor : null;
-      const maxFloors = active && active.active ? active.config.maxFloors : 10;
-      const bestFloor = record?.bestFloor ?? 0;
+      const activeFloor =
+        active && active.active && active.run.status === "active"
+          ? active.run.current_floor
+          : null;
+      const maxFloors = 10;
+      const bestFloor = record?.bestFloor ?? (active && active.active ? active.run.best_floor : 0);
       if (activeFloor !== null || bestFloor > 0) {
         setTowerStatus({ activeFloor, maxFloors, bestFloor });
       }

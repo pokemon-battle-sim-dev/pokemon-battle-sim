@@ -28,6 +28,8 @@ const MOCK_CATALOG: PokedexCatalog = {
   },
   moves: {},
   type_chart: {},
+  missing_pokemon: [],
+  missing_moves: [],
 };
 
 describe("dailyMimic", () => {

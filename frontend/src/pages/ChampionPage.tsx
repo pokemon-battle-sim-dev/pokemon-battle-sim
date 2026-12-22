@@ -16,8 +16,10 @@ import { SavedTeamPicker } from "../components/team/SavedTeamPicker";
 import { useBattleAnimations } from "../hooks/useBattleAnimations";
 import { useBattlePlayback } from "../hooks/useBattlePlayback";
 import { useAccount } from "../store/account";
-import { useTeamBuilder, type AiDifficulty } from "../store/teamBuilder";
+import { useTeamBuilder } from "../store/teamBuilder";
+import type { AiDifficulty } from "../battle/engine/ai";
 import type {
+  BattleEvent,
   BuiltPokemon,
   PokedexCatalog,
   TeamEntryInput,
@@ -247,14 +249,13 @@ function ChampionBattleView({
     }
     void recordBattle({
       mode: "local",
+      endedAt: Date.now(),
       winner: snapshot.winner === "player" ? "player" : "opponent",
-      turns: snapshot.turn_count,
+      turnCount: snapshot.turn_count,
       playerTeamNames: snapshot.player_team.map((e) => e.pokemon.name),
       opponentTeamNames: snapshot.opponent_team.map((e) => e.pokemon.name),
       aiDifficulty: champion.ai,
-      summary: {
-        winner: snapshot.winner === "player" ? "player" : "opponent",
-        turnCount: snapshot.turn_count,
+      summarySnapshot: {
         events: snapshot.events,
         playerTeam: state.player_team,
         opponentTeam: state.opponent_team,
@@ -265,25 +266,34 @@ function ChampionBattleView({
 
   const handleMove = (moveIndex: number) => {
     if (busy || playing || snapshot.winner) return;
-    setBusy(true);
-    try {
-      const res = engine.submitMove(moveIndex);
-      setSnapshot(res.snapshot);
-      beginTurn(res.events, mode);
-    } finally {
-      setBusy(false);
+    const prevCount = snapshot.events.length;
+    const base = initialPresentation(state);
+    const allEvents: BattleEvent[] = engine.execute({ kind: "move", moveIndex });
+    const turnEvents = allEvents.slice(prevCount);
+    const nextSnap = engine.snapshot();
+    setSnapshot(nextSnap);
+    if (mode === "normal" && turnEvents.length > 0) {
+      setBusy(true);
+      beginTurn(turnEvents, "normal", base, () => setBusy(false));
+    } else if (turnEvents.length > 0) {
+      beginTurn(turnEvents, "fast", base);
     }
   };
 
   const handleSwitch = (targetIndex: number) => {
     if (busy || playing || snapshot.winner) return;
-    setBusy(true);
-    try {
-      const res = engine.submitSwitch(targetIndex);
-      setSnapshot(res.snapshot);
-      beginTurn(res.events, mode);
-    } finally {
-      setBusy(false);
+    const prevCount = snapshot.events.length;
+    const base = initialPresentation(state);
+    const allEvents: BattleEvent[] = engine.execute({ kind: "switch", targetIndex });
+    const turnEvents = allEvents.slice(prevCount);
+    if (turnEvents.length === 0) return;
+    const nextSnap = engine.snapshot();
+    setSnapshot(nextSnap);
+    if (mode === "normal") {
+      setBusy(true);
+      beginTurn(turnEvents, "normal", base, () => setBusy(false));
+    } else {
+      beginTurn(turnEvents, "fast", base);
     }
   };
 
