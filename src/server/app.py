@@ -20,6 +20,7 @@ import time
 
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import JSONResponse
 
 from src.server import account_db, pvp_db, tower_db
@@ -91,6 +92,9 @@ def create_app(manager: BattleSessionManager | None = None) -> FastAPI:
         "error_code": None,
     }
 
+    # Compress JSON/text payloads >= 1 KB for direct dev calls and proxied API
+    # traffic (binary images and SSE streams are excluded by default).
+    app.add_middleware(GZipMiddleware, minimum_size=1024, compresslevel=6)
     # The React dev server (Vite) runs on a different origin; allow it during
     # local development so the frontend can call the API directly.
     app.add_middleware(

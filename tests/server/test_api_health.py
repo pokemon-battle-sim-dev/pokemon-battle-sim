@@ -68,3 +68,13 @@ def test_docs_are_available():
     client = make_client()
     response = client.get("/docs")
     assert response.status_code == 200
+
+
+def test_gzip_compresses_large_json_responses():
+    client = make_client()
+    response = client.get("/openapi.json", headers={"Accept-Encoding": "gzip"})
+    assert response.status_code == 200
+    assert response.headers.get("content-encoding") == "gzip"
+    # TestClient decompresses transparently, so response.json() stays valid.
+    schema = response.json()
+    assert "openapi" in schema and "paths" in schema
