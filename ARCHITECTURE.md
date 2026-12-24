@@ -228,9 +228,10 @@ gaps are recorded in the Phase 1 PvP API contract analysis note.
   runs as a single worker; it is not a distributed locking or matchmaking layer.
 - **PvP API scope (Phase 1):** lobby create/get/join plus the existing turn
   endpoints (`moves`, `switch`, `events`, state, result, delete) are in place.
-  The dedicated PvP frontend is not shipped. The host/guest UI perspective,
-  poll response shape, reconnect/presence rules and remaining gaps are specified
-  in the Phase 1 PvP API contract analysis note.
+  The dedicated PvP frontend is shipped in the React client (invite-code lobby,
+  visual team picker, host/guest match view). Poll response shape,
+  reconnect/presence rules and remaining gaps are specified in the Phase 1 PvP
+  API contract analysis note.
 
 ### 3.6 Observability
 
@@ -332,10 +333,15 @@ parity plus focused tests, not shared source generation, is the drift guard.
 - Onboarding choices, boot-splash state, journey badges and Daily Challenge
   progress are browser-local and not synced to the account.
 - Tailwind CSS is mapped to semantic CSS variables in `frontend/src/index.css`
-  (Neon Sticker tokens: color, type, radius, elevation, motion). `classic` is
-  the dark token set and `light` the light set; `ocean` and `meadow` remain
-  selectable legacy themes. Preflight is disabled so migrated token pages and
-  older stylesheets coexist during the migration.
+  (Neon Sticker tokens: color, type, radius, elevation, motion). Six paired
+  CSS-variable themes are selectable: dark `dark` (purple), `eclipse` and
+  `midnight` (blue), and light `daybreak`, `light` and `solar`. Logged-out
+  visitors and newly created accounts default to blue `midnight`, mirrored on
+  bare `:root` so the first paint is blue before JavaScript runs. An explicit
+  or persisted choice wins, including purple `dark`; legacy stored IDs migrate
+  (`classic` → `dark`, `ocean` → `midnight`, `meadow` → `solar`). Preflight is
+  disabled so migrated token pages and older stylesheets coexist during the
+  migration.
 - i18n is a Chinese/English toggle (default English) for interface copy; Pokémon,
   move and ability names stay in English. Daily-challenge copy is maintained in
   its own English/Chinese module.
@@ -479,10 +485,11 @@ battle mode has no runtime dependency on it.
 | Frontend utilities/UI | Vitest | coverage/rating, level data, Daily Challenge, recap/share, journey, theming, components |
 | Browser | Playwright Chromium | production-bundle smoke with mocked API on desktop and mobile |
 
-At the time of writing the repository collects 893 pytest tests and 602 passing
-Vitest tests across 38 files; these counts drift as the suite grows. Coverage is
-collected (`--cov=src --cov-branch` for backend, v8 coverage for frontend),
-summarised in CI and uploaded as artifacts, but is not currently threshold-gated.
+At the final v1.0.2 source tree (`9cf621a`) the repository collects 1,001 pytest
+tests (957 passed, 44 skipped on 2026-12-25) and passes 1,125 Vitest tests
+across 103 files; these counts drift as the suite grows. Coverage is collected
+(`--cov=src --cov-branch` for backend, v8 coverage for frontend), summarised in
+CI and uploaded as artifacts, but is not currently threshold-gated.
 
 ### 8.2 CI/CD pipelines
 
@@ -560,12 +567,12 @@ must be rebuilt when repository text changes; see
 | Boundary | Current state | Consequence |
 |---|---|---|
 | Single backend worker | In-memory AI sessions + per-battle `asyncio.Lock`; PvP restore is single-process SQLite | Not a horizontally scaled matchmaking service; do not run multiple workers against the same PvP state without a shared coordination layer |
-| PvP Phase 1 | Lobby + turn API backend only; canonical seat state with a PvP contract still being finalized | No PvP frontend, presence, forfeit, active-match listing or PvP history yet |
+| PvP Phase 1 | Invite-code lobbies, visual team picker and two-human match view are shipped; canonical seat state with a PvP contract still being finalized | No ranked matchmaking, presence, forfeit, active-match listing or PvP history yet |
 | Battle history | Summaries/snapshots are stored, but seeds and full action history are not a replay archive | No deterministic replay viewer from history yet |
 | Levels and training | Static Lv.1–100 setter, learnset gating, no EV/IV editor or XP grind | Team ratings normalize by level; competitive spread customization is out of scope |
 | Coverage | Reports and artifacts only | Quality gates are currently lint, build, tests and E2E, not coverage percentages |
 | Browser progress | Onboarding, journey badges and Daily Challenge state are per-device | Not synced across devices/accounts |
-| Legacy surfaces | Streamlit UI, `ocean`/`meadow` themes and some legacy stylesheets remain | New work targets the React token system; legacy surfaces are maintained, not the primary path |
+| Legacy surfaces | Streamlit UI and some legacy stylesheets remain | New work targets the React token system; legacy surfaces are maintained, not the primary path |
 
 ---
 
@@ -587,23 +594,23 @@ must be rebuilt when repository text changes; see
 | Change CI/CD or release automation | `.github/workflows/{ci,docker,auto-merge,branch-hygiene,auto-pr,cd-deploy,publish-monolith}.yml` |
 
 <!-- BEGIN AUTO-GENERATED INVENTORY (scripts/refresh_generated_docs.py) -->
-> Generated `2026-12-22T15:37:38Z` by `scripts/refresh_generated_docs.py` for release `v1.0.2`. Hand-written sections of this document are unaffected.
+> Generated from source commit `9cf621a2d58c45fc3a8938b4183048cf056e5f21` by `scripts/refresh_generated_docs.py` for release `v1.0.2`. Counts use the metrics scan (Git-tracked text/code files; generated assets and builds excluded), so they are comparable with the summary below. Hand-written sections of this document are unaffected.
 
 | Area | Files | Lines |
 |---|---:|---:|
-| `src` | 4312 | 379,757 |
-| `src/server` | 18 | 4,751 |
-| `src/session` | 7 | 1,852 |
-| `frontend/src` | 334 | 101,424 |
+| `src` | 63 | 18,983 |
+| `src/server` | 20 | 5,545 |
+| `src/session` | 7 | 1,861 |
+| `frontend/src` | 360 | 107,841 |
 | `frontend/src/battle` | 39 | 9,600 |
-| `frontend/src/pages` | 38 | 16,928 |
-| `frontend/src/store` | 5 | 876 |
-| `scripts` | 20 | 3,482 |
-| `.github/workflows` | 10 | 1,591 |
-| `deploy` | 26 | 88,411 |
-| `tools` | 4 | 2,233 |
-| `docs` | 45 | 32,680 |
+| `frontend/src/pages` | 40 | 17,891 |
+| `frontend/src/store` | 7 | 1,199 |
+| `scripts` | 19 | 3,449 |
+| `.github/workflows` | 10 | 1,608 |
+| `deploy` | 19 | 658 |
+| `tools` | 3 | 2,232 |
+| `docs` | 30 | 4,244 |
 
-- **Total files**: **636** · **Total lines**: **168,787** · **Effective SLOC**: **146,377**
-- **Application code**: 96,840 SLOC / 353 files · **Test code**: 33,460 SLOC / 179 files · **Docs & config**: 16,077 lines / 104 files
+- **Total files**: **653** · **Total lines**: **172,869** · **Effective SLOC**: **147,179**
+- **Application code**: 100,441 SLOC / 372 files · **Test code**: 33,805 SLOC / 193 files · **Docs & config**: 12,933 lines / 88 files
 <!-- END AUTO-GENERATED INVENTORY -->
