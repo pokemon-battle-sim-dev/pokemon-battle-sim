@@ -316,9 +316,14 @@ A turnkey one-container build that bundles database, cache, PokéAPI, backend, a
 
 ```bash
 docker load -i pokemon-battle-sim-stable.tar
-docker run -d --name pokemon -p 80:80 pokemon-battle-sim:stable
+printf 'JWT_SECRET=%s\n' "$(openssl rand -hex 32)" > .env
+docker run -d --name pokemon -p 80:80 --env-file .env \
+  -v pokemon-battle-sim-data:/data \
+  pokemon-battle-sim:stable
 # open http://localhost
 ```
+
+`JWT_SECRET` is required (never commit `.env`); the named volume keeps accounts, PvP, Battle Tower and the Pokédex cache across container recreation.
 
 See [DEPLOYMENT.md](./DEPLOYMENT.md) and the [Releases page](https://github.com/pokemon-battle-sim-dev/pokemon-battle-sim/releases).
 
@@ -327,6 +332,7 @@ See [DEPLOYMENT.md](./DEPLOYMENT.md) and the [Releases page](https://github.com/
 Runs the whole stack (db/cache/pokeapi/backend/frontend/streamlit) with only Docker + Docker Compose:
 
 ```bash
+cp .env.example .env   # then set a strong JWT_SECRET (openssl rand -hex 32)
 docker compose up -d --build
 # React game:  http://localhost/
 # Streamlit:   http://localhost:8501
@@ -389,8 +395,8 @@ Starter Squad), Pokédex, Champion Challenge, Pokémon Pool, Tier List, Battle A
 opponent and result are regenerated each run, so those details can differ between captures. It needs
 no backend (`python dev.py --skip pokeapi,fastapi` is fine).
 
-For a **full-page sweep of every route** (25 hash routes × English/中文 × desktop/mobile = 100
-screenshots plus a `manifest.json` and `report.md`), run:
+For a **screenshot sweep of every route** (26 hash routes × English/中文 × desktop/mobile/mobile-landscape
+= 156 screenshots plus a `manifest.json` and `report.md`), run:
 
 ```bash
 cd frontend
@@ -399,8 +405,18 @@ npm run screenshots:traverse                 # → frontend/screenshots/traversa
 
 `screenshots:traverse` is headless (Playwright Chromium) against a production `vite preview` bundle
 (it reuses an existing preview on `:4173` or starts/stops its own), stubs `/api/**` so it needs no
-backend, and records every capture (status, title, page/console errors) in the report rather than
-aborting on a single page. The same traversal runs in CI and uploads `screenshots-traversal` as an
+backend, and records every capture (status, title, page/console errors) in the manifest and report
+rather than aborting on a single page. Each PNG is an element screenshot of the shell's content
+scroller (`#app-content`): the shell is a fixed viewport-sized frame, so a document `fullPage`
+capture would only show that frame. The script pins `--ui-scale` to 1 for deterministic typography
+and covers three viewports — desktop 1440×900, mobile portrait 390×844 and mobile landscape
+844×390.
+
+The traversal is a gate: any recorded `pageerror`, `console.error`, navigation/settle failure or
+failed capture fails the run (exit code 1) after every capture and artifact has been written. Only
+console errors matching the explicit allowlist in the script (the preview `/api` proxy's 5xx under
+`--real-api`) are listed separately and tolerated. The same traversal runs in CI
+(`Screenshot traversal (desktop + mobile, en + zh)`) and uploads `screenshots-traversal` as an
 artifact.
 
 #### Ask a local AI about the codebase (AnythingLLM)
@@ -557,8 +573,8 @@ Module-level explanations are in [ARCHITECTURE.md](./ARCHITECTURE.md). Code-volu
 - **Battle format** — single-battle, party-based (1–6 Pokémon per side): local/daily or AI battles plus the Phase 1 PvP API. There is no PvP frontend, ranked matchmaking, leaderboard, spectator mode or PvP battle history yet, and the PvP API does not expose forfeit/active-match listing.
 - **Held items & bag** — the battle bag is not yet functional; held-item interactions are implemented but partially untested (see the 20 held-item moves above).
 - **Condition-dependent branches** — 64 moves (held-item/ability/field-condition) await dedicated condition-specific tests.
-- **Session persistence** — AI/server battle sessions live in memory (single worker) and are lost on restart. Invite lobbies and PvP snapshots are stored in PvP SQLite and eligible PvP sessions are restored lazily, but this is a single-process design rather than a horizontally scaled matchmaking service. Trainer accounts, saved Pokémon/teams and finished battle history are persisted separately; local and daily progress stays in the browser.
-- **Account secret & scope** — JWTs are signed with `JWT_SECRET`; when unset the backend falls back to a development key, so production deployments must set their own. Accounts are username/password only (no email, OAuth or password reset yet).
+- **Session persistence** — AI/server battle sessions live in memory (single worker) and are lost on restart. Invite lobbies and PvP snapshots are stored in PvP SQLite and eligible PvP sessions are restored lazily, but this is a single-process design rather than a horizontally scaled matchmaking service. Trainer accounts, saved Pokémon/teams and finished battle history are persisted separately; local and daily progress stays in the browser. The Docker Compose backend and monolith image keep the account, PvP and Battle Tower SQLite files plus the Pokédex cache on the `/data` volume; plain development runs default them to the user's home directory.
+- **Account secret & scope** — JWTs are signed with `JWT_SECRET`; when unset the backend falls back to a development key. The Docker Compose backend requires `JWT_SECRET` and the monolith image refuses to start when it is unset or set to the public development fallback, so production deployments must supply their own strong secret. Accounts are username/password only (no email, OAuth or password reset yet).
 - **Per-device progress** — onboarding choices, the boot-splash "seen" flag, journey badges and Daily Challenge state live in browser storage; they are not synced to the trainer account or across devices. The account hub does not yet show PvP history.
 - **Theming** — the Tailwind token layer is complete for `classic` (dark) and `light`; `ocean` and `meadow` remain selectable but legacy pages follow the new dark/light tokens. Some legacy screen regions are still on the pre-design-system stylesheets while pages are migrated.
 - **Legacy Streamlit UI** — maintained as an auxiliary client, not the primary interface.

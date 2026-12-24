@@ -209,7 +209,9 @@ gaps are recorded in the Phase 1 PvP API contract analysis note.
   a JWT and public account profile. Protected routes take a bearer token and
   resolve the user from it. The account SQLite database is configurable with
   `ACCOUNT_DB_PATH`; saved Pokémon, teams and battle history are scoped by user
-  and capped at 100 Pokémon, 50 teams and 50 battles.
+  and capped at 100 Pokémon, 50 teams and 50 battles. In the Docker Compose and
+  monolith deployments the account, PvP and Battle Tower databases live on the
+  `/data` volume (`/data/accounts.db`, `/data/pvp.db`, `/data/tower.db`).
 - **Battle history:** finished AI/local outcomes may be posted to
   `POST /api/v1/account/battles` with a summary snapshot. History is a list of
   summaries, not a replay archive with seeds/actions.
@@ -453,7 +455,7 @@ Local PokéAPI (Django)
        └─ scripts/export_static_catalog.py → frontend/public/data/catalog.json
        └─ scripts/export_level_data.py     → frontend/public/data/learnset.json
        └─ scripts/sync_pokemon_assets.py    → local artwork/thumbnails/sprites (4,100 files)
-  └─ server routes/pokedex.py: in-memory + disk cache (~/.pokemon_battle_sim_pokedex.json)
+  └─ server routes/pokedex.py: in-memory + disk cache (`POKEDEX_CACHE_PATH`; defaults to ~/.pokemon_battle_sim_pokedex.json, containers use /data/.pokemon_battle_sim_pokedex.json)
 ```
 
 The React app loads the bundled catalog and learnsets and caches data in
