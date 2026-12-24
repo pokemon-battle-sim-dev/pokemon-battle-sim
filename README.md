@@ -28,7 +28,7 @@ The project **began as a two-week course project** and has been continuously eng
 | **Browser-First Runtime** | Pure TS local battle engine with seeded PRNG, pre-baked National Dex catalog (`1,862.9 KB` → `249.8 KB` gzip, `-86.6%`) + IndexedDB-first skip-redownload bootstrap, 4,100 local visual assets (deferred idle warmup + throttled progress), and Service Worker (`pbs-offline-v4`) |
 | **Modes, AI & Progression** | 5 AI tiers (`easy` / `normal` / `hard` / `expert` / `mcts`); tuned PUCT Move+Switch MCTS Coach; **Battle Tower** endless climb (Floor-1 team lock, Home progress tracker, settlement persistence & battle history); **Champion Challenge** (5 League Champions); **Daily Challenge** & **Daily Mimic Puzzle**; **Pokémon Pool**, **Forum & Meta**, **Quiz**, **PokéPuzzle**, **Gym Guide**, **Type Chart**, **Damage Calc**, **Tier List**, and **Guides**; continuous Lv.1–100 builder |
 | **Accounts & Multiplayer** | SQLite + PBKDF2 + JWT trainer accounts with saved Pokémon, editable/renameable teams, and filterable/sortable battle-summary history replay; **PvP** invite-code lobbies (`#/pvp`) with dedicated sidebar entry, visual team picker, two-human turns, and SQLite persistence; **Online PvE** with automatic squad-size parity |
-| **Quality & Release Factory** | CI runs pytest, Vitest (`1,042` tests across 92 files) with coverage reports, ESLint, type-checked production builds, Playwright E2E, Docker image builds (`cd-verify` runtime smoke test); green-PR auto-merge, post-merge `main` CI dispatch, pre-release SLOC tracking, and React-default monolith (`v1.0.2`) |
+| **Quality & Release Factory** | CI runs pytest (`1,001` tests: 957 passed, 44 skipped at the final v1.0.2 tree) and Vitest (`1,125` tests across 103 files) with coverage reports, ESLint, type-checked production builds, Playwright E2E, Docker image builds (`cd-verify` runtime smoke test); green-PR auto-merge, post-merge `main` CI dispatch, pre-release SLOC tracking (`147,179` effective SLOC at v1.0.2), and React-default monolith |
 
 ### Origin & Evolution
 
@@ -42,18 +42,18 @@ The project **began as a two-week course project** and has been continuously eng
 | **Design System, Accounts & Full Dex** | Re-skinned the client onto the **Neon Sticker** Tailwind design-token layer, added the Type Chart page, Ditto mascot/boot splash, first-run onboarding and journey badges, moved trainer accounts to a real SQLite + JWT backend (cross-device sync), landed the full 1,025-species National Dex with local artwork/sprites, and added BuildKit layer caching to CI image builds |
 | **Game Depth & Multiplayer** | Tuned the MCTS AI tier; added Daily Challenge (six boss tiers, streak rewards, practice replays), a static Lv.1–100 level system with learnset-gated moves and level-normalized ratings, a post-battle recap strip, shareable daily results, corrected Showdown export (legal natures, no invented EV/IV), and the PvP Phase 1 backend (invite-code lobbies, two-human turns, SQLite persistence) |
 | **Reliability & Developer Experience** | Added request IDs, structured access logs and a deep `/health` check; expanded CI with coverage reporting, ESLint, Playwright E2E, CD compose/runtime verification, auto-merge and branch hygiene; added a local RAG semantic-search tool for the repository; refreshed this README and [ARCHITECTURE.md](./ARCHITECTURE.md) |
-| **v1.0.2 Platform Release** | Shipped **Battle Tower** (Floor-1 team lock, Home progress badge, battle-summary recording & floor settlement persistence), **Champion Challenge** (5 League Champions), **Daily Mimic Puzzle**, **Pokémon Pool**, **Forum & Meta**, **PvP frontend**, **Online PvE** squad-size parity, nginx + FastAPI `gzip` compression (`-86.6%` on `catalog.json`) + IndexedDB skip-redownload bootstrap, classic Pokéball party indicators, single-scroll switch deck, and continuous Lv.1–100 stat scaling (`1,042` Vitest tests) |
+| **v1.0.2 Platform Release** | Shipped **Battle Tower** (Floor-1 team lock, Home progress badge, battle-summary recording & floor settlement persistence), **Champion Challenge** (5 League Champions), **Daily Mimic Puzzle**, **Pokémon Pool**, **Forum & Meta**, **PvP frontend**, **Online PvE** squad-size parity, nginx + FastAPI `gzip` compression (`-86.6%` on `catalog.json`) + IndexedDB skip-redownload bootstrap, classic Pokéball party indicators, single-scroll switch deck, and continuous Lv.1–100 stat scaling. The refreshed re-release makes the blue **Midnight** theme the default for logged-out and newly created accounts, stabilizes the progressive-reveal E2E smoke, and relaxes the forced-switch Streamlit AppTest timeout (`1,125` Vitest tests across 103 files) |
 
 ---
 
 ## Product Preview
 
-The screenshots below are captured from the live React + TypeScript client rendered against the bundled catalog and local artwork.
+The nine images below were regenerated on 2026-12-25 from the final v1.0.2 tree (`9cf621a`) with `frontend/scripts/capture_showcase.mjs`, against the production bundle, bundled catalog and local artwork. They are cold, logged-out visits on the default blue **Midnight** theme. Captures contain live data: the greeting, featured Daily content, Tier List daily pool and Quick Starter/build rolls can differ by day or run. Pokémon Pool shows its signed-out empty state because the capture has no account or backend.
 
 ### Overview & Featured Matchup
 
 <p align="center">
-  <img src="docs/assets/screenshot-landing.png" alt="Landing overview with player-facing hero, featured matchup preview, and Ditto tip" width="100%">
+  <img src="docs/assets/screenshot-landing.png" alt="Overview dashboard in the default blue theme with trainer greeting, featured Champion Challenge, Battle Tower, Daily Mimic and activity cards" width="100%">
 </p>
 
 ### Team Builder & Interactive Pokédex
@@ -68,11 +68,11 @@ Both **Online** and **Local** battles render the exact same shared `<BattleArena
 
 <table>
   <tr>
-    <th align="center" width="76%">Desktop Arena (1280×720 · Zero Scroll · MCTS Coach)</th>
+    <th align="center" width="76%">Desktop Arena (1280×720 · Zero Scroll · Coach on)</th>
     <th align="center" width="24%">Mobile Arena (390×844)</th>
   </tr>
   <tr>
-    <td align="center"><img src="docs/assets/screenshot-battle.png" alt="Redesigned zero-scroll desktop battle arena with MCTS Coach win-rate bar and move deltas" width="100%"></td>
+    <td align="center"><img src="docs/assets/screenshot-battle.png" alt="Default-blue zero-scroll local desktop battle arena with Forretress against Sharpedo, HP cards and Coach-annotated moves" width="100%"></td>
     <td align="center"><img src="docs/assets/screenshot-battle-mobile.png" alt="Dedicated zero-scroll mobile battle arena with symmetric HUD cards and touch-friendly moves" width="100%"></td>
   </tr>
 </table>
@@ -87,15 +87,15 @@ The scrollable settlement screen aggregates total damage dealt, damage taken, hi
 
 ### Champion Challenge, Pokémon Pool & Tier List Lab
 
-`v1.0.2+` expands the platform beyond standard battles into full progression and roster management: **Champion Challenge** (5 iconic League Champions scaled to your lineup), **Pokémon Pool** (grouped custom favorites ready to build or rank), and **Tier List Lab** (drag-and-drop S–D ranking with Daily Theme & My Pool tabs).
+The v1.0.2 client expands the platform beyond standard battles into progression and roster management: **Champion Challenge** (5 iconic League Champions scaled to your lineup), **Pokémon Pool** (grouped custom favorites ready to build or rank when signed in; the cold logged-out capture shows its sign-in empty state), and **Tier List Lab** (drag-and-drop S–D ranking, starting from a date-seeded daily themed pool or a free build).
 
 <p align="center">
   <img src="docs/assets/screenshot-champion.png" alt="Champion Challenge gauntlet featuring Cynthia, Lance, Steven Stone, Red, and Leon" width="100%">
 </p>
 
-| Grouped Pokémon Pool | Interactive Tier List Lab |
+| Pokémon Pool (signed-out capture) | Interactive Tier List Lab |
 |---|---|
-| <img src="docs/assets/screenshot-pool.png" alt="Grouped Pokémon Pool management page with Core Favorites and quick build actions" width="100%"> | <img src="docs/assets/screenshot-tierlist.png" alt="Tier List Lab with Daily Challenge and My Pokémon Pool ranking" width="100%"> |
+| <img src="docs/assets/screenshot-pool.png" alt="Pokémon Pool in the default blue theme showing the signed-out empty state" width="100%"> | <img src="docs/assets/screenshot-tierlist.png" alt="Tier List Lab in the default blue theme showing today's themed pool and an unranked board" width="100%"> |
 
 ---
 
@@ -139,9 +139,9 @@ The project is a **full-stack software engineering project built around a mechan
 
 **Design decision** — A React + TypeScript SPA organized as *pages → components → hooks → store → api client*. Online battles replay backend event lists rather than re-simulating in components; local battles call the parity-locked TypeScript engine so they work without a backend.
 
-**Implementation** — A drag-and-drop team builder (`@dnd-kit`), a rule-based type-coverage scoring panel (offensive coverage, shared weaknesses, resistances, species recommendations), a Chinese/English i18n layer, and the **Neon Sticker** design system: Tailwind CSS mapped onto semantic CSS variables in `frontend/src/index.css` (colors, type scale, radii, elevation, motion). Tailwind's preflight stays disabled so legacy stylesheets keep working while pages migrate; the default `classic` theme renders the dark token set and `light` switches to the light one. Pages cover Landing, Team Builder (with Lv.1–100 editing and learnset-gated moves), Pokédex, Type Chart, Local Battle, Online Battle, Daily Challenge and the Account Hub. Local battles use `frontend/src/battle/engine/`; online battles replay backend events; first-run onboarding, journey badges and Daily Challenge progress are kept per device in `localStorage`.
+**Implementation** — A drag-and-drop team builder (`@dnd-kit`), a rule-based type-coverage scoring panel (offensive coverage, shared weaknesses, resistances, species recommendations), a Chinese/English i18n layer, and the **Neon Sticker** design system: Tailwind CSS mapped onto semantic CSS variables in `frontend/src/index.css` (colors, type scale, radii, elevation, motion). Tailwind's preflight stays disabled so legacy stylesheets keep working while pages migrate. There are six themes in paired palettes: the default for logged-out and newly created accounts is the blue `midnight` palette, applied before JavaScript runs; `dark` remains the opt-in purple theme, with `eclipse`, `light`, `daybreak` and `solar` selectable. Explicit and persisted choices always win, and stored legacy IDs migrate (`classic` → `dark`, `ocean` → `midnight`, `meadow` → `solar`). Pages cover Landing/Overview, Team Builder (with Lv.1–100 editing and learnset-gated moves), Pokédex, Type Chart, Local Battle, Online Battle/PvP, Daily Challenge and the Account Hub. Local battles use `frontend/src/battle/engine/`; online battles replay backend events; first-run onboarding, journey badges and Daily Challenge progress are kept per device in `localStorage`.
 
-**Verification** — `tsc --noEmit` type checking, a Vite production build, and 602 Vitest tests across 38 files passing at the time of writing, covering the TypeScript engine, cross-engine parity, scoring, daily challenge rewards, recap/share helpers, level data, journeys, onboarding and theming. Playwright adds a deterministic browser smoke test.
+**Verification** — `tsc --noEmit` type checking, a Vite production build, and 1,125 Vitest tests across 103 files passing at the final v1.0.2 tree, covering the TypeScript engine, cross-engine parity, scoring, daily challenge rewards, recap/share helpers, level data, journeys, onboarding, components and theming (including default-blue and legacy migration cases). Playwright adds a deterministic browser smoke test, including the Pokédex progressive reveal.
 
 ### E. DevOps & Deployment
 
@@ -233,7 +233,7 @@ Pokémon/move data originates in the local PokéAPI, passes through `src/api.py`
 - **Daily Challenge** — A deterministic date-seeded boss and six difficulty tiers (T0–T5), with a persisted streak, milestone rewards and practice replays after the first clear. Daily results can be shared via the Web Share API or copied to the clipboard.
 - **Static level system** — Level is a builder property (Lv.1–100), not XP grinding: level scales stats, gates the moves a Pokémon can learn through `learnset.json`, and feeds a normalized team rating for fair comparisons. No EV/IV editor is fabricated.
 - **Showdown export** — Saved teams can be exported in Pokémon Showdown paste format with legal nature names and only the fields the builder actually knows; no EV/IV spreads are invented. Paste/import is not implemented yet.
-- **PvP backend (Phase 1)** — Invite-code lobbies (six-character, server-generated codes), JWT-authenticated host/guest seats, two-human turn submission through the existing battle routes, and SQLite persistence of lobbies and PvP sessions for lazy restore after a restart. The PvP frontend is not shipped yet and the Online Battle entry still reads “Coming Soon”.
+- **PvP (Phase 1)** — Invite-code lobbies (six-character, server-generated codes), JWT-authenticated host/guest seats, two-human turn submission through the existing battle routes, and SQLite persistence of lobbies and PvP sessions for lazy restore after a restart. The client has a dedicated PvP sidebar entry with lobby creation/joining, a visual team picker and the two-human match view.
 - **Observability** — Every HTTP response carries `X-Request-Id` (an incoming valid ID is preserved, otherwise one is generated); access logs are one structured line per request with method, path, status, duration and request ID. `GET /health` is a deep check reporting API version, uptime, request count, SQLite ping/latency and live in-memory battle-session count.
 - **RAG semantic search (developer tool)** — `tools/rag/rag.py` builds a local JSON index of repository chunks using the DKU OpenAI-compatible gateway on port 3443: Qwen3-Embedding-8B embeddings (4096 dimensions) and Qwen3-Reranker-8B reranking. It reads `DKU_API_Key` from the environment or the Windows `HKCU\Environment` registry, and uses only the standard library plus NumPy. It is not a runtime dependency of the app.
 - **Internationalization** — Chinese/English UI toggle (default English); Pokémon/move/ability data names stay in English.
@@ -242,7 +242,7 @@ Pokémon/move data originates in the local PokéAPI, passes through `src/api.py`
 - **First-run onboarding** — a three-step modal (welcome → choose your starter → summary) shown once per device on the landing page; finishing it stores the chosen starter locally and opens the Team Builder with that starter pre-selected.
 - **Trainer journey badges** — four badges on the landing page (first steps, type master, battler, trainer) unlocked by on-device facts: finishing onboarding, viewing the Type Chart, playing a battle and having an account. Progress is stored per device in `localStorage`, not on the account.
 - **Trainer accounts** — register/login against the FastAPI backend (`/api/v1/auth/register`, `/api/v1/auth/login`); the UI shows register/login errors inline. Saved Pokémon, saved teams (including duplicate/rename/delete) and battle history are stored per user in SQLite, so they survive backend restarts and sync across devices. Passwords are hashed with PBKDF2-HMAC-SHA256; sessions use HS256 JWT bearer tokens valid for 30 days, mirrored to `localStorage` for rehydration.
-- **Theming & design tokens** — Tailwind CSS mapped onto semantic CSS variables (`--color-*`, type scale, radii, elevation, motion) in `frontend/src/index.css` with the **Neon Sticker** palette; the default `classic` theme renders the dark token set and `light` switches to the light set. The classic/light/ocean/meadow theme cycler and the bilingual toggle are retained in the header.
+- **Theming & design tokens** — Tailwind CSS mapped onto semantic CSS variables (`--color-*`, type scale, radii, elevation, motion) in `frontend/src/index.css` with the **Neon Sticker** palette. Logged-out visitors and newly created accounts start on the blue `midnight` theme; the six selectable themes are `dark` (purple), `eclipse`, `midnight`, `daybreak`, `light` and `solar`. The compact header toggle moves within the active dark/light pair, the full chooser exposes all six, and the bilingual toggle stays available.
 - **Transform (Ditto)** — Copies the target's form with a `species`/`name` split, morph-flash effect, and "Transformed" badge.
 - **PP & abilities** — PP tracking with auto-Struggle on depletion; Levitate immunity and Blaze/Torrent/Overgrow/Swarm low-HP boosts.
 
@@ -316,9 +316,14 @@ A turnkey one-container build that bundles database, cache, PokéAPI, backend, a
 
 ```bash
 docker load -i pokemon-battle-sim-stable.tar
-docker run -d --name pokemon -p 80:80 pokemon-battle-sim:stable
+printf 'JWT_SECRET=%s\n' "$(openssl rand -hex 32)" > .env
+docker run -d --name pokemon -p 80:80 --env-file .env \
+  -v pokemon-battle-sim-data:/data \
+  pokemon-battle-sim:stable
 # open http://localhost
 ```
+
+`JWT_SECRET` is required (never commit `.env`); the named volume keeps accounts, PvP, Battle Tower and the Pokédex cache across container recreation.
 
 See [DEPLOYMENT.md](./DEPLOYMENT.md) and the [Releases page](https://github.com/pokemon-battle-sim-dev/pokemon-battle-sim/releases).
 
@@ -327,6 +332,7 @@ See [DEPLOYMENT.md](./DEPLOYMENT.md) and the [Releases page](https://github.com/
 Runs the whole stack (db/cache/pokeapi/backend/frontend/streamlit) with only Docker + Docker Compose:
 
 ```bash
+cp .env.example .env   # then set a strong JWT_SECRET (openssl rand -hex 32)
 docker compose up -d --build
 # React game:  http://localhost/
 # Streamlit:   http://localhost:8501
@@ -378,19 +384,15 @@ which `python dev.py` starts by default.
 
 ```bash
 cd frontend
-npm run dev:screenshots                     # writes the nine docs/assets/screenshot-*.png
-npm run dev:screenshots -- --out ../docs/assets   # explicit output directory
+npm run build                               # copies local artwork, typechecks and builds dist/
+node scripts/capture_showcase.mjs           # verifies geometry and writes the nine docs/assets/screenshot-*.png
+node scripts/capture_showcase.mjs --out ../docs/assets   # explicit output directory
 ```
 
-`dev:screenshots` runs **headlessly** against the dev build (seeded English/dark local storage so
-the onboarding and boot splash stay out of the way), captures landing, Team Builder (after Quick
-Starter Squad), Pokédex, Champion Challenge, Pokémon Pool, Tier List, Battle Arena desktop + mobile
-(MCTS opponent, Coach on, move menu open) and a finished local-battle summary. The starter squad,
-opponent and result are regenerated each run, so those details can differ between captures. It needs
-no backend (`python dev.py --skip pokeapi,fastapi` is fine).
+`capture_showcase.mjs` is the canonical showcase pipeline. It runs **headlessly** against `vite preview` over the production `dist/` (starting and stopping its own preview on port 4173), uses Puppeteer Core with the local Chrome install, leaves the theme key unset, and dismisses the first-run splash/onboarding without selecting a theme. It captures Landing/Overview, Team Builder (after Quick Starter Squad), Pokédex, Champion Challenge, Pokémon Pool, Tier List Lab, Battle Arena desktop + mobile (Coach on, move menu open) and a finished local-battle summary at 2×. It fails unless the cold-start theme resolves to blue `midnight` and the desktop/mobile battle geometry assertions pass. The starter squad, opponent and battle result are regenerated each run; daily content and the greeting also depend on the capture date. No backend is needed. Build through `npm run build` (or run `npm run copy:assets` before a bare `npx vite build`) so local artwork is present in `dist/`.
 
-For a **full-page sweep of every route** (25 hash routes × English/中文 × desktop/mobile = 100
-screenshots plus a `manifest.json` and `report.md`), run:
+For a **screenshot sweep of every route** (26 hash routes × English/中文 × desktop/mobile/mobile-landscape
+= 156 screenshots plus a `manifest.json` and `report.md`), run:
 
 ```bash
 cd frontend
@@ -399,8 +401,18 @@ npm run screenshots:traverse                 # → frontend/screenshots/traversa
 
 `screenshots:traverse` is headless (Playwright Chromium) against a production `vite preview` bundle
 (it reuses an existing preview on `:4173` or starts/stops its own), stubs `/api/**` so it needs no
-backend, and records every capture (status, title, page/console errors) in the report rather than
-aborting on a single page. The same traversal runs in CI and uploads `screenshots-traversal` as an
+backend, and records every capture (status, title, page/console errors) in the manifest and report
+rather than aborting on a single page. Each PNG is an element screenshot of the shell's content
+scroller (`#app-content`): the shell is a fixed viewport-sized frame, so a document `fullPage`
+capture would only show that frame. The script pins `--ui-scale` to 1 for deterministic typography
+and covers three viewports — desktop 1440×900, mobile portrait 390×844 and mobile landscape
+844×390.
+
+The traversal is a gate: any recorded `pageerror`, `console.error`, navigation/settle failure or
+failed capture fails the run (exit code 1) after every capture and artifact has been written. Only
+console errors matching the explicit allowlist in the script (the preview `/api` proxy's 5xx under
+`--real-api`) are listed separately and tolerated. The same traversal runs in CI
+(`Screenshot traversal (desktop + mobile, en + zh)`) and uploads `screenshots-traversal` as an
 artifact.
 
 #### Ask a local AI about the codebase (AnythingLLM)
@@ -554,18 +566,18 @@ Module-level explanations are in [ARCHITECTURE.md](./ARCHITECTURE.md). Code-volu
 
 ## Known Limitations & Roadmap
 
-- **Battle format** — single-battle, party-based (1–6 Pokémon per side): local/daily or AI battles plus the Phase 1 PvP API. There is no PvP frontend, ranked matchmaking, leaderboard, spectator mode or PvP battle history yet, and the PvP API does not expose forfeit/active-match listing.
+- **Battle format** — single-battle, party-based (1–6 Pokémon per side): local/daily or AI battles plus invite-code PvP lobbies and two-human matches. There is no ranked matchmaking, leaderboard, spectator mode or PvP battle history yet, and the PvP API does not expose forfeit/active-match listing.
 - **Held items & bag** — the battle bag is not yet functional; held-item interactions are implemented but partially untested (see the 20 held-item moves above).
 - **Condition-dependent branches** — 64 moves (held-item/ability/field-condition) await dedicated condition-specific tests.
-- **Session persistence** — AI/server battle sessions live in memory (single worker) and are lost on restart. Invite lobbies and PvP snapshots are stored in PvP SQLite and eligible PvP sessions are restored lazily, but this is a single-process design rather than a horizontally scaled matchmaking service. Trainer accounts, saved Pokémon/teams and finished battle history are persisted separately; local and daily progress stays in the browser.
-- **Account secret & scope** — JWTs are signed with `JWT_SECRET`; when unset the backend falls back to a development key, so production deployments must set their own. Accounts are username/password only (no email, OAuth or password reset yet).
+- **Session persistence** — AI/server battle sessions live in memory (single worker) and are lost on restart. Invite lobbies and PvP snapshots are stored in PvP SQLite and eligible PvP sessions are restored lazily, but this is a single-process design rather than a horizontally scaled matchmaking service. Trainer accounts, saved Pokémon/teams and finished battle history are persisted separately; local and daily progress stays in the browser. The Docker Compose backend and monolith image keep the account, PvP and Battle Tower SQLite files plus the Pokédex cache on the `/data` volume; plain development runs default them to the user's home directory.
+- **Account secret & scope** — JWTs are signed with `JWT_SECRET`; when unset the backend falls back to a development key. The Docker Compose backend requires `JWT_SECRET` and the monolith image refuses to start when it is unset or set to the public development fallback, so production deployments must supply their own strong secret. Accounts are username/password only (no email, OAuth or password reset yet).
 - **Per-device progress** — onboarding choices, the boot-splash "seen" flag, journey badges and Daily Challenge state live in browser storage; they are not synced to the trainer account or across devices. The account hub does not yet show PvP history.
-- **Theming** — the Tailwind token layer is complete for `classic` (dark) and `light`; `ocean` and `meadow` remain selectable but legacy pages follow the new dark/light tokens. Some legacy screen regions are still on the pre-design-system stylesheets while pages are migrated.
+- **Theming** — the six CSS-variable themes share the Tailwind token layer, with `midnight` as the default blue palette and `dark` as the opt-in purple one; some legacy screen regions still use pre-design-system stylesheets while pages migrate.
 - **Legacy Streamlit UI** — maintained as an auxiliary client, not the primary interface.
 - **RAG tool** — requires a valid `DKU_API_Key` and network access to the DKU gateway; it is a developer convenience, not part of the deployed app or CI, and its local index must be rebuilt when repository text changes.
-- **Documentation previews** — the README screenshots are captured from the local dev build; refresh them with `cd frontend && npm run dev:screenshots` (see **Option C**).
+- **Documentation previews** — the README screenshots are generated from the production bundle on a cold logged-out visit; refresh them with `cd frontend && npm run build && node scripts/capture_showcase.mjs` (see **Option C**). Daily content and randomized Quick Starter/battle details can differ from the committed images.
 
-Roadmap focuses on the PvP frontend (invite lobby flow, match view, presence/reconnect and resign), condition-specific move coverage, battle bag/held-item completion, account-level daily progress, and keeping the API/OpenAPI descriptions current as PvP evolves.
+Roadmap focuses on PvP follow-ups (presence/reconnect, resign/forfeit, ranked play and history), condition-specific move coverage, battle bag/held-item completion, account-level daily progress, and keeping the API/OpenAPI descriptions current as PvP evolves.
 
 ---
 

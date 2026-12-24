@@ -87,11 +87,29 @@ run:
 # 1) Import the image (replace the filename/path with the downloaded archive)
 docker load -i pokemon-battle-sim-v1.0.0-linux-amd64.tar
 
-# 2) Start the application (the first start initialises the database and takes
-#    1–2 minutes)
-docker run -d --name pokemon -p 80:80 \
+# 2) Create a local .env file holding a fresh random signing secret. Keep it
+#    safe: it signs every login token, and existing sessions stop working if it
+#    changes. Never commit it.
+printf 'JWT_SECRET=%s\n' "$(openssl rand -hex 32)" > .env
+
+# 3) Start the application (the first start initialises the database and takes
+#    1–2 minutes). The named volume keeps every account, PvP, Battle Tower and
+#    Pokédex-cache file across restarts and container removal.
+docker run -d --name pokemon -p 80:80 --env-file .env \
+  -v pokemon-battle-sim-data:/data \
   ghcr.io/pokemon-battle-sim-dev/pokemon-battle-sim:v1.0.0
 ```
+
+> **`JWT_SECRET` is required.** The image refuses to start when `JWT_SECRET` is
+> unset or equals the public development fallback value. On Windows, create a
+> `.env` file containing one line, `JWT_SECRET=<random hex string>`, using the
+> output of any secure generator (for example `openssl rand -hex 32` in Git Bash
+> or WSL). Always start the container with `--env-file .env` (or
+> `-e JWT_SECRET=...`) and the same `--env-file`/volume when recreating it.
+>
+> All server-side state lives on the `/data` volume: the account, PvP and
+> Battle Tower SQLite databases plus the Pokédex disk cache. Do not remove the
+> `pokemon-battle-sim-data` volume unless you intend to wipe all local data.
 
 If port 80 is already in use on the host, map a different host port instead —
 for example `-p 8080:80` — and access the application at
@@ -104,9 +122,12 @@ GitHub Container Registry (the package must be public for anonymous pulls):
 
 ```bash
 docker pull ghcr.io/pokemon-battle-sim-dev/pokemon-battle-sim:v1.0.0
-docker run -d --name pokemon -p 80:80 \
+docker run -d --name pokemon -p 80:80 --env-file .env \
+  -v pokemon-battle-sim-data:/data \
   ghcr.io/pokemon-battle-sim-dev/pokemon-battle-sim:v1.0.0
 ```
+
+(reusing the `.env` file and volume created in section 3).
 
 The `latest` tag always points to the newest **stable** release. Pre-release
 versions (for example `v2.0.0-rc.1`) are published under their own version tag
@@ -193,9 +214,13 @@ docker ps
 docker logs pokemon
 ```
 
-As long as `docker rm pokemon` is not run, the data is preserved. Even if the
-container is removed, re-running `docker run` re-imports the data automatically
-(adding 1–2 minutes to the next start).
+All persistent server-side state lives on the named volume
+`pokemon-battle-sim-data` (mounted at `/data`): accounts and saved
+Pokémon/teams/history, PvP lobbies and sessions, Battle Tower records and the
+Pokédex cache. The data survives `docker stop`/`docker start` and also survives
+`docker rm pokemon` as long as the volume is kept. When recreating the
+container, pass the same `--env-file .env` and `-v pokemon-battle-sim-data:/data`
+so existing accounts keep their data and can still log in.
 
 ---
 
@@ -208,7 +233,7 @@ container is removed, re-running `docker run` re-imports the data automatically
 | "port is already in use" | Change `-p 80:80` to `-p 8080:80` and open `localhost:8080`. |
 | Users cannot open the link | Ensure the cloudflared terminal is still open; re-run the command for a new URL. |
 | Images load slowly | After the first load, the browser caches them; subsequent visits are faster. |
-| Reset the application entirely | Run `docker rm -f pokemon`, then `docker run` again. |
+| Reset the application entirely | Run `docker rm -f pokemon`, `docker volume rm pokemon-battle-sim-data`, then `docker run` again. This deletes every account, saved team, battle record and cache. |
 
 ---
 

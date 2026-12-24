@@ -1,8 +1,10 @@
 # Pokédex, Team-Building and Planning API
 
 Base path `/api/v1`. The Pokédex catalog is built lazily by a background task and
-persisted to `~/.pokemon_battle_sim_pokedex.json`; it is immutable after it is
-built.
+persisted to the path in `POKEDEX_CACHE_PATH`, falling back to
+`~/.pokemon_battle_sim_pokedex.json` for local development (the Compose backend
+and monolith image set `POKEDEX_CACHE_PATH=/data/.pokemon_battle_sim_pokedex.json`);
+it is immutable after it is built.
 
 ## Endpoints
 

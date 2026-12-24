@@ -41,9 +41,10 @@
 ### Phase 0：公网上线前安全与合规清单（约半天，必做）
 
 - [ ] **强随机密钥**：生产环境必须显式配置 `JWT_SECRET` 与 `POSTGRES_PASSWORD`，禁止使用默认开发值。
+  - 进度（P3b）：单镜像与 Docker Compose 已强制要求真实 `JWT_SECRET`（compose 插值必填；单镜像 entrypoint 拒绝未设置或等于公开开发回退值的密钥），`deploy/monolith/supervisord.conf` 与 `docker-compose.yml` 也已把账号/好友/PvP/爬塔数据库和 Pokédex 缓存全部指向 `/data`。`POSTGRES_PASSWORD` 仍为待办；`deploy/k8s/` 清单见 Phase 2 缺口清单。
 - [ ] **CORS 收敛**：将 `src/server/app.py` 的 `allow_origins=["*"]` 改为读取环境变量 `CORS_ORIGINS`（仅允许正式公网域名）。
 - [ ] **基础限流与防滥用**：在 Cloudflare WAF 和/或 Nginx 层配置 `limit_req`（特别是登录/注册、创建对战、高 CPU 请求）。
-- [ ] **数据备份**：对 SQLite（账号、队伍、PvP 房间、爬塔记录）设置每日快照备份到 Cloudflare R2 或 S3（免费额度足够）。
+- [ ] **数据备份**：对 SQLite（账号、队伍、好友、PvP 房间、爬塔记录）设置每日快照备份到 Cloudflare R2 或 S3（免费额度足够）。
 - [ ] **合规页脚**：页面保持清晰的非商业粉丝与工程展示说明（无广告、无内购、无付费解锁）。
 
 ---
@@ -70,11 +71,13 @@
 2. 域名接入 Cloudflare：可先用免费 `is-a.dev` 子域，或购买个人域名（约 \$8–\$10/年）。
 3. 配置 **Cloudflare Tunnel（`cloudflared`）**：免开公网入站端口、隐藏真实源站 IP、自带 HTTPS 与 DDoS 防护。
 4. 在 GitHub 仓库 Secrets 中配置：
+   - `JWT_SECRET`（必填，`openssl rand -hex 32` 生成；`.github/workflows/cd-deploy.yml` 已通过 `-e JWT_SECRET` 注入容器。缺少该 secret 时部署会在配置检查阶段明确失败；轮换后已签发的 30 天登录令牌会失效，属预期行为）
    - `DEPLOY_HOST`
    - `DEPLOY_USER`
    - `DEPLOY_SSH_KEY`
    - （可选）`DEPLOY_PORT`、`PRODUCTION_HTTP_PORT`
-5. 之后每次发布正式版 Release（`v1.x.x`），现有的 `.github/workflows/cd-deploy.yml` 会自动拉取 GHCR 镜像、挂载 `-v pokemon-battle-sim-data:/data` 并执行 `/health` 健康检查。
+5. 持久化：容器挂载 `-v pokemon-battle-sim-data:/data`。单镜像在 `deploy/monolith/supervisord.conf` 中通过 `ACCOUNT_DB_PATH=/data/accounts.db`、`FRIENDS_DB_PATH=/data/friends.db`、`PVP_DB_PATH=/data/pvp.db`、`TOWER_DB_PATH=/data/tower.db`、`POKEDEX_CACHE_PATH=/data/.pokemon_battle_sim_pokedex.json` 让账号、好友、PvP 房间、爬塔数据与 Pokédex 缓存全部落在该卷上；`docker-compose.yml` 的 backend 使用同一组路径。重建容器只需保留同一卷与同一 `JWT_SECRET`。
+6. 之后每次发布正式版 Release（`v1.x.x`），现有的 `.github/workflows/cd-deploy.yml` 会自动拉取 GHCR 镜像、挂载 `-v pokemon-battle-sim-data:/data` 并执行 `/health` 健康检查。
 
 ---
 
@@ -97,9 +100,11 @@
 
 #### 上线前需补齐的 `deploy/k8s/` 3 个真实缺口
 
+> 状态（P3b）：单镜像与 `docker-compose.yml` 已补齐持久化与必填 `JWT_SECRET`；以下 3 个 `deploy/k8s/` 缺口仍未处理，Phase 2 前需逐项关闭。
+
 1. **为 `backend.yaml` 添加 PersistentVolumeClaim（PVC）**
    - 现状：`deploy/k8s/backend.yaml` 未挂载持久卷，Pod 重启会丢失 SQLite 中的账号、队伍、PvP 和爬塔数据。
-   - 动作：新增 `local-path` 持久卷（例如 `5Gi`），并通过环境变量指定 `ACCOUNT_DB_PATH`、`PVP_DB_PATH`、`TOWER_DB_PATH` 落到挂载目录（如 `/data/`）。
+   - 动作：新增 `local-path` 持久卷（例如 `5Gi`），并通过环境变量指定 `ACCOUNT_DB_PATH`、`FRIENDS_DB_PATH`、`PVP_DB_PATH`、`TOWER_DB_PATH`、`POKEDEX_CACHE_PATH` 落到挂载目录（如 `/data/`）。
 2. **为 `backend.yaml` 注入 Kubernetes `Secret`**
    - 现状：仅挂载 `configMapRef: pbs-config`，未注入敏感环境变量。
    - 动作：从 `pbs-secret` 注入 `JWT_SECRET`、`POSTGRES_PASSWORD`、`CORS_ORIGINS`（切勿提交真实值到 Git）。
@@ -120,7 +125,7 @@
 当并发增长到单节点瓶颈时，按以下顺序平滑演进（不需要提前花钱）：
 
 1. **外置对战会话状态**：将 `BattleSessionManager` 的内存字典与锁迁入 **Redis**（`deploy/k8s/redis.yaml` 已预留）。
-2. **数据库多写升级**：将账号 / PvP / 爬塔 SQLite 迁移至 **PostgreSQL**。
+2. **数据库多写升级**：将账号 / 好友 / PvP / 爬塔 SQLite 迁移至 **PostgreSQL**。
 3. **无状态多副本与弹性扩缩容**：将 `backend` 从 `replicas: 1` + `strategy: Recreate` 切换为 `RollingUpdate`，接入 **HPA**（基于 CPU/请求数）与 **PodDisruptionBudget（PDB）**。
 4. **GitOps 持续交付**（可选）：接入 Argo CD / Flux，自动同步私有 `overlays/prod/` 配置变更。
 
