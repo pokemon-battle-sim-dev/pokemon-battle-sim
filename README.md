@@ -48,7 +48,7 @@ The project **began as a two-week course project** and has been continuously eng
 
 ## Product Preview
 
-The nine images below were regenerated on 2026-12-25 from the final v1.0.2 tree (`9cf621a`) with `frontend/scripts/capture_showcase.mjs`, against the production bundle, bundled catalog and local artwork. They are cold, logged-out visits on the default blue **Midnight** theme. Captures contain live data: the greeting, featured Daily content, Tier List daily pool and Quick Starter/build rolls can differ by day or run. Pokémon Pool shows its signed-out empty state because the capture has no account or backend.
+The ten images below were regenerated on 2026-12-25 from the refreshed v1.0.2 tree (`42b727d`) with `frontend/scripts/capture_showcase.mjs`, against the production bundle, bundled catalog and local artwork. They are cold, logged-out visits on the default blue **Midnight** theme and include dedicated mobile arena captures in both portrait (390×844) and landscape (844×390). Captures contain live data: the greeting, featured Daily content, Tier List daily pool and Quick Starter/build rolls can differ by day or run. Pokémon Pool shows its signed-out empty state because the capture has no account or backend.
 
 ### Overview & Featured Matchup
 
@@ -69,11 +69,17 @@ Both **Online** and **Local** battles render the exact same shared `<BattleArena
 <table>
   <tr>
     <th align="center" width="76%">Desktop Arena (1280×720 · Zero Scroll · Coach on)</th>
-    <th align="center" width="24%">Mobile Arena (390×844)</th>
+    <th align="center" width="24%">Mobile Arena — Portrait (390×844)</th>
   </tr>
   <tr>
     <td align="center"><img src="docs/assets/screenshot-battle.png" alt="Default-blue zero-scroll local desktop battle arena with Forretress against Sharpedo, HP cards and Coach-annotated moves" width="100%"></td>
-    <td align="center"><img src="docs/assets/screenshot-battle-mobile.png" alt="Dedicated zero-scroll mobile battle arena with symmetric HUD cards and touch-friendly moves" width="100%"></td>
+    <td align="center"><img src="docs/assets/screenshot-battle-mobile.png" alt="Portrait zero-scroll mobile battle arena with symmetric HUD cards and touch-friendly move controls" width="100%"></td>
+  </tr>
+  <tr>
+    <th align="center" colspan="2">Mobile Arena — Landscape (844×390 · Zero Scroll)</th>
+  </tr>
+  <tr>
+    <td align="center" colspan="2"><img src="docs/assets/screenshot-battle-mobile-landscape.png" alt="Landscape zero-scroll mobile battle arena with a wide 2×2 battlefield, symmetric HUD cards and touch-friendly move controls" width="100%"></td>
   </tr>
 </table>
 
@@ -385,11 +391,11 @@ which `python dev.py` starts by default.
 ```bash
 cd frontend
 npm run build                               # copies local artwork, typechecks and builds dist/
-node scripts/capture_showcase.mjs           # verifies geometry and writes the nine docs/assets/screenshot-*.png
+node scripts/capture_showcase.mjs           # verifies geometry and writes the ten docs/assets/screenshot-*.png
 node scripts/capture_showcase.mjs --out ../docs/assets   # explicit output directory
 ```
 
-`capture_showcase.mjs` is the canonical showcase pipeline. It runs **headlessly** against `vite preview` over the production `dist/` (starting and stopping its own preview on port 4173), uses Puppeteer Core with the local Chrome install, leaves the theme key unset, and dismisses the first-run splash/onboarding without selecting a theme. It captures Landing/Overview, Team Builder (after Quick Starter Squad), Pokédex, Champion Challenge, Pokémon Pool, Tier List Lab, Battle Arena desktop + mobile (Coach on, move menu open) and a finished local-battle summary at 2×. It fails unless the cold-start theme resolves to blue `midnight` and the desktop/mobile battle geometry assertions pass. The starter squad, opponent and battle result are regenerated each run; daily content and the greeting also depend on the capture date. No backend is needed. Build through `npm run build` (or run `npm run copy:assets` before a bare `npx vite build`) so local artwork is present in `dist/`.
+`capture_showcase.mjs` is the canonical showcase pipeline. It runs **headlessly** against `vite preview` over the production `dist/` (starting and stopping its own preview on port 4173), uses Puppeteer Core with the local Chrome install, leaves the theme key unset, and dismisses the first-run splash/onboarding without selecting a theme. It captures Landing/Overview, Team Builder (after Quick Starter Squad), Pokédex, Champion Challenge, Pokémon Pool, Tier List Lab, Battle Arena desktop plus mobile in portrait and landscape (Coach on, move menu open), and a finished local-battle summary at 2×. It fails unless the cold-start theme resolves to blue `midnight` and the desktop/mobile battle geometry assertions pass. The starter squad, opponent and battle result are regenerated each run; daily content and the greeting also depend on the capture date. No backend is needed. Build through `npm run build` (or run `npm run copy:assets` before a bare `npx vite build`) so local artwork is present in `dist/`.
 
 For a **screenshot sweep of every route** (26 hash routes × English/中文 × desktop/mobile/mobile-landscape
 = 156 screenshots plus a `manifest.json` and `report.md`), run:
@@ -434,7 +440,11 @@ data directory and are never committed to this repository.
 
 README screenshots and public docs are mirrored to the open-core public repository through a
 whitelist-controlled script — see [docs/sync-public.md](./docs/sync-public.md) for the whitelist,
-the `node scripts/sync_public.mjs` dry-run/apply flow, and the automated CI sync.
+the `node scripts/sync_public.mjs` dry-run/apply flow, and the automated CI sync. Showcase
+facades on all three repositories are checked together with
+`python scripts/showcase_facades.py --public ../pokemon-battle-sim --org ../.github`; the org
+profile's `?v=` cache-buster is refreshed by `scripts/update_org_profile.py`, which
+`scripts/update_docs.ps1` invokes automatically as part of its PR flow.
 
 ---
 

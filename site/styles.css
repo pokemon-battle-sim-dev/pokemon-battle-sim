@@ -188,6 +188,7 @@ h2 {
 .shot img {
   display: block;
   width: 100%;
+  height: auto;
   aspect-ratio: 16 / 9;
   object-fit: cover;
   object-position: top;
@@ -210,6 +211,14 @@ h2 {
   max-height: 520px;
   object-fit: contain;
   background: #07121c;
+}
+
+.shot-landscape {
+  margin-top: 16px;
+}
+
+.shot-landscape img {
+  aspect-ratio: auto;
 }
 
 .shot-summary {
