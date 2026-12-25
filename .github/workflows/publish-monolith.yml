@@ -202,6 +202,11 @@ jobs:
           # "no public port '80' published"). With an explicit host port there
           # is no discovery step to lose that race.
           SMOKE_HOST_PORT=18080
+          # The monolith entrypoint refuses to boot without a deployment
+          # JWT_SECRET. This is a throwaway smoke container, so generate a
+          # fresh random secret for it; never reuse a production/default value.
+          SMOKE_JWT_SECRET="$(head -c 32 /dev/urandom | od -An -tx1 | tr -d '[:space:]')"
+          [ -n "$SMOKE_JWT_SECRET" ] || { echo "::error:: failed to generate smoke JWT secret"; exit 1; }
           HOST_PORT=""
           cleanup() {
             docker logs "$CONTAINER" >&2 2>/dev/null || true
@@ -222,6 +227,7 @@ jobs:
           for offset in 0 1 2 3 4; do
             HOST_PORT=$((SMOKE_HOST_PORT + offset))
             if docker run -d --name "$CONTAINER" \
+                 -e JWT_SECRET="$SMOKE_JWT_SECRET" \
                  -p "127.0.0.1:${HOST_PORT}:80" "$IMAGE:$TAG"; then
               break
             fi
