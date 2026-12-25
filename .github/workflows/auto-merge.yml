@@ -8,9 +8,9 @@ name: Auto-Merge Green PRs
 # browser and removes the label.
 #
 # Triggers (consolidated to keep Actions noise low):
-#   - workflow_run: Docker/CD completion is the single automatic CI-completion
-#     trigger. When it finishes before CI, the script polls the required checks
-#     for a bounded window; CI/Docker reruns still produce a fresh event.
+#   - workflow_run: both CI and Docker/CD completion trigger re-evaluation, since
+#     either workflow can finish last. The script also polls the required checks
+#     for a bounded window, and CI/Docker reruns still produce a fresh event.
 #   - pull_request: only label changes (notably adding/removing
 #     `needs-visual-qa`) re-evaluate immediately. Opened/synchronize/reopened/
 #     ready_for_review are covered by CI + Docker workflow_run events.
@@ -18,7 +18,7 @@ name: Auto-Merge Green PRs
 #     re-evaluation or a safe dry run.
 on:
   workflow_run:
-    workflows: ["Docker build & CD verify"]
+    workflows: ["Docker build & CD verify", "CI"]
     types: [completed]
   pull_request:
     types: [labeled, unlabeled]
@@ -252,9 +252,9 @@ jobs:
 
               sha = pr["headRefOid"]
               print(f"Evaluating checks for PR #{num} head {sha} (mergeStateStatus={mss}, mergeable={mergeable})")
-              # Docker can finish before CI. Poll the required checks for a bounded
-              # window on automatic workflow_run triggers instead of firing a second
-              # auto-merge workflow run for every PR from the CI workflow_run event.
+              # Either CI or Docker can finish first. Poll the required checks for a
+              # bounded window on automatic workflow_run triggers so the PR is merged
+              # even when the first trigger arrives before the other workflow completes.
               wait_attempts = 30 if event_name == "workflow_run" else 1
               runs_by_name = {}
               missing = []
