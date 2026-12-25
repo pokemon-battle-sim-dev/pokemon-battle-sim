@@ -194,14 +194,46 @@ jobs:
         run: |
           set -euo pipefail
           CONTAINER="monolith-smoke-$GITHUB_RUN_ID"
+          # Publish nginx on an explicit loopback host port chosen here, and
+          # never ask `docker port` to resolve it. `docker run -d` can return
+          # before the daemon's port binding is visible in
+          # NetworkSettings.Ports, so `docker port "$CONTAINER" 80` is racy on
+          # GitHub's runners (runs 51696405245 and 51696782107 failed with
+          # "no public port '80' published"). With an explicit host port there
+          # is no discovery step to lose that race.
+          SMOKE_HOST_PORT=18080
+          HOST_PORT=""
           cleanup() {
             docker logs "$CONTAINER" >&2 2>/dev/null || true
             docker rm -f "$CONTAINER" >/dev/null 2>&1 || true
           }
           trap cleanup EXIT
+          trap 'exit 130' INT
+          trap 'exit 143' TERM
 
-          docker run -d --name "$CONTAINER" -p 127.0.0.1::80 "$IMAGE:$TAG"
-          HOST_PORT="$(docker port "$CONTAINER" 80 | head -1 | sed 's/.*://')"
+          # Drop any container left behind by an earlier attempt of this run
+          # (e.g. a job re-run) so the fixed name and host port are reusable.
+          docker rm -f "$CONTAINER" >/dev/null 2>&1 || true
+
+          # Bind explicitly to 127.0.0.1. If the fixed host port is already
+          # taken, try the next few ports; on every failed attempt the EXIT
+          # trap (and the explicit cleanup below) removes the half-created
+          # container.
+          for offset in 0 1 2 3 4; do
+            HOST_PORT=$((SMOKE_HOST_PORT + offset))
+            if docker run -d --name "$CONTAINER" \
+                 -p "127.0.0.1:${HOST_PORT}:80" "$IMAGE:$TAG"; then
+              break
+            fi
+            echo "::warning:: docker run could not publish 127.0.0.1:${HOST_PORT}:80; trying next port"
+            docker rm -f "$CONTAINER" >/dev/null 2>&1 || true
+            HOST_PORT=""
+          done
+          if [ -z "$HOST_PORT" ]; then
+            echo "::error:: runtime smoke container could not be started on 127.0.0.1:${SMOKE_HOST_PORT}-$((SMOKE_HOST_PORT + 4))"
+            exit 1
+          fi
+          echo "smoke container published on explicit host port 127.0.0.1:${HOST_PORT}"
 
           check_nginx()   {
             BODY="$(curl -fsS "http://127.0.0.1:$HOST_PORT/" 2>/dev/null || true)"
@@ -224,10 +256,17 @@ jobs:
             code="$(curl -sS -o /tmp/battle-body -w '%{http_code}' -X POST "http://127.0.0.1:$HOST_PORT/api/v1/battles" -H 'Content-Type: application/json' -d "$payload" 2>/dev/null || true)"
             [ "$code" = "201" ] && grep -q '"battle_id"' /tmp/battle-body && grep -q '"waiting_for_action"' /tmp/battle-body
           }
+          check_running() {
+            [ "$(docker inspect --format '{{.State.Running}}' "$CONTAINER" 2>/dev/null || true)" = "true" ]
+          }
 
           deadline=$(( $(date +%s) + 300 ))
           for check in check_nginx check_health check_pokeapi check_proxy check_battle_api; do
             until "$check"; do
+              if ! check_running; then
+                echo "::error:: smoke container exited before $check passed"
+                exit 1
+              fi
               if [ "$(date +%s)" -ge "$deadline" ]; then
                 echo "::error:: smoke test timed out on $check"
                 docker logs "$CONTAINER" >&2 || true
