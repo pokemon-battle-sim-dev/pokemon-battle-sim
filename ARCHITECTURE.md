@@ -594,7 +594,7 @@ must be rebuilt when repository text changes; see
 | Change CI/CD or release automation | `.github/workflows/{ci,docker,auto-merge,branch-hygiene,auto-pr,cd-deploy,publish-monolith}.yml` |
 
 <!-- BEGIN AUTO-GENERATED INVENTORY (scripts/refresh_generated_docs.py) -->
-> Generated from source commit `f0e3cd4ec0e241312a2b0a8edd6b582db86128be` by `scripts/refresh_generated_docs.py` for release `v1.0.2`. Counts use the metrics scan (Git-tracked text/code files; generated assets and builds excluded), so they are comparable with the summary below. Hand-written sections of this document are unaffected.
+> Generated from source commit `09e58177537151fb32431e6bbfc8838e9fa8b663` by `scripts/refresh_generated_docs.py` for release `v1.0.2`. Counts use the metrics scan (Git-tracked text/code files; generated assets and builds excluded), so they are comparable with the summary below. Hand-written sections of this document are unaffected.
 
 | Area | Files | Lines |
 |---|---:|---:|
@@ -606,11 +606,11 @@ must be rebuilt when repository text changes; see
 | `frontend/src/pages` | 40 | 17,891 |
 | `frontend/src/store` | 7 | 1,199 |
 | `scripts` | 22 | 4,529 |
-| `.github/workflows` | 10 | 1,608 |
-| `deploy` | 19 | 658 |
+| `.github/workflows` | 10 | 1,647 |
+| `deploy` | 36 | 2,530 |
 | `tools` | 3 | 2,232 |
 | `docs` | 31 | 4,456 |
 
-- **Total files**: **659** · **Total lines**: **174,841** · **Effective SLOC**: **148,745**
-- **Application code**: 101,648 SLOC / 375 files · **Test code**: 34,047 SLOC / 195 files · **Docs & config**: 13,050 lines / 89 files
+- **Total files**: **676** · **Total lines**: **176,752** · **Effective SLOC**: **150,418**
+- **Application code**: 102,162 SLOC / 380 files · **Test code**: 34,047 SLOC / 195 files · **Docs & config**: 14,209 lines / 101 files
 <!-- END AUTO-GENERATED INVENTORY -->
