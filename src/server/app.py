@@ -15,6 +15,7 @@ call ``create_app()`` to get a fresh, isolated app.
 from __future__ import annotations
 
 import logging
+import os
 import sqlite3
 import time
 
@@ -32,6 +33,7 @@ from src.server.observability import (
     get_request_id,
     install_observability_logging,
 )
+from src.server.security import AuthRateLimitError, SecurityGuard
 from src.server.routes.accounts import router as accounts_router
 from src.server.routes.battles import router as battles_router
 from src.server.routes.pokedex import router as pokedex_router
@@ -47,7 +49,10 @@ _ACCOUNT_ERROR_STATUS = {
     "ACCOUNT_NOT_FOUND": 404,
     "INCORRECT_PASSWORD": 401,
     "USERNAME_TOO_SHORT": 422,
+    "INVALID_USERNAME": 422,
     "PASSWORD_TOO_SHORT": 422,
+    "PASSWORD_TOO_LONG": 422,
+    "SAME_PASSWORD": 400,
 }
 
 
@@ -86,6 +91,7 @@ def create_app(manager: BattleSessionManager | None = None) -> FastAPI:
     # Observability state for GET /health (all cheap, in-memory facts).
     app.state.started_at = time.monotonic()
     app.state.metrics = RequestMetrics()
+    app.state.security = SecurityGuard()
     app.state._catalog_status = {
         "status": "NOT_STARTED", "task_id": None, "step": 0, "total_steps": 3,
         "progress": 0, "message": "", "completed": False, "error": None,
@@ -95,15 +101,27 @@ def create_app(manager: BattleSessionManager | None = None) -> FastAPI:
     # Compress JSON/text payloads >= 1 KB for direct dev calls and proxied API
     # traffic (binary images and SSE streams are excluded by default).
     app.add_middleware(GZipMiddleware, minimum_size=1024, compresslevel=6)
-    # The React dev server (Vite) runs on a different origin; allow it during
-    # local development so the frontend can call the API directly.
+    cors_raw = os.environ.get("CORS_ORIGINS", "*").strip()
+    cors_origins = [o.strip() for o in cors_raw.split(",") if o.strip()] or ["*"]
     app.add_middleware(
         CORSMiddleware,
-        allow_origins=["*"],
+        allow_origins=cors_origins,
         allow_methods=["*"],
         allow_headers=["*"],
         expose_headers=[REQUEST_ID_HEADER],
     )
+
+    @app.middleware("http")
+    async def _security_headers(request: Request, call_next):
+        response = await call_next(request)
+        response.headers.setdefault("X-Content-Type-Options", "nosniff")
+        response.headers.setdefault("X-Frame-Options", "DENY")
+        response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+        path = request.url.path
+        if path.startswith("/api/v1/auth") or path.startswith("/api/v1/account"):
+            response.headers["Cache-Control"] = "no-store, private"
+            response.headers["Pragma"] = "no-cache"
+        return response
     # Added last so it is the outermost user middleware: every response
     # (including CORS preflights and error responses) gets an X-Request-Id,
     # and every log line emitted while handling the request carries the id.
@@ -142,6 +160,15 @@ def create_app(manager: BattleSessionManager | None = None) -> FastAPI:
             "database": database,
             "battle_sessions": len(app.state.manager.list_battle_ids()),
         }
+
+    @app.exception_handler(AuthRateLimitError)
+    async def _rate_limit_handler(request: Request, exc: AuthRateLimitError):
+        """Return 429 + Retry-After when brute-force / rate limits trigger."""
+        return JSONResponse(
+            status_code=429,
+            headers={"Retry-After": str(exc.retry_after)},
+            content={"detail": {"code": exc.code, "message": exc.message}},
+        )
 
     @app.exception_handler(AccountError)
     async def _account_error_handler(request: Request, exc: AccountError):

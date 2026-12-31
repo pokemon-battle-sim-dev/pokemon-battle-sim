@@ -16,13 +16,18 @@ from __future__ import annotations
 
 from typing import Any, Dict, Optional
 
-from fastapi import APIRouter, Depends, Header, HTTPException
+from fastapi import APIRouter, Depends, Header, HTTPException, Request
 
 from src.server import account_db
-from src.server.auth import create_token, decode_token
+from src.server.account_db import AccountError
+from src.server.auth import create_token, decode_token_claims
 from src.server.schemas import (
     AuthResponse,
+    ChangePasswordRequest,
+    DeleteAccountRequest,
+    DeleteAccountResponse,
     LoginRequest,
+    LogoutAllResponse,
     ProfilePatchRequest,
     RecordBattleRequest,
     RegisterRequest,
@@ -30,8 +35,17 @@ from src.server.schemas import (
     SaveTeamRequest,
     TeamPatchRequest,
 )
+from src.server.security import SecurityGuard, extract_client_ip
 
 router = APIRouter()
+_FALLBACK_GUARD = SecurityGuard()
+
+
+def _guard(request: Optional[Request]) -> SecurityGuard:
+    if request is None:
+        return _FALLBACK_GUARD
+    guard = getattr(request.app.state, "security", None)
+    return guard if guard is not None else _FALLBACK_GUARD
 
 
 def _http_error(status_code: int, code: str, message: str) -> HTTPException:
@@ -43,8 +57,12 @@ def get_current_user(authorization: Optional[str] = Header(default=None)) -> str
     if not authorization or not authorization.lower().startswith("bearer "):
         raise _http_error(401, "AUTH_REQUIRED", "Authentication required.")
     token = authorization[7:].strip()
-    user_id = decode_token(token)
-    if user_id is None or not account_db.user_exists(user_id):
+    claims = decode_token_claims(token)
+    if claims is None:
+        raise _http_error(401, "INVALID_TOKEN", "Invalid or expired token.")
+    user_id, tv = claims
+    active_tv = account_db.get_token_version(user_id)
+    if active_tv is None or active_tv != tv:
         raise _http_error(401, "INVALID_TOKEN", "Invalid or expired token.")
     return user_id
 
@@ -53,15 +71,66 @@ def get_current_user(authorization: Optional[str] = Header(default=None)) -> str
 # Auth
 # ---------------------------------------------------------------------------
 @router.post("/auth/register", response_model=AuthResponse, tags=["account"], status_code=201)
-def register(body: RegisterRequest) -> Dict[str, Any]:
+def register(body: RegisterRequest, request: Request) -> Dict[str, Any]:
+    _guard(request).check_register_rate(extract_client_ip(request))
     user_id = account_db.register(body.username, body.password, body.displayName)
-    return {"token": create_token(user_id), "profile": account_db.get_profile(user_id)}
+    tv = account_db.get_token_version(user_id) or 1
+    return {
+        "token": create_token(user_id, token_version=tv),
+        "profile": account_db.get_profile(user_id),
+    }
 
 
 @router.post("/auth/login", response_model=AuthResponse, tags=["account"])
-def login(body: LoginRequest) -> Dict[str, Any]:
-    user_id = account_db.authenticate(body.username, body.password)
-    return {"token": create_token(user_id), "profile": account_db.get_profile(user_id)}
+def login(body: LoginRequest, request: Request) -> Dict[str, Any]:
+    guard = _guard(request)
+    ip = extract_client_ip(request)
+    guard.check_login_allowed(ip, body.username)
+    try:
+        user_id, tv = account_db.authenticate_with_version(body.username, body.password)
+    except AccountError:
+        guard.record_login_failure(body.username)
+        raise
+    guard.clear_login_failures(body.username)
+    return {
+        "token": create_token(user_id, token_version=tv),
+        "profile": account_db.get_profile(user_id),
+    }
+
+
+@router.post("/auth/change-password", response_model=AuthResponse, tags=["account"])
+def change_password(
+    body: ChangePasswordRequest,
+    request: Request,
+    user_id: str = Depends(get_current_user),
+) -> Dict[str, Any]:
+    _guard(request).check_mutation_rate(user_id)
+    new_tv = account_db.change_password(user_id, body.currentPassword, body.newPassword)
+    return {
+        "token": create_token(user_id, token_version=new_tv),
+        "profile": account_db.get_profile(user_id),
+    }
+
+
+@router.post("/auth/logout-all", response_model=LogoutAllResponse, tags=["account"])
+def logout_all(
+    request: Request,
+    user_id: str = Depends(get_current_user),
+) -> Dict[str, bool]:
+    _guard(request).check_mutation_rate(user_id)
+    account_db.bump_token_version(user_id)
+    return {"revoked": True}
+
+
+@router.delete("/account", response_model=DeleteAccountResponse, tags=["account"])
+def delete_account(
+    body: DeleteAccountRequest,
+    request: Request,
+    user_id: str = Depends(get_current_user),
+) -> Dict[str, bool]:
+    _guard(request).check_mutation_rate(user_id)
+    account_db.delete_account(user_id, body.password)
+    return {"deleted": True}
 
 
 # ---------------------------------------------------------------------------

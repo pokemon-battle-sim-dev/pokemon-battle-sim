@@ -55,9 +55,22 @@ services:
     environment:
       # Real-time access to the local PokéAPI (teacher requirement).
       POKEAPI_BASE_URL: http://pokeapi/api/v2
-      # Trainer-account SQLite lives on a named volume so accounts persist
-      # across container restarts and redeploys.
+      # All server-side state lives on the backend_data named volume (/data) so
+      # it persists across container restarts and redeploys: trainer accounts,
+      # PvP lobbies/snapshots, Battle Tower runs, and the Pokédex disk cache.
       ACCOUNT_DB_PATH: /data/accounts.db
+      PVP_DB_PATH: /data/pvp.db
+      TOWER_DB_PATH: /data/tower.db
+      POKEDEX_CACHE_PATH: /data/.pokemon_battle_sim_pokedex.json
+      # JWTs must be signed with a deployment-specific secret. The required
+      # `${VAR:?message}` form makes `docker compose up` fail fast when
+      # JWT_SECRET is unset or empty instead of silently using the backend's
+      # public development fallback. Generate one with `openssl rand -hex 32`
+      # and keep it in .env (never commit it); see .env.example.
+      JWT_SECRET: "${JWT_SECRET:?JWT_SECRET must be set to a strong random value (see .env.example)}"
+      # Optional comma-separated list of allowed browser origins behind Cloudflare
+      # (e.g. https://play.example.com). Defaults to "*" for local Compose use.
+      CORS_ORIGINS: "${CORS_ORIGINS:-*}"
     volumes:
       - backend_data:/data
     depends_on:

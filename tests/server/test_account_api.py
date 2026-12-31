@@ -267,3 +267,94 @@ def test_account_isolation_and_restart_persistence(monkeypatch, tmp_path):
     assert me.status_code == 200
     assert me.json()["username"] == "ash"
     assert len(me.json()["savedPokemon"]) == 1
+
+
+# ---------------------------------------------------------------------------
+# Cloudflare public-hosting security hardening
+# ---------------------------------------------------------------------------
+def test_change_password_and_logout_all_revoke_prior_tokens(monkeypatch, tmp_path):
+    monkeypatch.setenv("ACCOUNT_DB_PATH", str(tmp_path / "accounts.db"))
+    client = make_client()
+    old_token = _register(client, "misty", "starmie123", "Misty")["token"]
+
+    # Wrong current password is rejected without revoking the valid session.
+    wrong = client.post(
+        "/api/v1/auth/change-password",
+        json={"currentPassword": "wrong", "newPassword": "gyarados123"},
+        headers=_auth(old_token),
+    )
+    assert wrong.status_code == 401
+    assert client.get("/api/v1/account", headers=_auth(old_token)).status_code == 200
+
+    # Changing password rotates token_version, mints a new token, and revokes old_token.
+    changed = client.post(
+        "/api/v1/auth/change-password",
+        json={"currentPassword": "starmie123", "newPassword": "gyarados123"},
+        headers=_auth(old_token),
+    )
+    assert changed.status_code == 200
+    new_token = changed.json()["token"]
+    assert client.get("/api/v1/account", headers=_auth(old_token)).status_code == 401
+    assert client.get("/api/v1/account", headers=_auth(new_token)).status_code == 200
+
+    # Logout-all revokes the newest token immediately.
+    revoked = client.post("/api/v1/auth/logout-all", headers=_auth(new_token))
+    assert revoked.status_code == 200
+    assert revoked.json() == {"revoked": True}
+    assert client.get("/api/v1/account", headers=_auth(new_token)).status_code == 401
+
+
+def test_delete_account_requires_password_and_removes_user(monkeypatch, tmp_path):
+    monkeypatch.setenv("ACCOUNT_DB_PATH", str(tmp_path / "accounts.db"))
+    client = make_client()
+    token = _register(client, "gary", "eevee1234", "Gary")["token"]
+
+    bad = client.request("DELETE", "/api/v1/account", json={"password": "nope"}, headers=_auth(token))
+    assert bad.status_code == 401
+    assert client.get("/api/v1/account", headers=_auth(token)).status_code == 200
+
+    ok = client.request("DELETE", "/api/v1/account", json={"password": "eevee1234"}, headers=_auth(token))
+    assert ok.status_code == 200
+    assert ok.json() == {"deleted": True}
+    assert client.get("/api/v1/account", headers=_auth(token)).status_code == 401
+    assert _login(client, "gary", "eevee1234").status_code == 404
+
+
+def test_login_lockout_and_security_headers_behind_cloudflare(monkeypatch, tmp_path):
+    monkeypatch.setenv("ACCOUNT_DB_PATH", str(tmp_path / "accounts.db"))
+    client = make_client()
+    _register(client, "lance", "dragonite99", "Lance")
+
+    cf_headers = {"CF-Connecting-IP": "198.51.100.42"}
+    for _ in range(5):
+        r = client.post(
+            "/api/v1/auth/login",
+            json={"username": "lance", "password": "wrong"},
+            headers=cf_headers,
+        )
+        assert r.status_code == 401
+
+    locked = client.post(
+        "/api/v1/auth/login",
+        json={"username": "lance", "password": "dragonite99"},
+        headers=cf_headers,
+    )
+    assert locked.status_code == 429
+    assert locked.json()["detail"]["code"] == "ACCOUNT_LOCKED"
+    assert int(locked.headers["retry-after"]) >= 1
+    assert locked.headers.get("cache-control") == "no-store, private"
+    assert locked.headers.get("x-content-type-options") == "nosniff"
+    assert locked.headers.get("x-frame-options") == "DENY"
+
+
+def test_username_charset_and_overlong_password_rejected(monkeypatch, tmp_path):
+    monkeypatch.setenv("ACCOUNT_DB_PATH", str(tmp_path / "accounts.db"))
+    client = make_client()
+
+    bad_user = client.post("/api/v1/auth/register", json={"username": "bad user!", "password": "valid123"})
+    assert bad_user.status_code == 422
+    assert bad_user.json()["detail"]["code"] == "INVALID_USERNAME"
+
+    long_pw = client.post("/api/v1/auth/register", json={"username": "red", "password": "x" * 200})
+    assert long_pw.status_code == 422
+    assert long_pw.json()["detail"]["code"] == "PASSWORD_TOO_LONG"

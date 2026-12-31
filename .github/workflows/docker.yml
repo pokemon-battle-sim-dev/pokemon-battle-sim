@@ -20,6 +20,8 @@ jobs:
       - uses: actions/checkout@v4
 
       - name: Validate Docker Compose config
+        env:
+          JWT_SECRET: ci-config-validation-only
         run: docker compose config --quiet
 
       - name: Set up Docker Buildx

@@ -317,6 +317,23 @@ class AuthResponse(BaseModel):
     profile: Dict[str, Any] = Field(description="Full public account profile (camelCase).")
 
 
+class ChangePasswordRequest(BaseModel):
+    currentPassword: str
+    newPassword: str
+
+
+class DeleteAccountRequest(BaseModel):
+    password: str
+
+
+class LogoutAllResponse(BaseModel):
+    revoked: bool = True
+
+
+class DeleteAccountResponse(BaseModel):
+    deleted: bool = True
+
+
 class ProfilePatchRequest(BaseModel):
     displayName: Optional[str] = None
     bio: Optional[str] = None
