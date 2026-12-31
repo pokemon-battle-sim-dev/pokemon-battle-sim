@@ -4,33 +4,45 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Pokémon Battle Simulator — Full-Stack Engineering Showcase</title>
-  <meta name="description" content="Independent full-stack Pokémon battle simulation platform: modular Python engine, FastAPI REST API, React + TypeScript browser-first runtime, multi-tier AI, CI/CD, and K3s/Helm." />
+  <meta name="description" content="Independent full-stack Pokémon battle simulation platform: dual Python/TypeScript engine, FastAPI REST API, Cloudflare-hardened auth, React + TypeScript client, PUCT MCTS Coach, CI/CD, and K3s/Helm." />
   <link rel="stylesheet" href="./styles.css" />
 </head>
 <body>
   <header class="hero">
     <div class="container">
-      <div class="badge">OPEN-CORE PORTFOLIO · v1.0.2+ · POLYFORM NONCOMMERCIAL 1.0.0</div>
+      <div class="hero-top">
+        <div class="badge">OPEN-CORE PORTFOLIO · v1.0.2+ · POLYFORM NONCOMMERCIAL 1.0.0</div>
+        <nav class="quick-nav" aria-label="Page sections">
+          <a href="#highlights">Highlights</a>
+          <a href="#screenshots">Showcase</a>
+          <a href="#architecture">Architecture</a>
+          <a href="#ai">AI &amp; MCTS</a>
+          <a href="#deploy">Deploy</a>
+        </nav>
+      </div>
+
       <h1>Pokémon Battle Simulator</h1>
       <p class="lead">
-        A production-styled full-stack turn-based battle engine built for engineering rigor:
-        modular Python core, FastAPI contract layer, cross-engine-verified TypeScript browser runtime,
-        1,025 National Dex species, Battle Tower, PvP invite lobbies, PUCT Move+Switch MCTS Coach,
-        and an automated CI/CD + SLOC-tracked monolith release factory.
+        Evolved from a two-week course prototype into a production-styled, dual-runtime battle simulation platform:
+        decoupled Python rule core, FastAPI contract layer with Cloudflare-ready account security,
+        cross-engine-verified TypeScript browser runtime, 1,025 National Dex species, Battle Tower,
+        Champion Challenge, PvP invite lobbies, PUCT Move+Switch MCTS Coach, and automated K3s/monolith delivery.
       </p>
+
       <div class="cta-row">
-        <a class="btn btn-primary" href="https://github.com/pokemon-battle-sim-dev/pokemon-battle-sim">View Source on GitHub</a>
-        <a class="btn btn-secondary" href="https://github.com/pokemon-battle-sim-dev/pokemon-battle-sim/releases">Download Docker Release</a>
-        <a class="btn btn-secondary" href="#architecture">Architecture</a>
+        <a class="btn btn-primary" href="https://github.com/pokemon-battle-sim-dev/pokemon-battle-sim/releases/tag/v1.0.2">Deploy v1.0.2 Monolith</a>
+        <a class="btn btn-secondary" href="https://github.com/pokemon-battle-sim-dev/pokemon-battle-sim">Open-Core GitHub</a>
+        <a class="btn btn-secondary" href="https://github.com/pokemon-battle-sim-dev/pokemon-battle-sim/blob/main/DEPLOYMENT.md">Deployment Guide</a>
+        <a class="btn btn-secondary" href="https://github.com/pokemon-battle-sim-dev/pokemon-battle-sim/blob/main/ARCHITECTURE.md">Architecture</a>
       </div>
 
       <div class="metrics">
         <div class="metric"><strong>1,025</strong><span>National Dex Species</span></div>
         <div class="metric"><strong>937</strong><span>Cataloged Moves</span></div>
-        <div class="metric"><strong>890+</strong><span>Pytest Passing</span></div>
-        <div class="metric"><strong>1,042</strong><span>Vitest Passing</span></div>
-        <div class="metric"><strong>4,100</strong><span>Cached Assets</span></div>
-        <div class="metric"><strong>5</strong><span>AI Tiers (+MCTS)</span></div>
+        <div class="metric"><strong>1,000+</strong><span>Pytest Suite</span></div>
+        <div class="metric"><strong>1,125+</strong><span>Vitest Suite</span></div>
+        <div class="metric"><strong>147k+</strong><span>Effective SLOC</span></div>
+        <div class="metric"><strong>-86.6%</strong><span>Nginx + FastAPI Gzip</span></div>
       </div>
     </div>
   </header>
@@ -52,55 +64,55 @@
           <h3>Browser-First Offline Runtime</h3>
           <p>
             Pure TypeScript engine inspired by <code>@pkmn/sim</code>'s declarative move flags,
-            paired with a seeded PRNG, IndexedDB catalog caching, and Service Worker app-shell caching
-            for instant offline battles.
+            paired with a seeded PRNG, IndexedDB-first skip-redownload bootstrap, Service Worker caching,
+            and shared <code>parity_vectors.json</code> locked to Python.
           </p>
         </article>
         <article class="card">
-          <h3>Event-Stream Playback</h3>
+          <h3>Cloudflare-Hardened Auth</h3>
           <p>
-            Normal-speed UI replays ordered, monotonic <code>BattleEvent</code> snapshots without
-            recomputing HP, PP, or outcomes — guaranteeing client/server convergence.
+            SQLite + PBKDF2 (100k iterations, 128-char DoS cap) + HS256 JWTs with <code>token_version</code> instant revocation
+            (<code>change-password</code>, <code>logout-all</code>, <code>DELETE /account</code>),
+            <code>CF-Connecting-IP</code> brute-force lockouts (<code>429 Retry-After</code>), Nginx
+            <code>limit_req</code>, <code>CORS_ORIGINS</code>, and <code>no-store</code> CDN isolation.
           </p>
         </article>
         <article class="card">
-          <h3>4-Tier Tactical AI</h3>
+          <h3>Multi-Tier Tactical AI &amp; Coach</h3>
           <p>
-            Identical difficulty tiers (<code>easy</code> / <code>normal</code> / <code>hard</code> / <code>expert</code>)
-            in Python and TypeScript: lethal KO priority detection, hazard timing, Protect chip-stalling,
-            sound-move Substitute bypass, and matchup switching.
+            5 difficulty tiers (<code>easy</code>–<code>mcts</code>) plus calibrated PUCT MCTS Coach
+            evaluating both active moves and reserve switches with live sigmoid win-rate deltas.
           </p>
         </article>
         <article class="card">
           <h3>Modes, Champion, Tower &amp; PvP</h3>
           <p>
-            Endless <strong>Battle Tower</strong> (Floor-1 team lock, Home progress tracker, and battle-summary
-            history), <strong>Champion Challenge</strong> (5 League Champions), <strong>Daily Mimic Puzzle</strong>,
-            <strong>Pokémon Pool</strong>, <strong>PvP</strong> invite-code lobbies, Online PvE squad-size parity,
-            Forum &amp; Meta, and nginx + FastAPI <code>gzip</code> compression (<code>-86.6%</code> on <code>catalog.json</code>).
+            Endless <strong>Battle Tower</strong> (Floor-1 team lock, Home progress badge, settlement persistence),
+            <strong>Champion Challenge</strong> (5 League Champions), <strong>Daily Mimic Puzzle</strong>,
+            <strong>Friends &amp; PvP</strong> invite-code lobbies, Online PvE squad-size parity, Pokémon Pool,
+            and Tier List Lab.
           </p>
         </article>
         <article class="card">
           <h3>Automated Release Factory</h3>
           <p>
-            GitHub Actions runs pytest, Vitest, Docker builds, and <code>cd-verify</code> smoke checks,
-            auto-merges green PRs, re-verifies <code>main</code> post-merge, and records effective SLOC
-            metrics before publishing each <code>v*</code> monolith release.
+            GitHub Actions runs pytest, Vitest, ESLint, Playwright E2E, Docker <code>cd-verify</code>,
+            Open-Core public sync, green-PR auto-merge, and SLOC-tracked SemVer monolith builds.
           </p>
         </article>
       </div>
     </section>
 
     <section id="screenshots" class="section">
-      <h2>Product Showcase</h2>
+      <h2>Product Showcase (Default Midnight Blue Theme)</h2>
       <div class="shot-grid shot-grid-wide">
         <figure class="shot shot-span-2">
           <img src="./assets/screenshot-landing.png" alt="Landing overview page in the default Midnight theme" width="2880" height="1800" loading="lazy" />
-          <figcaption>Overview &amp; Live Telemetry (Offline-First Preload)</figcaption>
+          <figcaption>Overview &amp; Live Telemetry (Offline-First Preload · Climb the Battle Tower · Daily Mimic)</figcaption>
         </figure>
         <figure class="shot">
           <img src="./assets/screenshot-team-builder.png" alt="Team builder with pre-battle AI picker and coverage matrix" width="2880" height="1800" loading="lazy" />
-          <figcaption>Team Builder, Greedy Quick Starter &amp; Pre-Battle AI Picker</figcaption>
+          <figcaption>Team Builder, Greedy Quick Starter &amp; Coverage Matrix</figcaption>
         </figure>
         <figure class="shot">
           <img src="./assets/screenshot-pokedex.png" alt="Interactive 1025-species Pokédex" width="2880" height="1800" loading="lazy" />
@@ -111,22 +123,22 @@
       <div class="shot-arena-pair">
         <figure class="shot">
           <img src="./assets/screenshot-battle.png" alt="Zero-scroll desktop battle arena with MCTS Coach" width="2560" height="1440" loading="lazy" />
-          <figcaption>Unified Desktop Arena (1280×720 · Zero Scroll · MCTS Coach)</figcaption>
+          <figcaption>Unified Desktop Arena (1280×720 · Zero Scroll · MCTS Coach + Pokéball Party Dots)</figcaption>
         </figure>
         <figure class="shot shot-mobile">
           <img src="./assets/screenshot-battle-mobile.png" alt="Portrait zero-scroll mobile battle arena with touch-friendly move controls" width="780" height="1688" loading="lazy" />
-          <figcaption>Dedicated Mobile Arena — Portrait (390×844 · Zero Scroll)</figcaption>
+          <figcaption>Mobile Arena — Portrait (390×844 · Zero Scroll)</figcaption>
         </figure>
       </div>
 
       <figure class="shot shot-landscape">
         <img src="./assets/screenshot-battle-mobile-landscape.png" alt="Landscape zero-scroll mobile battle arena with a wide 2×2 battlefield, HUD cards and touch-friendly move controls" width="1688" height="780" loading="lazy" />
-        <figcaption>Dedicated Mobile Arena — Landscape (844×390 · Zero Scroll)</figcaption>
+          <figcaption>Mobile Arena — Landscape (844×390 · Zero Scroll Compact 2×2 Stage)</figcaption>
       </figure>
 
       <figure class="shot shot-summary">
         <img src="./assets/screenshot-battle-summary.png" alt="Post-battle summary screen with damage stats and filterable log" width="2880" height="1800" loading="lazy" />
-        <figcaption>Post-Battle Summary — Damage Dealt/Taken, Max Hit, MVP &amp; Full Filterable Record Log</figcaption>
+        <figcaption>Post-Battle Summary — Damage Dealt/Taken, Max Hit, MVP &amp; Color-Coded Record Log</figcaption>
       </figure>
 
       <div class="shot-grid" style="margin-top:16px;">
@@ -135,8 +147,8 @@
           <figcaption>Champion Challenge — 5 League Champions Scaled to Your Active Squad &amp; Playable Offline</figcaption>
         </figure>
         <figure class="shot">
-          <img src="./assets/screenshot-pool.png" alt="Grouped Pokémon Pool management" width="2880" height="1800" loading="lazy" />
-          <figcaption>Pokémon Pool — Organize Custom Favorites &amp; Build Directly into Your Squad</figcaption>
+          <img src="./assets/screenshot-pool.png" alt="Pokémon Pool management" width="2880" height="1800" loading="lazy" />
+          <figcaption>Pokémon Pool — Organize Favorites &amp; Build Directly into Your Squad</figcaption>
         </figure>
         <figure class="shot">
           <img src="./assets/screenshot-tierlist.png" alt="Interactive Tier List Lab" width="2880" height="1800" loading="lazy" />
@@ -149,27 +161,27 @@
       <h2>System Architecture &amp; Trade-Offs</h2>
       <div class="arch-box">
         <div class="arch-layer">
-          <span class="tag">CLIENT</span>
-          <strong>React 18 + TypeScript + Vite (Nginx gzip · -86.6% catalog)</strong>
-          <small>Team &amp; Pool Builders · Champion / Tower / Daily Mimic / Tier List · Local TS Engine (IndexedDB-first + SW <code>pbs-offline-v4</code>)</small>
+          <span class="tag">EDGE &amp; PROXY</span>
+          <strong>Cloudflare Tunnel / TLS + Nginx (<code>limit_req</code> · gzip level 6 · HTTP/1.1)</strong>
+          <small>Forwards verified <code>CF-Connecting-IP</code> · 20 req/min burst gate on <code>/api/v1/auth/</code> · 1-year immutable asset cache</small>
         </div>
-        <div class="arch-arrow">↓ HTTP JSON (<code>/api/v1</code>) · FastAPI <code>GZipMiddleware</code> · Authoritative <code>BattleEvent</code> stream</div>
+        <div class="arch-arrow">↓ HTTP JSON (<code>/api/v1</code>) · FastAPI <code>GZipMiddleware</code> · <code>Cache-Control: no-store</code> on Auth</div>
         <div class="arch-layer">
-          <span class="tag">API</span>
-          <strong>FastAPI + Pydantic v2</strong>
-          <small>Per-battle <code>asyncio.Lock</code> · SQLite + PBKDF2/JWT Accounts · PvP &amp; Tower Persistence · Online PvE Squad Parity · OpenAPI Contract</small>
+          <span class="tag">CLIENT</span>
+          <strong>React 18 + TypeScript + Vite (Midnight Theme · Offline-First)</strong>
+          <small>Unified Arena Shell · Champion / Tower / Daily Mimic / Friends / PvP · Pure TS Local Engine (IndexedDB + SW <code>pbs-offline-v4</code>)</small>
+        </div>
+        <div class="arch-arrow">↓ Per-battle <code>asyncio.Lock</code> · Strict OpenAPI Contract</div>
+        <div class="arch-layer">
+          <span class="tag">API &amp; SECURITY</span>
+          <strong>FastAPI + Pydantic v2 + <code>SecurityGuard</code></strong>
+          <small>PBKDF2 100k + <code>token_version</code> JWT revocation · brute-force lockouts · SQLite Accounts / Friends / PvP / Tower</small>
         </div>
         <div class="arch-arrow">↓ Strict DAG (<code>src/ → src/session/ → src/server/</code>)</div>
         <div class="arch-layer">
-          <span class="tag">ENGINE</span>
-          <strong>Pure Python Rule Engine (7 acyclic modules)</strong>
-          <small>Gen 5+ Damage · 18-Type Chart · Protect Variants · Hazards · Transform · Scoped <code>RngProxy</code> · Locked to TS via Parity Vectors</small>
-        </div>
-        <div class="arch-arrow">↓ Local Data &amp; Persistence Boundary (<code>src/api.py</code> + SQLite)</div>
-        <div class="arch-layer">
-          <span class="tag">DATA</span>
-          <strong>Self-Hosted PokéAPI + SQLite Account/PvP/Tower Stores</strong>
-          <small>1,025 National Dex + 937 Moves · Offline-capable via pre-baked catalog &amp; pinned monolith SQL snapshot</small>
+          <span class="tag">ENGINE &amp; DATA</span>
+          <strong>Pure Python Rule Engine (7 acyclic modules) + Self-Hosted PokéAPI</strong>
+          <small>1,025 Species · 937 Moves · Gen 5+ Damage &amp; 18-Type Chart · Locked to TS Engine via <code>parity_vectors.json</code></small>
         </div>
       </div>
 
@@ -206,19 +218,29 @@
     </section>
 
     <section id="deploy" class="section">
-      <h2>Deployment &amp; DevOps Paths</h2>
+      <h2>Quick Deploy Latest (<code>v1.0.2</code>) &amp; DevOps Paths</h2>
+      <div class="deploy-snippet">
+        <div class="deploy-snippet-head">
+          <span>3-Command Turnkey Monolith Launch (Requires Docker only)</span>
+          <a href="https://github.com/pokemon-battle-sim-dev/pokemon-battle-sim/blob/main/DEPLOYMENT.md">Full Deployment Guide →</a>
+        </div>
+        <pre><code>docker pull ghcr.io/pokemon-battle-sim-dev/pokemon-battle-sim:v1.0.2
+printf 'JWT_SECRET=%s\n' "$(openssl rand -hex 32)" &gt; .env
+docker run -d --name pokemon --restart always -p 80:80 --env-file .env -v pokemon-battle-sim-data:/data ghcr.io/pokemon-battle-sim-dev/pokemon-battle-sim:v1.0.2</code></pre>
+      </div>
+
       <div class="grid-3">
         <article class="card">
           <h3>Single-Image Monolith</h3>
-          <p>Turnkey container baking DB, cache, PokéAPI, FastAPI, and React. Published automatically on SemVer <code>v*</code> tags.</p>
+          <p>Turnkey container baking PostgreSQL, Redis, PokéAPI, FastAPI, and React with mandatory <code>JWT_SECRET</code> guard and <code>/data</code> persistence.</p>
         </article>
         <article class="card">
-          <h3>Docker Compose + CD</h3>
-          <p>Default low-cost production path with automated <code>cd-verify</code> smoke checks and release-only SSH deployment (<code>cd-deploy.yml</code>).</p>
+          <h3>Docker Compose + Cloudflare</h3>
+          <p>Source build stack with automated <code>cd-verify</code> smoke checks, Cloudflare Tunnel HTTPS + <code>CF-Connecting-IP</code> rate limiting, and release-only CD.</p>
         </article>
         <article class="card">
           <h3>K3s &amp; Helm Reference</h3>
-          <p>Standalone <code>deploy/k8s/</code> Kustomize manifests and Helm Chart with Traefik Ingress, StatefulSet PostgreSQL, and probes.</p>
+          <p>Standalone <code>deploy/k8s/</code> Kustomize manifests &amp; Helm Chart with Traefik Ingress, StatefulSet PostgreSQL/Redis, PVC, Secrets, and probes.</p>
         </article>
       </div>
     </section>
@@ -228,6 +250,8 @@
     <div class="container">
       Built by <strong>Yichen Wu</strong> ·
       <a href="https://github.com/pokemon-battle-sim-dev/pokemon-battle-sim">GitHub</a> ·
+      <a href="https://github.com/pokemon-battle-sim-dev/pokemon-battle-sim/blob/main/OPEN_CORE.md">Open-Core Showcase</a> ·
+      <a href="https://github.com/pokemon-battle-sim-dev/pokemon-battle-sim/blob/main/DEPLOYMENT.md">DEPLOYMENT.md</a> ·
       <a href="https://github.com/pokemon-battle-sim-dev/pokemon-battle-sim/blob/main/ARCHITECTURE.md">ARCHITECTURE.md</a> ·
       <a href="https://github.com/pokemon-battle-sim-dev/pokemon-battle-sim/blob/main/docs/public-deployment-plan.md">Public Deployment Plan</a> ·
       <a href="https://github.com/pokemon-battle-sim-dev/pokemon-battle-sim/blob/main/deploy/k8s/README.md">K3s / Helm Docs</a>

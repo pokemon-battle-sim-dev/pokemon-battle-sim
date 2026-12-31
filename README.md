@@ -27,8 +27,20 @@ The project **began as a two-week course project** and has been continuously eng
 | **Core Engine** | Dual runtime: 7 decoupled acyclic Python rules modules (`battle_constants`, `battle_transform`, `battle_helpers`, `battle_switching`, `battle_status_moves`, `battle_end_of_turn`, `battle`) plus a TypeScript browser engine locked to Python by shared parity vectors; 1,025 species, 937 moves, 18-type chart |
 | **Browser-First Runtime** | Pure TS local battle engine with seeded PRNG, pre-baked National Dex catalog (`1,862.9 KB` → `249.8 KB` gzip, `-86.6%`) + IndexedDB-first skip-redownload bootstrap, 4,100 local visual assets (deferred idle warmup + throttled progress), and Service Worker (`pbs-offline-v4`) |
 | **Modes, AI & Progression** | 5 AI tiers (`easy` / `normal` / `hard` / `expert` / `mcts`); tuned PUCT Move+Switch MCTS Coach; **Battle Tower** endless climb (Floor-1 team lock, Home progress tracker, settlement persistence & battle history); **Champion Challenge** (5 League Champions); **Daily Challenge** & **Daily Mimic Puzzle**; **Pokémon Pool**, **Forum & Meta**, **Quiz**, **PokéPuzzle**, **Gym Guide**, **Type Chart**, **Damage Calc**, **Tier List**, and **Guides**; continuous Lv.1–100 builder |
-| **Accounts & Multiplayer** | SQLite + PBKDF2 + JWT trainer accounts with saved Pokémon, editable/renameable teams, and filterable/sortable battle-summary history replay; **PvP** invite-code lobbies (`#/pvp`) with dedicated sidebar entry, visual team picker, two-human turns, and SQLite persistence; **Online PvE** with automatic squad-size parity |
+| **Accounts, Security & Multiplayer** | Cloudflare-hardened SQLite + PBKDF2 (`100k` iter, max-128-char DoS guard) + HS256 JWT accounts (`token_version` revocation via `/auth/change-password`, `/auth/logout-all`, `DELETE /account`); `CF-Connecting-IP` sliding-window rate limits + 5-failure brute-force lockout (`429 Retry-After`); Nginx `limit_req`; `CORS_ORIGINS`; `no-store` CDN isolation; Friends + Invite-Code **PvP** (`#/pvp`) + **Online PvE** squad-size parity |
 | **Quality & Release Factory** | CI runs pytest (`1,001` tests: 957 passed, 44 skipped at the final v1.0.2 tree) and Vitest (`1,125` tests across 103 files) with coverage reports, ESLint, type-checked production builds, Playwright E2E, Docker image builds (`cd-verify` runtime smoke test); green-PR auto-merge, post-merge `main` CI dispatch, pre-release SLOC tracking (`147,179` effective SLOC at v1.0.2), and React-default monolith |
+
+### Quick Launch Latest (`v1.0.2`)
+
+Deploy the full turnkey stack (PostgreSQL + Redis + PokéAPI + FastAPI + React + Nginx) in 3 commands (see **[DEPLOYMENT.md](./DEPLOYMENT.md)** for Windows PowerShell, `docker compose`, K3s, and Cloudflare Tunnel instructions):
+
+```bash
+docker pull ghcr.io/pokemon-battle-sim-dev/pokemon-battle-sim:v1.0.2
+printf 'JWT_SECRET=%s\n' "$(openssl rand -hex 32)" > .env
+docker run -d --name pokemon --restart always -p 80:80 \
+  --env-file .env -v pokemon-battle-sim-data:/data \
+  ghcr.io/pokemon-battle-sim-dev/pokemon-battle-sim:v1.0.2
+```
 
 ### Origin & Evolution
 
