@@ -164,8 +164,12 @@ def test_register_rejects_short_username_and_password_before_touching_db(db):
     assert _error_code(excinfo) == "USERNAME_TOO_SHORT"
 
     with pytest.raises(account_db.AccountError) as excinfo:
-        account_db.register("ash", "123", "Ash")
+        account_db.register("ash", "1234567", "Ash")
     assert _error_code(excinfo) == "PASSWORD_TOO_SHORT"
+
+    with pytest.raises(account_db.AccountError) as excinfo:
+        account_db.register("ash", "onlyletters", "Ash")
+    assert _error_code(excinfo) == "WEAK_PASSWORD"
 
     account_db.register("ash", "pikachu123", "Ash")
     with pytest.raises(account_db.AccountError) as excinfo:

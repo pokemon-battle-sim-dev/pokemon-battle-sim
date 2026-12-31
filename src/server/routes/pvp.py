@@ -23,7 +23,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 
 from src.models import PokemonBattleData
 from src.server import pvp_db
-from src.server.routes.accounts import get_current_user
+from src.server.routes.accounts import _guard, get_current_user
 from src.server.schemas import (
     CreateLobbyRequest,
     JoinLobbyRequest,
@@ -109,9 +109,11 @@ def _lobby_response(lobby: Optional[Dict[str, Any]]) -> Dict[str, Any]:
 )
 def create_lobby(
     body: CreateLobbyRequest,
+    request: Request,
     user_id: str = Depends(get_current_user),
 ) -> Dict[str, Any]:
     """Create a waiting lobby owned by the authenticated host."""
+    _guard(request).check_pvp_rate(user_id)
     stored_team = _validate_team(body.team)
     now = int(time.time())
     for _ in range(_CODE_ATTEMPTS):
@@ -148,10 +150,12 @@ def get_lobby(code: str, user_id: str = Depends(get_current_user)) -> Dict[str, 
 async def join_lobby(
     code: str,
     body: JoinLobbyRequest,
+    request: Request,
     user_id: str = Depends(get_current_user),
     manager: BattleSessionManager = Depends(get_manager),
 ) -> Dict[str, Any]:
     """Atomically claim a waiting lobby and create the two-human battle."""
+    _guard(request).check_pvp_rate(user_id)
     normalized = _normalize_code(code)
     lobby = pvp_db.get_lobby(normalized)
     if lobby is None:

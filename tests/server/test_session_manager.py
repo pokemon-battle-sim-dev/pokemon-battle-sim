@@ -328,3 +328,11 @@ def test_sessions_are_not_shared_between_manager_instances():
     assert not second.has_session(battle_id)
     with pytest.raises(UnknownBattleError):
         second.get_session(battle_id)
+
+
+def test_ai_session_cap_prunes_oldest_idle_sessions():
+    manager = BattleSessionManager(_FakeFactory(), max_ai_sessions=16, idle_ttl_seconds=60.0)
+    ids = [manager.create_session([], []) for _ in range(20)]
+    assert len(manager.list_battle_ids()) == 16
+    assert ids[0] not in manager.list_battle_ids()
+    assert ids[-1] in manager.list_battle_ids()

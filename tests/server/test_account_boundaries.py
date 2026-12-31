@@ -53,6 +53,8 @@ def _assert_error(resp, status, code):
 @pytest.fixture
 def client(monkeypatch, tmp_path):
     monkeypatch.setenv("ACCOUNT_DB_PATH", str(tmp_path / "accounts.db"))
+    monkeypatch.setenv("RATE_LIMIT_BATTLE_RECORD", "200")
+    monkeypatch.setenv("RATE_LIMIT_ACCOUNT_WRITE", "500")
     return make_client()
 
 
