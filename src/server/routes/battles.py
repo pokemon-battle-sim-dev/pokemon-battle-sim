@@ -32,7 +32,8 @@ from src.server.schemas import (
     TurnActionResponse,
 )
 from src.server.session_manager import BattleSessionManager, UnknownBattleError
-from src.server.routes.accounts import get_current_user
+from src.server.routes.accounts import _guard, get_current_user
+from src.server.security import extract_client_ip
 
 router = APIRouter()
 
@@ -127,9 +128,11 @@ def _latest_sequence(session) -> int:
 )
 async def create_battle(
     req: CreateBattleRequest,
+    request: Request,
     manager: BattleSessionManager = Depends(get_manager),
 ):
     """Create and initialize a battle, returning its id and status."""
+    _guard(request).check_battle_create_rate(extract_client_ip(request))
     player_team = _reconstruct_team(req.player_team)
     opponent_team = _reconstruct_team(req.opponent_team)
     try:
@@ -209,10 +212,12 @@ async def update_battle_mode(
 async def submit_move(
     battle_id: str,
     req: MoveRequest,
+    request: Request,
     manager: BattleSessionManager = Depends(get_manager),
     authorization: Optional[str] = Header(default=None),
 ):
     """Resolve a turn in which the player uses the given move."""
+    _guard(request).check_battle_action_rate(extract_client_ip(request))
     seat = _authorize_battle(manager, battle_id, authorization)
     try:
         lock = manager.get_lock(battle_id)
@@ -261,10 +266,12 @@ async def submit_move(
 async def submit_switch(
     battle_id: str,
     req: SwitchRequest,
+    request: Request,
     manager: BattleSessionManager = Depends(get_manager),
     authorization: Optional[str] = Header(default=None),
 ):
     """Resolve a player switch to the given team index."""
+    _guard(request).check_battle_action_rate(extract_client_ip(request))
     seat = _authorize_battle(manager, battle_id, authorization)
     try:
         lock = manager.get_lock(battle_id)

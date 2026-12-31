@@ -341,6 +341,7 @@ class ProfilePatchRequest(BaseModel):
     bannerColor: Optional[str] = None
     favoriteType: Optional[str] = None
     equippedTitle: Optional[str] = None
+    preferredLanguage: Optional[Literal["en", "zh"]] = None
 
 
 class SavePokemonRequest(BaseModel):
@@ -362,12 +363,12 @@ class TeamPatchRequest(BaseModel):
 
 
 class RecordBattleRequest(BaseModel):
-    endedAt: int
-    winner: str
-    turnCount: int
-    mode: str
-    category: Optional[str] = None
-    aiDifficulty: Optional[str] = None
-    playerTeamNames: List[str] = []
-    opponentTeamNames: List[str] = []
+    endedAt: int = Field(ge=0)
+    winner: Literal["player", "opponent", "draw"]
+    turnCount: int = Field(ge=0, le=1000)
+    mode: Literal["local", "online", "tower", "pvp"]
+    category: Optional[Literal["local", "online", "tower", "pvp"]] = None
+    aiDifficulty: Optional[str] = Field(default=None, max_length=32)
+    playerTeamNames: List[str] = Field(default_factory=list, max_length=6)
+    opponentTeamNames: List[str] = Field(default_factory=list, max_length=6)
     summarySnapshot: Optional[Dict[str, Any]] = None

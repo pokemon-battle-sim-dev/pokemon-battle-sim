@@ -52,8 +52,13 @@ _ACCOUNT_ERROR_STATUS = {
     "INVALID_USERNAME": 422,
     "PASSWORD_TOO_SHORT": 422,
     "PASSWORD_TOO_LONG": 422,
+    "WEAK_PASSWORD": 422,
+    "INVALID_BATTLE_RECORD": 422,
+    "PAYLOAD_TOO_LARGE": 413,
     "SAME_PASSWORD": 400,
 }
+
+_MAX_HTTP_BODY_BYTES = 524_288
 
 
 def create_app(manager: BattleSessionManager | None = None) -> FastAPI:
@@ -113,10 +118,25 @@ def create_app(manager: BattleSessionManager | None = None) -> FastAPI:
 
     @app.middleware("http")
     async def _security_headers(request: Request, call_next):
+        raw_len = request.headers.get("content-length")
+        if raw_len and raw_len.isdigit() and int(raw_len) > _MAX_HTTP_BODY_BYTES:
+            return JSONResponse(
+                status_code=413,
+                content={
+                    "detail": {
+                        "code": "PAYLOAD_TOO_LARGE",
+                        "message": "Request body exceeds the 512 KB limit.",
+                    }
+                },
+            )
         response = await call_next(request)
         response.headers.setdefault("X-Content-Type-Options", "nosniff")
         response.headers.setdefault("X-Frame-Options", "DENY")
         response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+        response.headers.setdefault(
+            "Permissions-Policy", "camera=(), microphone=(), geolocation=()"
+        )
+        response.headers.setdefault("Cross-Origin-Opener-Policy", "same-origin")
         path = request.url.path
         if path.startswith("/api/v1/auth") or path.startswith("/api/v1/account"):
             response.headers["Cache-Control"] = "no-store, private"

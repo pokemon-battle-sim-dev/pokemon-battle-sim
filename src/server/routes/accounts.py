@@ -14,6 +14,7 @@ Expected business failures raise ``AccountError`` and are mapped to a typed HTTP
 
 from __future__ import annotations
 
+import time
 from typing import Any, Dict, Optional
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Request
@@ -143,8 +144,11 @@ def get_account(user_id: str = Depends(get_current_user)) -> Dict[str, Any]:
 
 @router.patch("/account", tags=["account"])
 def patch_account(
-    body: ProfilePatchRequest, user_id: str = Depends(get_current_user)
+    body: ProfilePatchRequest,
+    request: Request,
+    user_id: str = Depends(get_current_user),
 ) -> Dict[str, Any]:
+    _guard(request).check_account_write_rate(user_id)
     return account_db.update_profile(user_id, body.model_dump(exclude_none=True))
 
 
@@ -153,8 +157,11 @@ def patch_account(
 # ---------------------------------------------------------------------------
 @router.post("/account/pokemon", tags=["account"], status_code=201)
 def save_pokemon(
-    body: SavePokemonRequest, user_id: str = Depends(get_current_user)
+    body: SavePokemonRequest,
+    request: Request,
+    user_id: str = Depends(get_current_user),
 ) -> Dict[str, Any]:
+    _guard(request).check_account_write_rate(user_id)
     return account_db.add_pokemon(user_id, body.label or "", body.pokemon, body.side)
 
 
@@ -167,20 +174,34 @@ def delete_pokemon(pokemon_id: str, user_id: str = Depends(get_current_user)) ->
 # Saved teams
 # ---------------------------------------------------------------------------
 @router.post("/account/teams", tags=["account"], status_code=201)
-def save_team(body: SaveTeamRequest, user_id: str = Depends(get_current_user)) -> Dict[str, Any]:
+def save_team(
+    body: SaveTeamRequest,
+    request: Request,
+    user_id: str = Depends(get_current_user),
+) -> Dict[str, Any]:
+    _guard(request).check_account_write_rate(user_id)
     entries = body.model_dump(exclude_none=True).get("entries", [])
     return account_db.add_team(user_id, body.name, entries, body.side)
 
 
 @router.patch("/account/teams/{team_id}", tags=["account"])
 def patch_team(
-    team_id: str, body: TeamPatchRequest, user_id: str = Depends(get_current_user)
+    team_id: str,
+    body: TeamPatchRequest,
+    request: Request,
+    user_id: str = Depends(get_current_user),
 ) -> Dict[str, Any]:
+    _guard(request).check_account_write_rate(user_id)
     return account_db.update_team(user_id, team_id, body.model_dump(exclude_none=True))
 
 
 @router.post("/account/teams/{team_id}/duplicate", tags=["account"], status_code=201)
-def duplicate_team(team_id: str, user_id: str = Depends(get_current_user)) -> Dict[str, Any]:
+def duplicate_team(
+    team_id: str,
+    request: Request,
+    user_id: str = Depends(get_current_user),
+) -> Dict[str, Any]:
+    _guard(request).check_account_write_rate(user_id)
     return account_db.duplicate_team(user_id, team_id)
 
 
@@ -194,8 +215,17 @@ def delete_team(team_id: str, user_id: str = Depends(get_current_user)) -> Dict[
 # ---------------------------------------------------------------------------
 @router.post("/account/battles", tags=["account"], status_code=201)
 def record_battle(
-    body: RecordBattleRequest, user_id: str = Depends(get_current_user)
+    body: RecordBattleRequest,
+    request: Request,
+    user_id: str = Depends(get_current_user),
 ) -> Dict[str, Any]:
+    _guard(request).check_battle_record_rate(user_id, extract_client_ip(request))
+    now_ms = int(time.time() * 1000)
+    if body.endedAt > now_ms + 300_000:
+        raise AccountError(
+            "INVALID_BATTLE_RECORD",
+            "Battle completion timestamp cannot be in the future.",
+        )
     return account_db.add_battle(user_id, body.model_dump(exclude_none=True))
 
 

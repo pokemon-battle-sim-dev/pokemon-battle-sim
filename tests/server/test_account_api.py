@@ -47,7 +47,7 @@ def test_register_login_roundtrip(monkeypatch, tmp_path):
     assert created["token"]
 
     # Duplicate username is rejected (case-insensitive).
-    dup = client.post("/api/v1/auth/register", json={"username": "ASH", "password": "x1234"})
+    dup = client.post("/api/v1/auth/register", json={"username": "ASH", "password": "x1234567"})
     assert dup.status_code == 409
     assert dup.json()["detail"]["code"] == "USERNAME_EXISTS"
 
@@ -65,13 +65,18 @@ def test_register_validation(monkeypatch, tmp_path):
     monkeypatch.setenv("ACCOUNT_DB_PATH", str(tmp_path / "accounts.db"))
     client = make_client()
 
-    short_user = client.post("/api/v1/auth/register", json={"username": "a", "password": "x1234"})
+    short_user = client.post("/api/v1/auth/register", json={"username": "a", "password": "x1234567"})
     assert short_user.status_code == 422
     assert short_user.json()["detail"]["code"] == "USERNAME_TOO_SHORT"
 
-    short_pass = client.post("/api/v1/auth/register", json={"username": "brock", "password": "abc"})
+    short_pass = client.post("/api/v1/auth/register", json={"username": "brock", "password": "1234567"})
     assert short_pass.status_code == 422
     assert short_pass.json()["detail"]["code"] == "PASSWORD_TOO_SHORT"
+
+    for weak in ("abcdefgh", "12345678", "aaaaaaaa", "brockbrock1" if False else "password123"):
+        resp = client.post("/api/v1/auth/register", json={"username": "brock", "password": weak})
+        assert resp.status_code == 422, weak
+        assert resp.json()["detail"]["code"] == "WEAK_PASSWORD"
 
 
 def test_auth_required_and_invalid_token(monkeypatch, tmp_path):
@@ -358,3 +363,92 @@ def test_username_charset_and_overlong_password_rejected(monkeypatch, tmp_path):
     long_pw = client.post("/api/v1/auth/register", json={"username": "red", "password": "x" * 200})
     assert long_pw.status_code == 422
     assert long_pw.json()["detail"]["code"] == "PASSWORD_TOO_LONG"
+
+
+def test_battle_record_spam_future_timestamp_and_oversized_snapshot_blocked(monkeypatch, tmp_path):
+    monkeypatch.setenv("ACCOUNT_DB_PATH", str(tmp_path / "accounts.db"))
+    client = make_client()
+    token = _register(client, "red", "charizard9", "Red")["token"]
+
+    future = client.post(
+        "/api/v1/account/battles",
+        json={
+            "endedAt": 9_999_999_999_999,
+            "winner": "player",
+            "turnCount": 5,
+            "mode": "local",
+            "playerTeamNames": ["charizard"],
+            "opponentTeamNames": ["blastoise"],
+        },
+        headers=_auth(token),
+    )
+    assert future.status_code == 422
+    assert future.json()["detail"]["code"] == "INVALID_BATTLE_RECORD"
+
+    oversized = client.post(
+        "/api/v1/account/battles",
+        json={
+            "endedAt": 1734567890123,
+            "winner": "player",
+            "turnCount": 5,
+            "mode": "local",
+            "playerTeamNames": ["charizard"],
+            "opponentTeamNames": ["blastoise"],
+            "summarySnapshot": {"junk": "x" * 70_000},
+        },
+        headers=_auth(token),
+    )
+    assert oversized.status_code == 413
+    assert oversized.json()["detail"]["code"] == "PAYLOAD_TOO_LARGE"
+
+    rate_token = _register(client, "blue", "blastoise9", "Blue")["token"]
+    cf_headers = {**_auth(rate_token), "CF-Connecting-IP": "198.51.100.77"}
+    for i in range(12):
+        ok = client.post(
+            "/api/v1/account/battles",
+            json={
+                "endedAt": 1734567890123 + i,
+                "winner": "player",
+                "turnCount": 5,
+                "mode": "local",
+                "playerTeamNames": ["charizard"],
+                "opponentTeamNames": ["blastoise"],
+            },
+            headers=cf_headers,
+        )
+        assert ok.status_code == 201, ok.text
+
+    throttled = client.post(
+        "/api/v1/account/battles",
+        json={
+            "endedAt": 1734567890999,
+            "winner": "player",
+            "turnCount": 5,
+            "mode": "local",
+            "playerTeamNames": ["charizard"],
+            "opponentTeamNames": ["blastoise"],
+        },
+        headers=cf_headers,
+    )
+    assert throttled.status_code == 429
+    assert throttled.json()["detail"]["code"] == "BATTLE_RECORD_RATE_LIMITED"
+    assert int(throttled.headers["retry-after"]) >= 1
+
+
+def test_preferred_language_persisted_across_logins(monkeypatch, tmp_path):
+    monkeypatch.setenv("ACCOUNT_DB_PATH", str(tmp_path / "accounts.db"))
+    client = make_client()
+    created = _register(client, "cynthia", "garchomp9", "Cynthia")
+    assert created["profile"]["preferredLanguage"] is None
+
+    patched = client.patch(
+        "/api/v1/account",
+        json={"preferredLanguage": "zh"},
+        headers=_auth(created["token"]),
+    )
+    assert patched.status_code == 200
+    assert patched.json()["preferredLanguage"] == "zh"
+
+    relogin = _login(client, "cynthia", "garchomp9")
+    assert relogin.status_code == 200
+    assert relogin.json()["profile"]["preferredLanguage"] == "zh"

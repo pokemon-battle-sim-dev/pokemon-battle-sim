@@ -47,6 +47,29 @@ _MAX_TEAM_ENTRIES = 6
 _MAX_TEAM_NAME = 48
 _MAX_DISPLAY_NAME = 32
 _MAX_BIO = 160
+_MAX_POKEMON_JSON_BYTES = 24_576
+_MAX_TEAM_JSON_BYTES = 65_536
+_MAX_SNAPSHOT_JSON_BYTES = 65_536
+MIN_PASSWORD_LENGTH = 8
+_COMMON_WEAK_PASSWORDS = frozenset(
+    {
+        "12345678",
+        "123456789",
+        "1234567890",
+        "87654321",
+        "00000000",
+        "11111111",
+        "abcdefgh",
+        "password",
+        "password1",
+        "password123",
+        "qwerty123",
+        "qwertyui",
+        "admin123",
+        "iloveyou",
+        "letmein1",
+    }
+)
 _USERNAME_RE = re.compile(r"^[a-z0-9][a-z0-9._-]{1,23}$")
 
 _SCHEMA = """
@@ -59,6 +82,7 @@ CREATE TABLE IF NOT EXISTS users (
     banner_color TEXT,
     favorite_type TEXT,
     equipped_title TEXT,
+    preferred_language TEXT,
     salt TEXT NOT NULL,
     password_hash TEXT NOT NULL,
     token_version INTEGER NOT NULL DEFAULT 1,
@@ -142,6 +166,8 @@ def init_db() -> None:
             }
             if "token_version" not in user_cols:
                 conn.execute("ALTER TABLE users ADD COLUMN token_version INTEGER NOT NULL DEFAULT 1")
+            if "preferred_language" not in user_cols:
+                conn.execute("ALTER TABLE users ADD COLUMN preferred_language TEXT")
             conn.commit()
         finally:
             conn.close()
@@ -213,6 +239,7 @@ def _profile_dict(user_id: str, conn: sqlite3.Connection) -> Dict[str, Any]:
         "bannerColor": user["banner_color"],
         "favoriteType": user["favorite_type"],
         "equippedTitle": user["equipped_title"],
+        "preferredLanguage": user["preferred_language"] if "preferred_language" in user.keys() else None,
         "createdAt": user["created_at"],
         "savedPokemon": [
             {
@@ -263,13 +290,47 @@ def _cap_and_return(
 # ---------------------------------------------------------------------------
 # Public API
 # ---------------------------------------------------------------------------
-def _validate_password_policy(password: str) -> None:
-    if len(password) < 4:
-        raise AccountError("PASSWORD_TOO_SHORT", "Password must be at least 4 characters.")
+def _serialize_bounded(obj: Any, max_bytes: int, label: str) -> str:
+    encoded = json.dumps(obj, separators=(",", ":"))
+    if len(encoded.encode("utf-8")) > max_bytes:
+        raise AccountError(
+            "PAYLOAD_TOO_LARGE",
+            f"{label} exceeds the {max_bytes}-byte storage limit.",
+        )
+    return encoded
+
+
+def _validate_password_policy(password: str, username: Optional[str] = None) -> None:
+    if len(password) < MIN_PASSWORD_LENGTH:
+        raise AccountError(
+            "PASSWORD_TOO_SHORT",
+            f"Password must be at least {MIN_PASSWORD_LENGTH} characters.",
+        )
     if len(password) > MAX_PASSWORD_LENGTH:
         raise AccountError(
             "PASSWORD_TOO_LONG",
             f"Password must be at most {MAX_PASSWORD_LENGTH} characters.",
+        )
+    lowered = password.strip().lower()
+    if not lowered:
+        raise AccountError("WEAK_PASSWORD", "Password cannot be only whitespace.")
+    if username and lowered == username.strip().lower():
+        raise AccountError("WEAK_PASSWORD", "Password cannot be the same as your username.")
+    if lowered in _COMMON_WEAK_PASSWORDS or len(set(password)) < 3:
+        raise AccountError(
+            "WEAK_PASSWORD",
+            "Password is too common or repetitive; choose a stronger passphrase.",
+        )
+    has_lower = any("a" <= ch <= "z" for ch in password)
+    has_upper = any("A" <= ch <= "Z" for ch in password)
+    has_digit = any(ch.isdigit() for ch in password)
+    has_symbol = any(not ch.isalnum() and not ch.isspace() for ch in password)
+    has_letter = has_lower or has_upper or any(ch.isalpha() for ch in password)
+    classes = sum((has_lower, has_upper, has_digit, has_symbol))
+    if not has_letter or classes < 2:
+        raise AccountError(
+            "WEAK_PASSWORD",
+            "Password must include letters plus at least one number, symbol, or uppercase/lowercase mix.",
         )
 
 
@@ -283,7 +344,7 @@ def register(username: str, password: str, display_name: Optional[str]) -> str:
             "INVALID_USERNAME",
             "Username must be 2–24 characters using letters, numbers, '.', '_' or '-'.",
         )
-    _validate_password_policy(password)
+    _validate_password_policy(password, username=key)
     with _lock:
         conn = _connect()
         try:
@@ -383,6 +444,7 @@ def change_password(user_id: str, current_password: str, new_password: str) -> i
             row = conn.execute("SELECT * FROM users WHERE id = ?", (user_id,)).fetchone()
             if row is None:
                 raise AccountError("ACCOUNT_NOT_FOUND", "Account not found.")
+            _validate_password_policy(new_password, username=row["username"])
             if not verify_password(current_password, row["salt"], row["password_hash"]):
                 raise AccountError("INCORRECT_PASSWORD", "Current password is incorrect.")
             fresh_salt = new_salt()
@@ -460,11 +522,15 @@ def update_profile(user_id: str, patch: Dict[str, Any]) -> Dict[str, Any]:
                 ("bannerColor", "banner_color"),
                 ("favoriteType", "favorite_type"),
                 ("equippedTitle", "equipped_title"),
+                ("preferredLanguage", "preferred_language"),
             ):
                 if field in patch and patch[field] is not None:
+                    val = patch[field]
+                    if field == "preferredLanguage" and val not in ("en", "zh"):
+                        continue
                     conn.execute(
                         f"UPDATE users SET {column} = ? WHERE id = ?",
-                        (patch[field], user_id),
+                        (val, user_id),
                     )
             conn.commit()
             return _profile_dict(user_id, conn)
@@ -478,11 +544,12 @@ def add_pokemon(user_id: str, label: str, pokemon: Dict[str, Any], side: str) ->
         try:
             _ensure_user(conn, user_id)
             record_id = str(uuid.uuid4())
-            final_label = label.strip() or str(pokemon.get("name", "Pokémon"))
+            final_label = label.strip()[:_MAX_DISPLAY_NAME] or str(pokemon.get("name", "Pokémon"))[:_MAX_DISPLAY_NAME]
+            serialized_mon = _serialize_bounded(pokemon, _MAX_POKEMON_JSON_BYTES, "Saved Pokémon payload")
             conn.execute(
                 "INSERT INTO saved_pokemon (id, user_id, label, side, pokemon, saved_at) "
                 "VALUES (?, ?, ?, ?, ?, ?)",
-                (record_id, user_id, final_label, side, json.dumps(pokemon), int(time.time() * 1000)),
+                (record_id, user_id, final_label, side, serialized_mon, int(time.time() * 1000)),
             )
             return _cap_and_return(user_id, conn, "saved_pokemon", _MAX_SAVED_POKEMON)
         finally:
@@ -510,10 +577,13 @@ def add_team(user_id: str, name: str, entries: List[Dict[str, Any]], side: str) 
             _ensure_user(conn, user_id)
             record_id = str(uuid.uuid4())
             final_name = name.strip()[:_MAX_TEAM_NAME] or f"{side} team ({len(entries)})"
+            serialized_entries = _serialize_bounded(
+                _trim_entries(entries), _MAX_TEAM_JSON_BYTES, "Saved team payload"
+            )
             conn.execute(
                 "INSERT INTO saved_teams (id, user_id, name, side, entries, saved_at) "
                 "VALUES (?, ?, ?, ?, ?, ?)",
-                (record_id, user_id, final_name, side, json.dumps(_trim_entries(entries)), int(time.time() * 1000)),
+                (record_id, user_id, final_name, side, serialized_entries, int(time.time() * 1000)),
             )
             return _cap_and_return(user_id, conn, "saved_teams", _MAX_SAVED_TEAMS)
         finally:
@@ -536,7 +606,9 @@ def update_team(user_id: str, team_id: str, patch: Dict[str, Any]) -> Dict[str, 
                 next_name = str(patch["name"]).strip()[:_MAX_TEAM_NAME]
             next_entries = row["entries"]
             if patch.get("entries") is not None:
-                next_entries = json.dumps(_trim_entries(patch["entries"]))
+                next_entries = _serialize_bounded(
+                    _trim_entries(patch["entries"]), _MAX_TEAM_JSON_BYTES, "Saved team payload"
+                )
             next_side = patch.get("side") if patch.get("side") is not None else row["side"]
 
             conn.execute(
@@ -604,6 +676,13 @@ def add_battle(user_id: str, entry: Dict[str, Any]) -> Dict[str, Any]:
             _ensure_user(conn, user_id)
             record_id = str(uuid.uuid4())
             snapshot = entry.get("summarySnapshot")
+            serialized_snapshot = (
+                _serialize_bounded(snapshot, _MAX_SNAPSHOT_JSON_BYTES, "Battle summary snapshot")
+                if snapshot is not None
+                else None
+            )
+            player_names = [str(n).strip()[:48] for n in (entry.get("playerTeamNames") or [])[:_MAX_TEAM_ENTRIES]]
+            opponent_names = [str(n).strip()[:48] for n in (entry.get("opponentTeamNames") or [])[:_MAX_TEAM_ENTRIES]]
             category = entry.get("category") or entry["mode"]
             conn.execute(
                 "INSERT INTO battle_history (id, user_id, ended_at, winner, turn_count, mode, category, "
@@ -618,9 +697,9 @@ def add_battle(user_id: str, entry: Dict[str, Any]) -> Dict[str, Any]:
                     entry["mode"],
                     category,
                     entry.get("aiDifficulty"),
-                    json.dumps(entry.get("playerTeamNames", [])),
-                    json.dumps(entry.get("opponentTeamNames", [])),
-                    json.dumps(snapshot) if snapshot is not None else None,
+                    json.dumps(player_names),
+                    json.dumps(opponent_names),
+                    serialized_snapshot,
                 ),
             )
             return _cap_and_return(user_id, conn, "battle_history", _MAX_BATTLE_HISTORY, order_col="ended_at")

@@ -24,6 +24,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import threading
+import time
 import uuid
 from typing import Any, Dict, List, Optional
 
@@ -45,16 +46,43 @@ class UnknownBattleError(KeyError):
 class BattleSessionManager:
     """Own the registry and per-battle locks for live sessions."""
 
-    def __init__(self, factory: Optional[BattleSessionFactory] = None):
+    def __init__(
+        self,
+        factory: Optional[BattleSessionFactory] = None,
+        *,
+        max_ai_sessions: int = 512,
+        idle_ttl_seconds: float = 3600.0,
+    ):
         """Create the registry with an optional factory."""
         self._factory = factory if factory is not None else BattleSessionFactory()
         self._sessions: Dict[str, BattleSession] = {}
         self._locks: Dict[str, asyncio.Lock] = {}
         self._participants: Dict[str, Dict[str, str]] = {}
+        self._last_accessed: Dict[str, float] = {}
+        self._max_ai_sessions = max(16, int(max_ai_sessions))
+        self._idle_ttl_seconds = max(60.0, float(idle_ttl_seconds))
         self._hydrate_lock = threading.Lock()
         # Persistence is enabled only for the real factory: tests inject fake
         # factories/sessions that have no to_dict/restore support.
         self._persist = isinstance(self._factory, BattleSessionFactory)
+
+    def _prune_ai_sessions(self, now: float) -> None:
+        """Evict expired or excess non-PvP battles to keep RAM bounded."""
+        ai_ids = [bid for bid in self._sessions if bid not in self._participants]
+        for bid in ai_ids:
+            last = self._last_accessed.get(bid, now)
+            if now - last > self._idle_ttl_seconds:
+                self._sessions.pop(bid, None)
+                self._locks.pop(bid, None)
+                self._last_accessed.pop(bid, None)
+        remaining = [bid for bid in self._sessions if bid not in self._participants]
+        if len(remaining) >= self._max_ai_sessions:
+            remaining.sort(key=lambda bid: self._last_accessed.get(bid, 0.0))
+            to_drop = len(remaining) - self._max_ai_sessions + 1
+            for bid in remaining[:to_drop]:
+                self._sessions.pop(bid, None)
+                self._locks.pop(bid, None)
+                self._last_accessed.pop(bid, None)
 
     @property
     def factory(self) -> BattleSessionFactory:
@@ -77,10 +105,14 @@ class BattleSessionManager:
         (``{"player": host_id, "opponent": guest_id}``). It is required for
         persisted PvP battles and ignored for AI battles.
         """
+        now = time.monotonic()
+        if participants is None:
+            self._prune_ai_sessions(now)
         battle_id = str(uuid.uuid4())
         session = self._factory.create(player_team, opponent_team, mode=mode, lang=lang)
         self._sessions[battle_id] = session
         self._locks[battle_id] = asyncio.Lock()
+        self._last_accessed[battle_id] = now
         if getattr(session, "is_pvp", False) and participants is not None:
             self._participants[battle_id] = {
                 "player": str(participants["player"]),
@@ -125,6 +157,7 @@ class BattleSessionManager:
         session = self._sessions.get(battle_id)
         if session is None:
             raise UnknownBattleError(battle_id)
+        self._last_accessed[battle_id] = time.monotonic()
         return session
 
     def get_lock(self, battle_id: str) -> asyncio.Lock:
@@ -133,6 +166,7 @@ class BattleSessionManager:
         lock = self._locks.get(battle_id)
         if lock is None:
             raise UnknownBattleError(battle_id)
+        self._last_accessed[battle_id] = time.monotonic()
         return lock
 
     def has_session(self, battle_id: str) -> bool:
@@ -188,6 +222,7 @@ class BattleSessionManager:
             self._sessions.pop(battle_id, None)
             self._locks.pop(battle_id, None)
             self._participants.pop(battle_id, None)
+            self._last_accessed.pop(battle_id, None)
             if self._persist:
                 try:
                     pvp_db.delete_battle(battle_id)

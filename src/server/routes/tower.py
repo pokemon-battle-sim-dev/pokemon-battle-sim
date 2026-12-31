@@ -28,7 +28,7 @@ from pydantic import BaseModel, Field
 
 from src.models import PokemonBattleData
 from src.server import account_db, tower_db
-from src.server.routes.accounts import get_current_user
+from src.server.routes.accounts import _guard, get_current_user
 from src.server.routes.pokedex import _get_catalog
 from src.server.schemas import TeamEntry
 from src.server.session_manager import BattleSessionManager
@@ -326,6 +326,7 @@ async def start_tower_run(
     user_id: str = Depends(get_current_user),
 ) -> Dict[str, Any]:
     """Create a new tower run at floor 1 and register its first AI battle."""
+    _guard(request).check_tower_start_rate(user_id)
     team = _validate_team(req.team)
     catalog = _get_catalog(request.app)
     run_seed = random.SystemRandom().getrandbits(128).to_bytes(16, "big").hex()
@@ -390,6 +391,7 @@ async def advance_tower_run(
     user_id: str = Depends(get_current_user),
 ) -> Dict[str, Any]:
     """Apply the finished floor's authoritative result and advance/end the run."""
+    _guard(request).check_tower_rate(user_id)
     run = _get_owned_run(request, run_id, user_id)
     if run["status"] != "active":
         raise _http_error(409, "RUN_NOT_ACTIVE", "This tower run is no longer active.")
