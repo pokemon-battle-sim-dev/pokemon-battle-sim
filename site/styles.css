@@ -48,8 +48,69 @@ code {
 }
 
 .hero {
-  padding: 72px 0 48px;
+  padding: 64px 0 48px;
   border-bottom: 1px solid var(--border);
+}
+
+.hero-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.quick-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  font-size: 0.88rem;
+  font-weight: 600;
+}
+
+.quick-nav a {
+  color: var(--muted);
+}
+
+.quick-nav a:hover {
+  color: var(--accent);
+}
+
+.deploy-snippet {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 16px 20px;
+  margin-bottom: 18px;
+}
+
+.deploy-snippet-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--gold);
+  margin-bottom: 10px;
+}
+
+.deploy-snippet pre {
+  margin: 0;
+  padding: 12px 14px;
+  background: #060f18;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  overflow-x: auto;
+  font-size: 0.84rem;
+  line-height: 1.55;
+}
+
+.deploy-snippet pre code {
+  background: transparent;
+  padding: 0;
+  color: #cfe4ff;
 }
 
 .badge {

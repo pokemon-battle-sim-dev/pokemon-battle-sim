@@ -1,262 +1,175 @@
-# Deployment Guide
+# Deployment Guide (`v1.0.2+`)
 
-This document describes how to deploy the Pokémon Battle Simulator onto a clean
-machine and expose it to other users over the internet. The entire application —
-the database, the cache, the PokéAPI data service, the battle backend, and the
-web frontend — is packaged into a single Docker image. Consequently, the only
-prerequisite is Docker; no Python, Node.js, or database installation is required.
+This guide walks through deploying the latest **Pokémon Battle Simulator** (`v1.0.2`+) locally or publicly behind **Cloudflare**, with persistent accounts/teams/PvP/Tower storage and production security defaults.
+
+Three deployment paths are supported:
+1. **Single-Image Monolith (Fastest — 1 container, zero build tools required)**
+2. **Multi-Container Docker Compose (From source, full PokéAPI stack)**
+3. **Single-Node K3s + Helm (`deploy/k8s/` — Kubernetes portfolio showcase)**
 
 ---
 
 ## 1. Prerequisites
 
-Docker Desktop is the only software that must be installed. All other
-dependencies are bundled inside the image.
-
-1. Open <https://www.docker.com/products/docker-desktop/>.
-2. Download the installer for your operating system (Windows or macOS).
-3. Run the installer and accept the default options.
-4. Launch Docker Desktop and wait until the tray icon indicates that the engine
-   is running (the first start may take a few minutes).
-
-To verify the installation, open a terminal (on Windows press `Win+R`, type
-`cmd`, and press Enter) and run:
-
-```bash
-docker --version
-```
-
-A version string (for example, `Docker version 29.x.x`) confirms that Docker is
-installed correctly.
+- **Docker Engine / Docker Desktop** (`docker --version` and `docker compose version`)
+- **OpenSSL** (or PowerShell / Python `secrets`) to generate a 32-byte `JWT_SECRET`
+- Platform note: pre-built release images target **`linux/amd64`**.
 
 ---
 
-## 2. Obtain the image archive
+## 2. Option A — Deploy Latest Release Monolith (`v1.0.2`, Recommended)
 
-Versioned, ready-to-run image archives are published automatically to the
-GitHub Releases page:
+The monolith image bundles **PostgreSQL 18 + Redis 8 + PokéAPI + FastAPI + React + Nginx** in a single verified container.
 
-<https://github.com/pokemon-battle-sim-dev/pokemon-battle-sim/releases>
-
-For a release `v1.0.0`, download the archive:
-
-```
-pokemon-battle-sim-v1.0.0-linux-amd64.tar
-```
-
-together with its checksum file:
-
-```
-pokemon-battle-sim-v1.0.0-linux-amd64.tar.sha256
-```
-
-Place both files in the same directory.
-
-> **If the archive is large:** GitHub limits a single release attachment to
-> 2 GiB. If the uncompressed image exceeds that limit, the release instead
-> contains a gzip-compressed `pokemon-battle-sim-v1.0.0-linux-amd64.tar.gz`
-> plus a matching `.sha256`. `docker load` accepts the compressed archive
-> directly, so the load command below is unchanged.
->
-> **Platform:** images are currently built for **linux/amd64** only.
-
-### 2.1 Verify the checksum
-
-Before loading, confirm the download is intact. On Linux or macOS:
+### 2.1 Pull from GHCR (fastest)
 
 ```bash
-sha256sum -c pokemon-battle-sim-v1.0.0-linux-amd64.tar.sha256
+docker pull ghcr.io/pokemon-battle-sim-dev/pokemon-battle-sim:v1.0.2
 ```
 
-On Windows (PowerShell):
+*Or download the portable release archive (`pokemon-battle-sim-v1.0.2-linux-amd64.tar` + `.sha256`) from [GitHub Releases](https://github.com/pokemon-battle-sim-dev/pokemon-battle-sim/releases/tag/v1.0.2):*
+
+```bash
+# Verify integrity (Linux/macOS)
+sha256sum -c pokemon-battle-sim-v1.0.2-linux-amd64.tar.sha256
+# Load into local Docker
+docker load -i pokemon-battle-sim-v1.0.2-linux-amd64.tar
+```
+
+### 2.2 Generate `.env` with Production Secrets
+
+> **`JWT_SECRET` is mandatory.** Both `deploy/monolith/entrypoint.sh` and `docker-compose.yml` refuse to start if `JWT_SECRET` is missing or left at the public development fallback. Keep `.env` out of Git and reuse the same secret across restarts so logged-in sessions stay valid.
+
+Linux / macOS / Git Bash:
+
+```bash
+cat > .env <<EOF
+JWT_SECRET=$(openssl rand -hex 32)
+# Optional: restrict CORS to your public Cloudflare hostname in production
+# CORS_ORIGINS=https://play.yourdomain.com
+EOF
+```
+
+Windows PowerShell:
 
 ```powershell
-Get-FileHash .\pokemon-battle-sim-v1.0.0-linux-amd64.tar -Algorithm SHA256
+$secret = -join ((1..32) | ForEach-Object { "{0:x2}" -f (Get-Random -Max 256) })
+"JWT_SECRET=$secret" | Out-File -Encoding ascii .env
 ```
 
-Compare the printed hash with the value inside the `.sha256` file.
-
----
-
-## 3. Load and start the application
-
-Open a terminal (on Windows use `cmd` or PowerShell; on macOS use Terminal) and
-run:
+### 2.3 Run the Container with Persistent Storage
 
 ```bash
-# 1) Import the image (replace the filename/path with the downloaded archive)
-docker load -i pokemon-battle-sim-v1.0.0-linux-amd64.tar
-
-# 2) Create a local .env file holding a fresh random signing secret. Keep it
-#    safe: it signs every login token, and existing sessions stop working if it
-#    changes. Never commit it.
-printf 'JWT_SECRET=%s\n' "$(openssl rand -hex 32)" > .env
-
-# 3) Start the application (the first start initialises the database and takes
-#    1–2 minutes). The named volume keeps every account, PvP, Battle Tower and
-#    Pokédex-cache file across restarts and container removal.
-docker run -d --name pokemon -p 80:80 --env-file .env \
+docker run -d \
+  --name pokemon \
+  --restart always \
+  -p 80:80 \
+  --env-file .env \
   -v pokemon-battle-sim-data:/data \
-  ghcr.io/pokemon-battle-sim-dev/pokemon-battle-sim:v1.0.0
+  ghcr.io/pokemon-battle-sim-dev/pokemon-battle-sim:v1.0.2
 ```
 
-> **`JWT_SECRET` is required.** The image refuses to start when `JWT_SECRET` is
-> unset or equals the public development fallback value. On Windows, create a
-> `.env` file containing one line, `JWT_SECRET=<random hex string>`, using the
-> output of any secure generator (for example `openssl rand -hex 32` in Git Bash
-> or WSL). Always start the container with `--env-file .env` (or
-> `-e JWT_SECRET=...`) and the same `--env-file`/volume when recreating it.
->
-> All server-side state lives on the `/data` volume: the account, PvP and
-> Battle Tower SQLite databases plus the Pokédex disk cache. Do not remove the
-> `pokemon-battle-sim-data` volume unless you intend to wipe all local data.
+> If port `80` is already occupied, map `-p 8080:80` and browse `http://localhost:8080`.
+> Wait **1–2 minutes** on first boot while the pinned PokéAPI snapshot imports into PostgreSQL; subsequent starts take ~5 seconds. All SQLite databases (`accounts.db`, `friends.db`, `pvp.db`, `tower.db`) and Pokédex cache files persist inside the `pokemon-battle-sim-data` volume at `/data`.
 
-If port 80 is already in use on the host, map a different host port instead —
-for example `-p 8080:80` — and access the application at
-`http://localhost:8080`.
-
-### 3.1 Alternative: pull directly from GHCR
-
-Instead of downloading the archive, pull the versioned image straight from the
-GitHub Container Registry (the package must be public for anonymous pulls):
+### 2.4 Verify the Running Deployment
 
 ```bash
-docker pull ghcr.io/pokemon-battle-sim-dev/pokemon-battle-sim:v1.0.0
-docker run -d --name pokemon -p 80:80 --env-file .env \
+# Expect HTTP 200 and JSON {"status": "ok", ...}
+curl -s http://localhost/api/v1/pokedex/cache/status
+docker logs --tail 30 pokemon
+```
+
+---
+
+## 3. Option B — Multi-Container Docker Compose (From Source)
+
+Use this path when building directly from the repository (PostgreSQL + Redis + PokéAPI + FastAPI backend + Nginx/React frontend):
+
+```bash
+# 1) Configure environment
+cp .env.example .env
+# Edit .env and set a strong JWT_SECRET (e.g. from `openssl rand -hex 32`)
+# Optionally set CORS_ORIGINS=https://play.yourdomain.com for public hosting
+
+# 2) Ensure sibling PokéAPI checkout exists next to repo (or set POKEAPI_SRC_DIR in .env)
+# 3) Build and start all services
+docker compose up -d --build
+
+# 4) Verify health & active services
+docker compose ps
+curl -s http://localhost:8001/health
+```
+
+> **Note:** Preserve the named volumes `pokeapi_pg_data`, `pokeapi_redis_data`, and `pokemon_battle_sim_accounts` across updates so your PokéAPI seed and user accounts remain intact.
+
+---
+
+## 4. Option C — Single-Node K3s + Helm (`deploy/k8s/`)
+
+For Kubernetes / K3s demonstration and single-node VPS hosting, see **[deploy/k8s/README.md](./deploy/k8s/README.md)**:
+
+```bash
+export JWT_SECRET="$(openssl rand -hex 32)"
+export POSTGRES_PASSWORD="$(openssl rand -hex 24)"
+
+bash deploy/k8s/render.sh
+bash deploy/k8s/import-images.sh --build
+bash deploy/k8s/deploy.sh --apply
+bash deploy/k8s/verify.sh
+```
+
+---
+
+## 5. Exposing Publicly Behind Cloudflare (Tunnel & Hardening)
+
+### 5.1 Option 1: Permanent Custom Domain via Cloudflare Tunnel (Recommended for Production)
+
+1. Point a domain to Cloudflare DNS and create a Tunnel in **Cloudflare Zero Trust → Networks → Tunnels**.
+2. Configure the Public Hostname route: `https://play.yourdomain.com` → `http://localhost:80` (or `http://frontend:80` inside Compose/K3s).
+3. Lock down CORS in `.env`:
+   ```ini
+   CORS_ORIGINS=https://play.yourdomain.com
+   ```
+4. Built-in protections automatically active on the app:
+   - **Cloudflare-aware IP rate limiting**: Nginx (`limit_req_zone` on `/api/v1/auth/`, `20 req/min`, burst `15`) and FastAPI `SecurityGuard` inspect `CF-Connecting-IP` so one abuser never locks out other visitors.
+   - **Brute-force cooldown lockout**: 5 failed logins trigger HTTP `429 ACCOUNT_LOCKED` with `Retry-After` before running PBKDF2 work.
+   - **Instant token revocation (`token_version`)**: password changes (`/auth/change-password`) and `Sign Out All Devices` (`/auth/logout-all`) immediately invalidate prior JWTs across all devices.
+   - **CDN safety & headers**: `/api/v1/auth/*` and `/api/v1/account*` emit `Cache-Control: no-store, private` + `X-Content-Type-Options: nosniff` + `X-Frame-Options: DENY` so Cloudflare Edge never caches credentials or user profiles.
+
+### 5.2 Option 2: Quick Zero-Config Tunnel (No Domain Required)
+
+```bash
+# Windows (after downloading cloudflared-windows-amd64.exe as cloudflared.exe)
+cloudflared.exe tunnel --url http://localhost:80
+
+# macOS / Linux
+cloudflared tunnel --url http://localhost:80
+```
+
+---
+
+## 6. Day-to-Day Operations & Upgrades
+
+```bash
+# Safe upgrade to a newer release while keeping /data and existing logins
+docker pull ghcr.io/pokemon-battle-sim-dev/pokemon-battle-sim:v1.0.2
+docker stop pokemon && docker rm pokemon
+docker run -d --name pokemon --restart always -p 80:80 \
+  --env-file .env \
   -v pokemon-battle-sim-data:/data \
-  ghcr.io/pokemon-battle-sim-dev/pokemon-battle-sim:v1.0.0
+  ghcr.io/pokemon-battle-sim-dev/pokemon-battle-sim:v1.0.2
+
+# Backup persistent SQLite state & cache volume
+docker run --rm -v pokemon-battle-sim-data:/data -v "${PWD}:/backup" alpine \
+  tar czf /backup/pbs-data-backup-$(date +%Y%m%d).tar.gz -C /data .
 ```
-
-(reusing the `.env` file and volume created in section 3).
-
-The `latest` tag always points to the newest **stable** release. Pre-release
-versions (for example `v2.0.0-rc.1`) are published under their own version tag
-only and never update `latest`.
-
----
-
-## 4. Local testing
-
-1. Open a browser and navigate to <http://localhost>.
-2. On first start, allow 1–2 minutes for the data to load; a progress screen is
-   displayed while the Pokémon data is initialised.
-3. Once loading completes, the team builder and battle modes become available.
-
-It is recommended to play one complete game locally — verifying that team
-building, battling, and the Pokédex (1025 Pokémon) all function correctly —
-before proceeding to public sharing.
-
----
-
-## 5. Public access via Cloudflare Tunnel
-
-By default, `localhost` is reachable only from the machine on which the
-application is running. To allow other users to access it over the internet, use
-Cloudflare Tunnel, which is free and requires neither a domain name nor
-registration.
-
-### 5.1 Install cloudflared
-
-- **Windows:** Download `cloudflared-windows-amd64.exe` from
-  <https://github.com/cloudflare/cloudflared/releases/latest>, rename it to
-  `cloudflared.exe`, and place it in a fixed directory (for example,
-  `C:\cloudflared\`).
-- **macOS:** Run `brew install cloudflared`, or download the binary from the
-  releases page above.
-
-### 5.2 Start the tunnel
-
-Open a second terminal window (leaving the Docker container running) and run:
-
-```bash
-# Windows (first change to the directory containing cloudflared.exe)
-cloudflared.exe tunnel --url http://localhost
-
-# macOS
-cloudflared tunnel --url http://localhost
-```
-
-### 5.3 Share the URL
-
-Once the command is running, it prints a public URL similar to the following:
-
-```
-https://xxxx-xxxx-xxxx.trycloudflare.com
-```
-
-Share this URL with the intended users, who can then open the game in a browser.
-
-> **Notes:**
->
-> - The URL is temporary: each run of the command issues a new address, which
->   must be shared again.
-> - The tunnel remains active only while the terminal window is open. Closing
->   the window, putting the machine to sleep, or rebooting terminates the
->   tunnel; re-running the command restores it.
-> - Users opening the link for the first time will briefly see a loading
->   screen, which is expected behaviour.
-
----
-
-## 6. Day-to-day management
-
-```bash
-# Stop the application
-docker stop pokemon
-
-# Start it again (data is retained; subsequent starts are fast)
-docker start pokemon
-
-# Check the running status
-docker ps
-
-# View logs (for troubleshooting)
-docker logs pokemon
-```
-
-All persistent server-side state lives on the named volume
-`pokemon-battle-sim-data` (mounted at `/data`): accounts and saved
-Pokémon/teams/history, PvP lobbies and sessions, Battle Tower records and the
-Pokédex cache. The data survives `docker stop`/`docker start` and also survives
-`docker rm pokemon` as long as the volume is kept. When recreating the
-container, pass the same `--env-file .env` and `-v pokemon-battle-sim-data:/data`
-so existing accounts keep their data and can still log in.
-
----
 
 ## 7. Troubleshooting
 
-| Symptom | Cause / Resolution |
+| Symptom | Resolution |
 |---|---|
-| `docker: command not found` | Docker Desktop is not installed or not running. |
-| `localhost` does not load | Wait 1–2 minutes (first-time initialisation), or verify that Docker is running. |
-| "port is already in use" | Change `-p 80:80` to `-p 8080:80` and open `localhost:8080`. |
-| Users cannot open the link | Ensure the cloudflared terminal is still open; re-run the command for a new URL. |
-| Images load slowly | After the first load, the browser caches them; subsequent visits are faster. |
-| Reset the application entirely | Run `docker rm -f pokemon`, `docker volume rm pokemon-battle-sim-data`, then `docker run` again. This deletes every account, saved team, battle record and cache. |
-
----
-
-## 8. System requirements
-
-- Image archive: roughly 1 GB or more (it bundles a full PostgreSQL database
-  with the PokéAPI data store); ensure several GB of free disk space.
-- Memory at runtime: approximately 0.8–1 GB (a machine with 4 GB of RAM is
-  sufficient).
-
----
-
-## 9. Build reproducibility and platform notes
-
-The monolith image is rebuilt and published automatically by the
-`Publish Monolith Release` workflow whenever a version tag such as `v1.0.0` is
-pushed. Two caveats:
-
-- **Reproducibility is not byte-for-byte.** The pinned database snapshot makes
-  the *data* reproducible, but the Dockerfile still references floating base
-  image tags (`node:20-alpine`, `pokeapi/pokeapi:master`) and does not pin the
-  Python dependency versions, so two builds of the same tag may differ. Fully
-  reproducible builds would require pinning base-image digests
-  (`...@sha256:...`) and locking Python dependencies.
-- **Platform:** images are built for `linux/amd64` only. ARM64 (for example,
-  Apple Silicon running natively) is not yet supported.
+| Container exits immediately with `JWT_SECRET is not set` | Ensure `.env` exists with a random `JWT_SECRET` (not the dev fallback) and `--env-file .env` is passed. |
+| `localhost` does not respond right after first launch | Wait 1–2 minutes for first-boot PokéAPI PostgreSQL import (`docker logs -f pokemon`). |
+| Existing accounts fail login after redeploy | Verify you reused both the original `--env-file .env` (`JWT_SECRET`) and `-v pokemon-battle-sim-data:/data`. |
+| `429 ACCOUNT_LOCKED` or `RATE_LIMITED` | Wait for the `Retry-After` cooldown window (120s for lockout); behind Cloudflare, ensure `CF-Connecting-IP` is forwarded. |
