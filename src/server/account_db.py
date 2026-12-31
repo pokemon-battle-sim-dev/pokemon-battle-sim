@@ -18,14 +18,22 @@ from __future__ import annotations
 import json
 import logging
 import os
+import re
 import sqlite3
 import threading
 import time
 import uuid
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Tuple
 
-from src.server.auth import hash_password, new_salt, verify_password
+from src.server.auth import (
+    MAX_PASSWORD_LENGTH,
+    dummy_verify,
+    hash_password,
+    is_legacy_hash,
+    new_salt,
+    verify_password,
+)
 
 logger = logging.getLogger("pokemon.server.accounts")
 
@@ -39,6 +47,7 @@ _MAX_TEAM_ENTRIES = 6
 _MAX_TEAM_NAME = 48
 _MAX_DISPLAY_NAME = 32
 _MAX_BIO = 160
+_USERNAME_RE = re.compile(r"^[a-z0-9][a-z0-9._-]{1,23}$")
 
 _SCHEMA = """
 CREATE TABLE IF NOT EXISTS users (
@@ -52,6 +61,7 @@ CREATE TABLE IF NOT EXISTS users (
     equipped_title TEXT,
     salt TEXT NOT NULL,
     password_hash TEXT NOT NULL,
+    token_version INTEGER NOT NULL DEFAULT 1,
     created_at INTEGER NOT NULL
 );
 CREATE TABLE IF NOT EXISTS saved_pokemon (
@@ -126,6 +136,12 @@ def init_db() -> None:
             }
             if "category" not in cols:
                 conn.execute("ALTER TABLE battle_history ADD COLUMN category TEXT")
+            user_cols = {
+                r["name"]
+                for r in conn.execute("PRAGMA table_info(users)").fetchall()
+            }
+            if "token_version" not in user_cols:
+                conn.execute("ALTER TABLE users ADD COLUMN token_version INTEGER NOT NULL DEFAULT 1")
             conn.commit()
         finally:
             conn.close()
@@ -247,13 +263,27 @@ def _cap_and_return(
 # ---------------------------------------------------------------------------
 # Public API
 # ---------------------------------------------------------------------------
+def _validate_password_policy(password: str) -> None:
+    if len(password) < 4:
+        raise AccountError("PASSWORD_TOO_SHORT", "Password must be at least 4 characters.")
+    if len(password) > MAX_PASSWORD_LENGTH:
+        raise AccountError(
+            "PASSWORD_TOO_LONG",
+            f"Password must be at most {MAX_PASSWORD_LENGTH} characters.",
+        )
+
+
 def register(username: str, password: str, display_name: Optional[str]) -> str:
     """Create an account and return its id (raises AccountError on failure)."""
     key = _normalize_username(username)
     if len(key) < 2:
         raise AccountError("USERNAME_TOO_SHORT", "Username must be at least 2 characters.")
-    if len(password) < 4:
-        raise AccountError("PASSWORD_TOO_SHORT", "Password must be at least 4 characters.")
+    if not _USERNAME_RE.fullmatch(key):
+        raise AccountError(
+            "INVALID_USERNAME",
+            "Username must be 2–24 characters using letters, numbers, '.', '_' or '-'.",
+        )
+    _validate_password_policy(password)
     with _lock:
         conn = _connect()
         try:
@@ -261,10 +291,10 @@ def register(username: str, password: str, display_name: Optional[str]) -> str:
                 raise AccountError("USERNAME_EXISTS", "Username already exists.")
             user_id = str(uuid.uuid4())
             salt = new_salt()
-            name = (display_name or "").strip() or key
+            name = (display_name or "").strip()[:_MAX_DISPLAY_NAME] or key
             conn.execute(
-                "INSERT INTO users (id, username, display_name, salt, password_hash, created_at) "
-                "VALUES (?, ?, ?, ?, ?, ?)",
+                "INSERT INTO users (id, username, display_name, salt, password_hash, token_version, created_at) "
+                "VALUES (?, ?, ?, ?, ?, 1, ?)",
                 (user_id, key, name, salt, hash_password(password, salt), int(time.time() * 1000)),
             )
             conn.commit()
@@ -273,18 +303,116 @@ def register(username: str, password: str, display_name: Optional[str]) -> str:
             conn.close()
 
 
-def authenticate(username: str, password: str) -> str:
-    """Verify credentials and return the user id (raises AccountError on failure)."""
+def authenticate_with_version(username: str, password: str) -> Tuple[str, int]:
+    """Verify credentials and return ``(user_id, token_version)``."""
     key = _normalize_username(username)
+    if len(password) > MAX_PASSWORD_LENGTH:
+        raise AccountError("INCORRECT_PASSWORD", "Incorrect password.")
     with _lock:
         conn = _connect()
         try:
             row = conn.execute("SELECT * FROM users WHERE username = ?", (key,)).fetchone()
             if row is None:
+                # Constant-work PBKDF2 to eliminate user-existence timing leak.
+                dummy_verify(password)
                 raise AccountError("ACCOUNT_NOT_FOUND", "Account not found.")
             if not verify_password(password, row["salt"], row["password_hash"]):
                 raise AccountError("INCORRECT_PASSWORD", "Incorrect password.")
-            return row["id"]
+            if is_legacy_hash(password, row["salt"], row["password_hash"]):
+                new_s = new_salt()
+                conn.execute(
+                    "UPDATE users SET salt = ?, password_hash = ? WHERE id = ?",
+                    (new_s, hash_password(password, new_s), row["id"]),
+                )
+                conn.commit()
+            tv = int(row["token_version"]) if "token_version" in row.keys() else 1
+            return (row["id"], tv)
+        finally:
+            conn.close()
+
+
+def authenticate(username: str, password: str) -> str:
+    """Verify credentials and return the user id (raises AccountError on failure)."""
+    user_id, _ = authenticate_with_version(username, password)
+    return user_id
+
+
+def get_token_version(user_id: str) -> Optional[int]:
+    """Return active ``token_version`` for ``user_id`` or ``None`` if deleted."""
+    with _lock:
+        conn = _connect()
+        try:
+            row = conn.execute(
+                "SELECT token_version FROM users WHERE id = ?", (user_id,)
+            ).fetchone()
+            return int(row["token_version"]) if row is not None else None
+        finally:
+            conn.close()
+
+
+def bump_token_version(user_id: str) -> int:
+    """Increment ``token_version`` to immediately revoke all prior JWTs."""
+    with _lock:
+        conn = _connect()
+        try:
+            _ensure_user(conn, user_id)
+            conn.execute(
+                "UPDATE users SET token_version = token_version + 1 WHERE id = ?",
+                (user_id,),
+            )
+            conn.commit()
+            row = conn.execute(
+                "SELECT token_version FROM users WHERE id = ?", (user_id,)
+            ).fetchone()
+            return int(row["token_version"])
+        finally:
+            conn.close()
+
+
+def change_password(user_id: str, current_password: str, new_password: str) -> int:
+    """Rotate password hash/salt and bump ``token_version`` (revoking prior tokens)."""
+    _validate_password_policy(new_password)
+    if current_password == new_password:
+        raise AccountError(
+            "SAME_PASSWORD",
+            "New password must be different from your current password.",
+        )
+    with _lock:
+        conn = _connect()
+        try:
+            row = conn.execute("SELECT * FROM users WHERE id = ?", (user_id,)).fetchone()
+            if row is None:
+                raise AccountError("ACCOUNT_NOT_FOUND", "Account not found.")
+            if not verify_password(current_password, row["salt"], row["password_hash"]):
+                raise AccountError("INCORRECT_PASSWORD", "Current password is incorrect.")
+            fresh_salt = new_salt()
+            fresh_hash = hash_password(new_password, fresh_salt)
+            conn.execute(
+                "UPDATE users SET salt = ?, password_hash = ?, token_version = token_version + 1 "
+                "WHERE id = ?",
+                (fresh_salt, fresh_hash, user_id),
+            )
+            conn.commit()
+            updated = conn.execute(
+                "SELECT token_version FROM users WHERE id = ?", (user_id,)
+            ).fetchone()
+            return int(updated["token_version"])
+        finally:
+            conn.close()
+
+
+def delete_account(user_id: str, password: str) -> None:
+    """Verify password and permanently delete the account + cascading data."""
+    with _lock:
+        conn = _connect()
+        try:
+            row = conn.execute("SELECT * FROM users WHERE id = ?", (user_id,)).fetchone()
+            if row is None:
+                raise AccountError("ACCOUNT_NOT_FOUND", "Account not found.")
+            if not verify_password(password, row["salt"], row["password_hash"]):
+                raise AccountError("INCORRECT_PASSWORD", "Incorrect password.")
+            conn.execute("DELETE FROM users WHERE id = ?", (user_id,))
+            conn.commit()
         finally:
             conn.close()
 
